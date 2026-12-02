@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14102a">
+<title>Infinite Realms Max</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main id="app">
+  <header class="top">
+    <h1>Infinite Realms <span>Max</span></h1>
+    <span id="badge" class="badge" title="Narration mode">…</span>
+  </header>
+
+  <section id="menu" aria-labelledby="menuTitle">
+    <h2 id="menuTitle">Choose a campaign</h2>
+    <div id="worlds" class="worlds"></div>
+    <p id="resume" class="muted" hidden></p>
+    <p id="menuMsg" class="muted" role="status"></p>
+  </section>
+
+  <section id="game" hidden>
+    <div class="bar">
+      <button id="back" class="btn">← Menu</button>
+      <strong id="title"></strong>
+      <button id="statsBtn" class="btn" aria-expanded="false" aria-controls="panel">Stats</button>
+    </div>
+    <aside id="panel" hidden></aside>
+    <div id="log" role="log" aria-live="polite" aria-label="Story"></div>
+    <div id="notice" class="notice" role="status" hidden></div>
+    <div id="chips" class="chips" aria-label="Suggested actions"></div>
+    <form id="form" autocomplete="off">
+      <label for="msg" class="sr">What do you do?</label>
+      <textarea id="msg" rows="1" maxlength="2000" placeholder="Type anything: an action, a question, or ‘help’" enterkeyhint="send"></textarea>
+      <button id="send" class="btn primary" type="submit">Send</button>
+    </form>
+    <div class="tools">
+      <button id="roll" class="btn">🎲 d20</button>
+      <button id="export" class="btn">Export save</button>
+      <button id="import" class="btn">Import save</button>
+      <button id="restart" class="btn danger">New game</button>
+      <input id="file" type="file" accept="application/json,.json" hidden>
+    </div>
+  </section>
+</main>
+<script src="/app.js" defer></script>
+</body>
+</html>

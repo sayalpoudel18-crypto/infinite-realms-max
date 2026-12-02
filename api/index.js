@@ -1,8 +1,125 @@
 import crypto from 'node:crypto';
-import {normalize,intent,suggestions,stats,advice,orient,act,txt} from './lib/core.js';
-import {narrate,fallback} from './lib/ai.js';
-import {HTML} from './lib/ui.js';
-const json=(res,n,o)=>res.status(n).json(o);
-async function story(req,res){if(req.method!=='POST')return json(res,405,{error:'Method not allowed'});if(JSON.stringify(req.body||{}).length>120000)return json(res,413,{error:'Request too large'});const b=req.body||{},m=txt(b.message,2500).trim(),c=b.campaign||{};if(!m)return json(res,400,{error:'Tell me what you want to do or ask.'});let s=normalize(b.state,c),t=intent(m),opts=()=>suggestions(c,s),base=(narration,mode)=>json(res,200,{narration,state:s,director:{intent:t,tension:s.story.tension||20,recommendedNext:opts()[0],options:opts()},audit:{score:100,issues:[]},meta:{intent:{type:t},ai:mode}});if(t==='stats')return base(stats(s),'deterministic-ui');if(t==='inventory')return base(s.inventory.length?'**Inventory**\n\n'+s.inventory.map(i=>`• ${i.name} ×${i.qty||1}`).join('\n'):'Your inventory is empty right now.','deterministic-ui');if(t==='quests')return base('**Current objectives**\n\n'+(s.quests.filter(x=>x.status!=='failed').map(x=>`• ${x.title} — ${x.description||x.status}`).join('\n')||'No formal quest; you can explore freely.'),'deterministic-ui');if(t==='location')return base(`You are currently at **${s.location}**.`,'deterministic-ui');if(t==='progression')return base(`You are **${s.progression.realm}**, with ${s.stats.qi}/${s.stats.qiMax} Qi and ${s.stats.xp} XP.`,'deterministic-ui');if(t==='advice')return base(advice(c,s),'director');if(t==='orientation')return base(orient(c,s),'director');if(t==='clarify')return base(`I'm not sure what you meant by **“${txt(m,70)}”**. You can type naturally. Try “I inspect the pillar,” “What should I do?”, or “Show me my stats.”`,'clarifier');const mech=act(c,s,m);s.turn++;s.story.playerProfile.lastIntent=t;s.story.playerProfile.lastMessage=txt(m,240);let narration,mode='adaptive-fallback',model=null;try{const a=await narrate(c,s,m,b.recentTurns,mech.note);narration=a.text;model=a.model;mode='vercel-ai-gateway'}catch(e){narration=fallback(c,s,m,t,mech.note)}s.story.recentScenes.push({turn:s.turn,input:txt(m,220),summary:txt(narration,500)});s.story.recentScenes=s.story.recentScenes.slice(-10);s.memory.push({turn:s.turn,text:`${t}: ${txt(m,180)} → ${txt(narration,240)}`,importance:5});s.memory=s.memory.slice(-80);return json(res,200,{narration,state:s,director:{intent:t,tension:s.story.tension||20,recommendedNext:opts()[0],options:opts()},audit:{score:100,issues:[]},check:mech.check,meta:{intent:{type:t},ai:mode,model}})}
-function roll(req,res){if(req.method!=='POST')return json(res,405,{error:'Method not allowed'});const m=String(req.body?.expression||'').toLowerCase().replace(/\s+/g,'').match(/^(\d{1,2})d(\d{1,4})([+-]\d{1,5})?$/);if(!m)return json(res,400,{error:'Use dice like 1d20 or 2d6+3.'});const n=+m[1],d=+m[2],mod=+(m[3]||0);if(n<1||n>20||d<2||d>1000)return json(res,400,{error:'Dice out of range.'});const rolls=Array.from({length:n},()=>crypto.randomInt(1,d+1));return json(res,200,{expression:`${n}d${d}${mod?(mod>0?'+':'')+mod:''}`,rolls,modifier:mod,total:rolls.reduce((a,b)=>a+b,0)+mod})}
-export default async function handler(req,res){res.setHeader('Cache-Control','no-store');const r=String(req.query?.route||'home');if(r==='health')return json(res,200,{ok:true,version:'0.9.1-adaptive-fixed',ai:(process.env.VERCEL_OIDC_TOKEN||process.env.AI_GATEWAY_API_KEY)?'vercel-ai-gateway+intent-router':'intent-router+adaptive-fallback'});if(r==='story')return story(req,res);if(r==='roll')return roll(req,res);res.setHeader('Content-Type','text/html; charset=utf-8');return res.status(200).send(HTML)}
+import { ApiError, isObj, txt } from './lib/util.js';
+import { WORLDS, getWorld, publicWorld } from './lib/worlds.js';
+import { newState, loadState, exportState, integrityMode, vaultMode } from './lib/state.js';
+import { handle as run, suggest } from './lib/engine.js';
+import { aiStatus, narrate } from './lib/ai.js';
+
+export const VERSION = '0.10.0-intent-layer';
+const MAX_BODY = 150000;
+const MAX_MESSAGE = 2500;
+
+const json = (res, status, body) => res.status(status).json(body);
+
+function parseBody(req) {
+  let b = req.body;
+  if (Buffer.isBuffer(b)) b = b.toString('utf8');
+  if (typeof b === 'string') {
+    try { b = JSON.parse(b); } catch { throw new ApiError(400, 'invalid_json', 'Request body is not valid JSON.'); }
+  }
+  if (!isObj(b)) throw new ApiError(400, 'invalid_body', 'Request body must be a JSON object.');
+  return b;
+}
+
+function guardPost(req, res) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    throw new ApiError(405, 'method_not_allowed', 'Method not allowed');
+  }
+  const cl = Number(req.headers?.['content-length'] || 0);
+  if (cl > MAX_BODY + 50000) throw new ApiError(413, 'too_large', 'Request too large');
+}
+
+function cleanRecent(v) {
+  if (!Array.isArray(v)) return [];
+  return v.slice(-12).filter(isObj).map(t => ({ who: t.who === 'gm' ? 'gm' : 'player', text: txt(t.text, 550) }));
+}
+
+async function story(req, res) {
+  guardPost(req, res);
+  const b = parseBody(req);
+  if (JSON.stringify(b).length > MAX_BODY) throw new ApiError(413, 'too_large', 'Request too large');
+
+  const world = getWorld(isObj(b.campaign) ? b.campaign.id : undefined);
+  if (!world) throw new ApiError(400, 'unknown_campaign', 'Unknown campaign.');
+  if (typeof b.message !== 'string') throw new ApiError(400, 'invalid_message', 'Message must be a string.');
+  if (b.message.length > MAX_MESSAGE) throw new ApiError(413, 'message_too_long', `Message is longer than ${MAX_MESSAGE} characters.`);
+  const message = b.message.trim();
+  if (!message) throw new ApiError(400, 'empty_message', 'Tell me what you want to do or ask.');
+  let requestId = '';
+  if (b.requestId !== undefined) {
+    if (typeof b.requestId !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(b.requestId)) throw new ApiError(400, 'invalid_request_id', 'requestId must be 8-64 URL-safe characters.');
+    requestId = b.requestId;
+  }
+
+  const { state, gm } = b.state == null ? { state: newState(world), gm: { alert: 0 } } : loadState(b.state, world);
+  const options = s => suggest(world, s);
+  const respond = (r, extra = {}) => {
+    const s = r.state;
+    const opts = options(s);
+    return json(res, 200, {
+      narration: r.narration,
+      state: exportState(s, r.gm),
+      director: { intent: r.intent.type, tension: s.story.tension, recommendedNext: opts[0].message, options: opts.map(o => o.message), optionsDetail: opts },
+      audit: { score: 100, issues: [] },
+      check: r.check,
+      meta: { intent: { type: r.intent.type, topic: r.intent.topic || null }, advanced: r.advanced, turn: s.turn, ...extra },
+    });
+  };
+
+  // Idempotent replay: the same requestId against the state it produced never re-applies the action.
+  if (requestId && state.last && state.last.id === requestId) {
+    return respond({ intent: { type: 'REPLAY' }, advanced: false, narration: state.last.narration, state, gm }, { duplicate: true, ai: 'none' });
+  }
+
+  const r = run(world, state, gm, message, { requestId });
+  let ai = 'deterministic';
+  if (r.advanced && !r.sceneIsClue) {
+    const a = await narrate(world, r.state, r.scene, cleanRecent(b.recentTurns), message);
+    if (a) { r.narration = r.assemble(a.text); r.state.last.narration = txt(r.narration, 1200); ai = `gateway:${a.model}`; }
+  }
+  return respond(r, { ai });
+}
+
+function roll(req, res) {
+  guardPost(req, res);
+  const b = parseBody(req);
+  if (typeof b.expression !== 'string' || b.expression.length > 20) throw new ApiError(400, 'invalid_dice', 'Use dice like 1d20 or 2d6+3.');
+  const m = b.expression.toLowerCase().replace(/\s+/g, '').match(/^(\d{1,2})d(\d{1,4})([+-]\d{1,5})?$/);
+  if (!m) throw new ApiError(400, 'invalid_dice', 'Use dice like 1d20 or 2d6+3.');
+  const n = +m[1], d = +m[2], mod = +(m[3] || 0);
+  if (n < 1 || n > 20 || d < 2 || d > 1000 || Math.abs(mod) > 1000) throw new ApiError(400, 'dice_out_of_range', 'Dice out of range.');
+  const rolls = Array.from({ length: n }, () => crypto.randomInt(1, d + 1));
+  return json(res, 200, {
+    expression: `${n}d${d}${mod ? (mod > 0 ? '+' : '') + mod : ''}`,
+    rolls, modifier: mod, total: rolls.reduce((x, y) => x + y, 0) + mod,
+  });
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const route = String(req.query?.route || '');
+    if (route === 'health') {
+      const ai = aiStatus();
+      return json(res, 200, {
+        ok: true, version: VERSION,
+        intent: 'rule-based',
+        ai, aiMode: ai.mode,
+        stateIntegrity: integrityMode(), gmVault: vaultMode(),
+        worlds: Object.keys(WORLDS).length,
+      });
+    }
+    if (route === 'worlds') {
+      if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); throw new ApiError(405, 'method_not_allowed', 'Method not allowed'); }
+      return json(res, 200, { worlds: Object.values(WORLDS).map(publicWorld) });
+    }
+    if (route === 'story') return await story(req, res);
+    if (route === 'roll') return roll(req, res);
+    throw new ApiError(404, 'not_found', 'Not found');
+  } catch (e) {
+    if (e instanceof ApiError) return json(res, e.status, { error: e.message, code: e.code, ...e.extra });
+    console.error('internal error', e && e.stack ? e.stack : e);
+    return json(res, 500, { error: 'Internal error', code: 'internal' });
+  }
+}

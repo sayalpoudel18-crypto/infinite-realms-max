@@ -1,4 +1,70 @@
-import {txt,MAX,suggestions} from './core.js';
-const PRIMARY='inception/mercury-2.5',FALLBACK='alibaba/qwen3.8-flash';
-export async function narrate(c,s,m,recent,note){const token=process.env.VERCEL_OIDC_TOKEN||process.env.AI_GATEWAY_API_KEY;if(!token)throw Error('no gateway');const tr=(recent||[]).slice(-12).map(t=>`${t.who==='gm'?'GM':'PLAYER'}: ${txt(t.text,550)}`).join('\n');const sys='You are the adaptive Game Master for Infinite Realms. The player speaks naturally and does not use command syntax. Resolve actions concretely with specific sensory detail, NPC reactions, discoveries, and consequences. Never echo the player and never write generic filler like "the world interprets the action through established rules." Never control the player’s voluntary thoughts, dialogue, or choices. Preserve established facts. NPCs know only what they plausibly learned. Progression must be earned. If the player investigates, reveal a useful clue or meaningful obstacle. Keep the scene moving and remember recent conversation.';const usr=`CAMPAIGN: ${txt(c.title,100)} | Genres: ${(c.genres||[c.genre]).join(', ')}\nPremise: ${txt(c.premise,600)}\nRules: ${txt(c.rules,500)}\nSTATE: ${JSON.stringify({turn:s.turn,location:s.location,stats:s.stats,progression:s.progression,inventory:s.inventory,quests:s.quests,threads:s.story.openThreads,memory:s.memory.slice(-10)})}\nRECENT:\n${tr}\nPLAYER: ${txt(m,MAX)}\nMECHANICS: ${note}\nWrite only the next GM response.`;for(const model of[PRIMARY,FALLBACK]){const r=await fetch('https://ai-gateway.vercel.sh/v1/chat/completions',{method:'POST',headers:{Authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({model,messages:[{role:'system',content:sys},{role:'user',content:usr}],stream:false,temperature:.7,max_tokens:650})});if(r.ok){const j=await r.json(),t=txt(j?.choices?.[0]?.message?.content,8000).trim();if(t&&t.length>100&&!t.toLowerCase().includes('the world interprets the action through established rules'))return{text:t,model:j.model||model}}}throw Error('gateway unavailable')}
-export function fallback(c,s,m,type,note){if(type==='question')return`That is not fully established from what your character currently knows. You can test it directly, ask someone who would know, or inspect the evidence.\n\n${suggestions(c,s).slice(0,2).map((x,i)=>`${i+1}. ${x}`).join('\n')}`;if(type==='dialogue')return`Your words land as dialogue, not as a generic action. The person you addressed reacts according to what they know and want. ${note}`;return`${note}\n\nAt **${s.location}**, the scene now has a concrete new situation to respond to. ${suggestions(c,s)[0]||''}`}
+import { txt } from './util.js';
+
+/**
+ * Optional narration layer. FREE-ONLY GUARD:
+ *  - Disabled unless ENABLE_AI=1 AND the operator lists models in FREE_AI_MODELS AND a gateway
+ *    credential exists. There are no built-in model names and no automatic fallbacks.
+ *  - The operator is responsible for choosing models from the provider's free tier and for NOT
+ *    buying credits / enabling auto top-up (the code cannot verify billing state).
+ *  - At most ONE request per turn, to the FIRST listed model. Output is only re-worded scene text.
+ *  - 402/403 disables AI for an hour, 429 for a minute, any other failure falls back silently.
+ *  - AI never produces state changes; its text is rejected if it leaks hidden secrets.
+ */
+
+let offUntil = 0;
+const last = { ok: null, at: 0, error: null };
+
+function config() {
+  const token = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN || '';
+  const models = String(process.env.FREE_AI_MODELS || '').split(',').map(s => s.trim()).filter(m => /^[a-z0-9._\/:-]{3,80}$/i.test(m)).slice(0, 3);
+  return { enabled: process.env.ENABLE_AI === '1' && !!token && models.length > 0, token, models };
+}
+
+export function aiStatus() {
+  const c = config();
+  return {
+    mode: c.enabled ? 'configured' : 'deterministic',
+    enabled: c.enabled,
+    verified: last.ok === true,           // true only after a real request has succeeded in this instance
+    lastSuccessAt: last.ok ? last.at : null,
+    lastError: last.ok === false ? last.error : null,
+    model: c.enabled ? c.models[0] : null,
+  };
+}
+
+export function leaks(world, state, text) {
+  const t = String(text).toLowerCase();
+  return (world.secrets || []).some(sec => t.includes(sec.term) && !state.clues.includes(sec.after));
+}
+
+export async function narrate(world, state, scene, recentTurns, message) {
+  const c = config();
+  if (!c.enabled || Date.now() < offUntil) return null;
+  const recent = (recentTurns || []).slice(-8).map(t => `${t.who === 'gm' ? 'GM' : 'PLAYER'}: ${txt(t.text, 300)}`).join('\n');
+  const sys = 'You are the narrator for a text RPG. Rewrite the RESOLVED OUTCOME as 2-4 vivid sentences in second person. ' +
+    'Do not add facts, clues, names, items, numbers, or consequences that are not in the outcome. Do not reveal secrets. ' +
+    'Do not describe the player’s thoughts or decisions. Output only the narration.';
+  const usr = `LOCATION: ${state.location}\nRECENT:\n${recent}\nPLAYER SAID: ${txt(message, 300)}\nRESOLVED OUTCOME:\n${txt(scene, 1500)}`;
+  try {
+    const r = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${c.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ model: c.models[0], messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }], stream: false, temperature: 0.7, max_tokens: 300 }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) {
+      if (r.status === 402 || r.status === 403) offUntil = Date.now() + 3600e3;
+      else if (r.status === 429) offUntil = Date.now() + 60e3;
+      last.ok = false; last.error = `HTTP ${r.status}`;
+      return null;
+    }
+    const j = await r.json();
+    const text = txt(j?.choices?.[0]?.message?.content, 1500).trim();
+    if (text.length < 40 || leaks(world, state, text)) { last.ok = false; last.error = 'rejected output'; return null; }
+    last.ok = true; last.at = Date.now(); last.error = null;
+    return { text, model: j.model || c.models[0] };
+  } catch (e) {
+    last.ok = false; last.error = String(e?.name || 'error');
+    return null;
+  }
+}

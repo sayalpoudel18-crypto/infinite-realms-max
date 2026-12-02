@@ -1,1 +1,16 @@
-{"$schema":"https://openapi.vercel.sh/vercel.json","rewrites":[{"source":"/api/health","destination":"/api/index?route=health"},{"source":"/api/story","destination":"/api/index?route=story"},{"source":"/api/roll","destination":"/api/index?route=roll"},{"source":"/","destination":"/api/index?route=home"}]}
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/api/health", "destination": "/api/index?route=health" },
+    { "source": "/api/worlds", "destination": "/api/index?route=worlds" },
+    { "source": "/api/story", "destination": "/api/index?route=story" },
+    { "source": "/api/roll", "destination": "/api/index?route=roll" }
+  ],
+  "headers": [
+    { "source": "/(.*)", "headers": [
+      { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "Referrer-Policy", "value": "no-referrer" },
+      { "key": "Content-Security-Policy", "value": "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" }
+    ] }
+  ]
+}
