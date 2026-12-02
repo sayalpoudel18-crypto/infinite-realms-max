@@ -124,10 +124,13 @@ export function createHandler({store, key} = {}) {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     const route = req.query?.route || 'home';
+    const redisUrl = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+    const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+    const vaultKey = key ?? process.env.IR_VAULT_KEY ?? process.env.IR_GM_KEY;
     if (route === 'home' || route === 'health') {
       if (req.method !== 'GET') return json(res, 405, {error: 'Method not allowed'});
       if (route === 'health') return json(res, 200, {ok: true, version: '0.9.2', ai: narrationMode,
-        storageConfigured: Boolean(store || (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN && validKey(process.env.IR_VAULT_KEY?.toLowerCase())))});
+        storageConfigured: Boolean(store || (redisUrl?.startsWith('https://') && redisToken && validKey(vaultKey?.toLowerCase())))});
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'");
       return res.status(200).send(HTML);
@@ -139,8 +142,8 @@ export function createHandler({store, key} = {}) {
       if (route === 'roll') return roll(res, body);
       if ('state' in body || 'campaign' in body || 'recentTurns' in body) return json(res, 400, {error: 'Campaign state is managed by the server'});
       return await campaign(res, {...body, operation: route === 'story' ? 'story' : 'open'},
-        store ?? redisStore(process.env.UPSTASH_REDIS_REST_URL, process.env.UPSTASH_REDIS_REST_TOKEN),
-        vault(key ?? process.env.IR_VAULT_KEY));
+        store ?? redisStore(redisUrl, redisToken),
+        vault(vaultKey));
     } catch (error) {
       if (error.status) return json(res, error.status, {error: error.message});
       return json(res, 503, {error: 'Campaign storage is unavailable or the save could not be read. Your request can be retried.'});
