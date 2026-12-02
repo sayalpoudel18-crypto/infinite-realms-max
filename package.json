@@ -1,1 +1,14 @@
-{"name":"infinite-realms-max","version":"0.9.1","private":true,"type":"module","engines":{"node":">=20"}}
+{
+  "name": "infinite-realms-max",
+  "version": "0.9.2",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "start": "node scripts/server.mjs",
+    "build": "node --experimental-vm-modules scripts/check.mjs",
+    "test": "node --test test/http.test.mjs"
+  }
+}

@@ -1,0 +1,23 @@
+const investigation = /^(?:try to )?(?:find out|investigate|inspect|search|study|examine|look|observe|check|compare|review|listen|read)\b/;
+const dialogue = /^(?:try to )?(?:say|ask|tell|talk|speak|reply|answer|question)\b/;
+
+export function interpret(message) {
+  const text = message.normalize('NFKC').replace(/[‘’]/g, "'").toLowerCase().trim();
+  const m = text.replace(/^(?:please[, ]+|i (?:want to |will |would like to )?|let's )+/, '');
+  const is = (type, action) => ({type, action, text: m});
+  if (/^(?:story direction|gm guidance|out of character|ooc|meta)\b/.test(text)) return is('meta');
+  if (/\b(?:confused|lost on what|don'?t understand|what(?:'s| is) going on|what am i supposed to do|explain (?:the situation|my objective))\b|^(?:help|i(?:'m| am) lost)[.! ]*$/.test(text)) return is('help');
+  if (/\b(?:don'?t|do not|not going to|won't|never|instead of)\b/.test(text)) return is(text.includes('?') ? 'question' : 'unclear');
+  if (/^(?:what (?:do you recommend|should i do|do i do next|are my options)|where should i|(?:give me )?(?:some )?advice|recommend (?:a|my) next step|any (?:tips|recommendations))\b/.test(m)) return is('advice');
+  if (/^(?:(?:show|list|display|check) (?:me )?(?:my |the )?|what (?:are|is) (?:my |the )?|how much )?(?:my )?(?:stats|attributes|character sheet|status screen|hp|health|energy|qi|xp|inventory|quest log|quests|objectives|cultivation realm|realm|level)\b/.test(m)) return is('stats');
+  if (/^(?:where (?:can|could) i go|what now|what would you do|what can i do)\b/.test(m)) return is('advice');
+  if (/\b(?:only if|unless|if i|if we|maybe i should)\b/.test(text) && !dialogue.test(m)) return is('question');
+  if (dialogue.test(m)) return is('dialogue');
+  if (text.includes('?') || /^(?:who|what|where|when|why|how|can|could|would|should|is|are|do|does|did|if|suppose|imagine|hypothetically)\b/.test(text)) return is('question');
+  if (/^(?:try to )?(?:cultivate|meditate|train|practice cultivation)\b/.test(m)) return is('action', 'train');
+  if (/^(?:rest|sleep|recover|take a break)\b/.test(m)) return is('action', 'rest');
+  if (investigation.test(m)) return is('action', 'investigate');
+  if (/^(?:go|travel|journey|walk|head|leave|enter|return)\b/.test(m)) return is('action', 'travel');
+  if (/^(?:attack|fight|strike|punch|slash|shoot|cast)\b/.test(m)) return is('action', 'fight');
+  return is('unclear');
+}

@@ -1,8 +1,151 @@
-import crypto from 'node:crypto';
-import {normalize,intent,suggestions,stats,advice,orient,act,txt} from './lib/core.js';
-import {narrate,fallback} from './lib/ai.js';
+import {createHash, randomInt} from 'node:crypto';
+import {newCampaign, resolve, suggestions} from './lib/core.js';
+import {interpret} from './lib/intent.js';
+import {vault, redisStore} from './lib/store.js';
+import {narrationMode} from './lib/ai.js';
+import {worlds} from '../public/worlds.js';
 import {HTML} from './lib/ui.js';
-const json=(res,n,o)=>res.status(n).json(o);
-async function story(req,res){if(req.method!=='POST')return json(res,405,{error:'Method not allowed'});if(JSON.stringify(req.body||{}).length>120000)return json(res,413,{error:'Request too large'});const b=req.body||{},m=txt(b.message,2500).trim(),c=b.campaign||{};if(!m)return json(res,400,{error:'Tell me what you want to do or ask.'});let s=normalize(b.state,c),t=intent(m),opts=()=>suggestions(c,s),base=(narration,mode)=>json(res,200,{narration,state:s,director:{intent:t,tension:s.story.tension||20,recommendedNext:opts()[0],options:opts()},audit:{score:100,issues:[]},meta:{intent:{type:t},ai:mode}});if(t==='stats')return base(stats(s),'deterministic-ui');if(t==='inventory')return base(s.inventory.length?'**Inventory**\n\n'+s.inventory.map(i=>`• ${i.name} ×${i.qty||1}`).join('\n'):'Your inventory is empty right now.','deterministic-ui');if(t==='quests')return base('**Current objectives**\n\n'+(s.quests.filter(x=>x.status!=='failed').map(x=>`• ${x.title} — ${x.description||x.status}`).join('\n')||'No formal quest; you can explore freely.'),'deterministic-ui');if(t==='location')return base(`You are currently at **${s.location}**.`,'deterministic-ui');if(t==='progression')return base(`You are **${s.progression.realm}**, with ${s.stats.qi}/${s.stats.qiMax} Qi and ${s.stats.xp} XP.`,'deterministic-ui');if(t==='advice')return base(advice(c,s),'director');if(t==='orientation')return base(orient(c,s),'director');if(t==='clarify')return base(`I'm not sure what you meant by **“${txt(m,70)}”**. You can type naturally. Try “I inspect the pillar,” “What should I do?”, or “Show me my stats.”`,'clarifier');const mech=act(c,s,m);s.turn++;s.story.playerProfile.lastIntent=t;s.story.playerProfile.lastMessage=txt(m,240);let narration,mode='adaptive-fallback',model=null;try{const a=await narrate(c,s,m,b.recentTurns,mech.note);narration=a.text;model=a.model;mode='vercel-ai-gateway'}catch(e){narration=fallback(c,s,m,t,mech.note)}s.story.recentScenes.push({turn:s.turn,input:txt(m,220),summary:txt(narration,500)});s.story.recentScenes=s.story.recentScenes.slice(-10);s.memory.push({turn:s.turn,text:`${t}: ${txt(m,180)} → ${txt(narration,240)}`,importance:5});s.memory=s.memory.slice(-80);return json(res,200,{narration,state:s,director:{intent:t,tension:s.story.tension||20,recommendedNext:opts()[0],options:opts()},audit:{score:100,issues:[]},check:mech.check,meta:{intent:{type:t},ai:mode,model}})}
-function roll(req,res){if(req.method!=='POST')return json(res,405,{error:'Method not allowed'});const m=String(req.body?.expression||'').toLowerCase().replace(/\s+/g,'').match(/^(\d{1,2})d(\d{1,4})([+-]\d{1,5})?$/);if(!m)return json(res,400,{error:'Use dice like 1d20 or 2d6+3.'});const n=+m[1],d=+m[2],mod=+(m[3]||0);if(n<1||n>20||d<2||d>1000)return json(res,400,{error:'Dice out of range.'});const rolls=Array.from({length:n},()=>crypto.randomInt(1,d+1));return json(res,200,{expression:`${n}d${d}${mod?(mod>0?'+':'')+mod:''}`,rolls,modifier:mod,total:rolls.reduce((a,b)=>a+b,0)+mod})}
-export default async function handler(req,res){res.setHeader('Cache-Control','no-store');const r=String(req.query?.route||'home');if(r==='health')return json(res,200,{ok:true,version:'0.9.1-adaptive-fixed',ai:(process.env.VERCEL_OIDC_TOKEN||process.env.AI_GATEWAY_API_KEY)?'vercel-ai-gateway+intent-router':'intent-router+adaptive-fallback'});if(r==='story')return story(req,res);if(r==='roll')return roll(req,res);res.setHeader('Content-Type','text/html; charset=utf-8');return res.status(200).send(HTML)}
+
+const maxBody = 16_384;
+const json = (res, status, payload) => res.status(status).json(payload);
+const digest = text => createHash('sha256').update(text).digest('hex');
+const validKey = key => typeof key === 'string' && /^[a-f0-9]{64}$/.test(key);
+const validRequest = key => typeof key === 'string' && /^[a-f0-9]{32}$/.test(key);
+
+async function readBody(req) {
+  const fail = (status, message) => Object.assign(Error(message), {status});
+  if (Number(req.headers?.['content-length']) > maxBody) throw fail(413, 'Request too large');
+  let body;
+  try { body = req.body; } catch (error) {
+    if (error.statusCode === 413) throw fail(413, 'Request too large');
+    if (error.statusCode === 400 || error instanceof SyntaxError) throw fail(400, 'Invalid JSON');
+    throw error;
+  }
+  if (body === undefined) {
+    let length = 0;
+    const chunks = [];
+    for await (const chunk of req) {
+      length += chunk.length;
+      if (length > maxBody) throw fail(413, 'Request too large');
+      chunks.push(chunk);
+    }
+    body = Buffer.concat(chunks);
+  }
+  if (typeof body === 'string' || Buffer.isBuffer(body)) {
+    if (Buffer.byteLength(body) > maxBody) throw fail(413, 'Request too large');
+    try { body = JSON.parse(body); } catch { throw fail(400, 'Invalid JSON'); }
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw fail(400, 'Expected a JSON object');
+  if (Buffer.byteLength(JSON.stringify(body)) > maxBody) throw fail(413, 'Request too large');
+  return body;
+}
+
+function view(world, session) {
+  const {state, revision, turns} = session;
+  const options = suggestions(world, state);
+  return {state, revision, turns, director: {options, recommendedNext: options[0]}};
+}
+
+async function campaign(res, body, store, encryption) {
+  const world = worlds.find(w => w.id === body.world);
+  const {key} = body;
+  if (!world || !validKey(key) || !['open', 'story'].includes(body.operation)) {
+    return json(res, 400, {error: 'Invalid campaign request'});
+  }
+  const id = digest(world.id + ':' + key);
+  const opening = body.operation === 'open';
+  const {message, revision, requestId} = body;
+  if (!opening && (!validRequest(requestId) || !Number.isSafeInteger(revision) || revision < 0 ||
+      typeof message !== 'string' || !message.trim() || message.length > 2500)) {
+    return json(res, 400, {error: 'Invalid story request'});
+  }
+  const loaded = await store.read(id, opening ? 'create' : requestId);
+  let session;
+  if (loaded.record) {
+    session = encryption.open(id, loaded.record);
+  } else if (opening) {
+    session = {...newCampaign(world), revision: 0};
+    if (!await store.commit(id, -1, 'create', encryption.seal(id, session), '{}')) {
+      const winner = await store.read(id);
+      if (!winner.record) throw Error('Campaign creation failed');
+      session = encryption.open(id, winner.record);
+    }
+  } else {
+    return json(res, 404, {error: 'Campaign missing. Return to Worlds and reopen it.'});
+  }
+  if (opening) return json(res, 200, view(world, session));
+
+  const fingerprint = digest(message);
+  const duplicate = (current, serialized) => {
+    const receipt = JSON.parse(serialized);
+    if (receipt.fingerprint !== fingerprint) return json(res, 409, {error: 'Request ID already used for a different message'});
+    const {fingerprint: omitted, ...result} = receipt;
+    return json(res, 200, {...view(world, current), ...result, duplicate: true});
+  };
+  if (loaded.receipt) return duplicate(session, loaded.receipt);
+  const conflict = current => json(res, 409, {
+    error: 'Campaign changed in another tab. Review the latest scene before sending again.',
+    ...view(world, current),
+  });
+  if (revision !== session.revision) return conflict(session);
+
+  const intent = interpret(message);
+  const result = resolve(world, session, intent);
+  const {state} = session;
+  if (result.resolved) {
+    state.turn++;
+    state.timeline = [...state.timeline, {turn: state.turn, action: intent.action || intent.type, location: state.location}].slice(-40);
+    state.memory = [...state.memory, {turn: state.turn, text: result.narration.slice(0, 400)}].slice(-32);
+  }
+  session.revision++;
+  session.turns = [...session.turns, {who: 'player', text: message}, {who: 'gm', text: result.narration}].slice(-40);
+  const response = {narration: result.narration, check: result.check, meta: {intent: {type: intent.type}, ai: narrationMode}, resolved: result.resolved};
+  if (await store.commit(id, revision, requestId, encryption.seal(id, session), JSON.stringify({fingerprint, ...response}))) {
+    return json(res, 200, {...view(world, session), ...response});
+  }
+  const winner = await store.read(id, requestId);
+  const current = encryption.open(id, winner.record);
+  return winner.receipt ? duplicate(current, winner.receipt) : conflict(current);
+}
+
+function roll(res, body) {
+  const expression = typeof body.expression === 'string' && body.expression.length <= 60 ? body.expression : '';
+  const match = expression.toLowerCase().replace(/\s+/g, '').match(/^(\d{1,2})d(\d{1,4})([+-]\d{1,5})?$/);
+  if (!match) return json(res, 400, {error: 'Use dice like 1d20 or 2d6+3.'});
+  const count = Number(match[1]), sides = Number(match[2]), modifier = Number(match[3] || 0);
+  if (count < 1 || count > 20 || sides < 2 || sides > 1000) return json(res, 400, {error: 'Dice out of range.'});
+  const rolls = Array.from({length: count}, () => randomInt(1, sides + 1));
+  return json(res, 200, {expression: `${count}d${sides}${modifier ? (modifier > 0 ? '+' : '') + modifier : ''}`,
+    rolls, modifier, total: rolls.reduce((a, b) => a + b, modifier)});
+}
+
+export function createHandler({store, key} = {}) {
+  return async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const route = req.query?.route || 'home';
+    if (route === 'home' || route === 'health') {
+      if (req.method !== 'GET') return json(res, 405, {error: 'Method not allowed'});
+      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.2', ai: narrationMode,
+        storageConfigured: Boolean(store || (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN && validKey(process.env.IR_VAULT_KEY?.toLowerCase())))});
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'");
+      return res.status(200).send(HTML);
+    }
+    if (!['story', 'campaign', 'roll'].includes(route)) return json(res, 404, {error: 'Unknown route'});
+    if (req.method !== 'POST') return json(res, 405, {error: 'Method not allowed'});
+    try {
+      const body = await readBody(req);
+      if (route === 'roll') return roll(res, body);
+      if ('state' in body || 'campaign' in body || 'recentTurns' in body) return json(res, 400, {error: 'Campaign state is managed by the server'});
+      return await campaign(res, {...body, operation: route === 'story' ? 'story' : 'open'},
+        store ?? redisStore(process.env.UPSTASH_REDIS_REST_URL, process.env.UPSTASH_REDIS_REST_TOKEN),
+        vault(key ?? process.env.IR_VAULT_KEY));
+    } catch (error) {
+      if (error.status) return json(res, error.status, {error: error.message});
+      return json(res, 503, {error: 'Campaign storage is unavailable or the save could not be read. Your request can be retried.'});
+    }
+  };
+}
+
+export default createHandler();

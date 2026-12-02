@@ -1,0 +1,63 @@
+import {createServer} from 'node:http';
+import {readFileSync, writeFileSync, mkdirSync} from 'node:fs';
+import {randomBytes} from 'node:crypto';
+import {resolve} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {createHandler} from '../api/index.js';
+
+const data = resolve(process.env.IR_DATA_DIR || '.campaign-data');
+mkdirSync(data, {recursive: true, mode: 0o700});
+const keyPath = resolve(data, 'vault.key');
+try {
+  writeFileSync(keyPath, randomBytes(32).toString('hex'), {flag: 'wx', mode: 0o600});
+} catch (error) {
+  if (error.code !== 'EEXIST') throw error;
+}
+const db = new DatabaseSync(resolve(data, 'campaigns.sqlite'));
+db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
+CREATE TABLE IF NOT EXISTS campaigns (id TEXT PRIMARY KEY, revision INTEGER, record TEXT);
+CREATE TABLE IF NOT EXISTS receipts (id TEXT, request TEXT, receipt TEXT, PRIMARY KEY(id, request));`);
+const lookup = db.prepare('SELECT receipt FROM receipts WHERE id = ? AND request = ?');
+const create = db.prepare('INSERT OR IGNORE INTO campaigns VALUES (?, 0, ?)');
+const update = db.prepare('UPDATE campaigns SET revision = revision + 1, record = ? WHERE id = ? AND revision = ?');
+const remember = db.prepare('INSERT INTO receipts VALUES (?, ?, ?)');
+
+const store = {
+  read(id, request = 'load') {
+    const row = db.prepare(`SELECT campaigns.record, receipts.receipt FROM campaigns
+      LEFT JOIN receipts ON receipts.id = campaigns.id AND receipts.request = ? WHERE campaigns.id = ?`).get(request, id);
+    return row ?? {};
+  },
+  commit(id, revision, request, record, receipt) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const changed = !lookup.get(id, request) && (revision === -1 ?
+        create.run(id, record).changes : update.run(record, id, revision).changes);
+      if (changed) remember.run(id, request, receipt);
+      db.exec('COMMIT');
+      return Boolean(changed);
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  },
+};
+const handler = createHandler({store, key: readFileSync(keyPath, 'utf8')});
+const server = createServer(async (req, res) => {
+  const path = new URL(req.url, 'http://localhost').pathname;
+  if (['/game.js', '/worlds.js'].includes(path)) {
+    res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+    return res.end(readFileSync(new URL('../public' + path, import.meta.url)));
+  }
+  const routes = {'/': 'home', '/api/health': 'health', '/api/roll': 'roll', '/api/story': 'story', '/api/campaign': 'campaign'};
+  req.query = {route: routes[path] || 'missing'};
+  res.status = code => { res.statusCode = code; return res; };
+  res.json = body => {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify(body));
+  };
+  res.send = text => res.end(text);
+  await handler(req, res);
+});
+server.listen(Number(process.env.PORT ?? 3000), process.env.IR_HOST || '127.0.0.1', () =>
+  console.log('Infinite Realms listening on ' + server.address().port));

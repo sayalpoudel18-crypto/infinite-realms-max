@@ -1,0 +1,4 @@
+.campaign-data/
+node_modules/
+.vercel/
+.env*

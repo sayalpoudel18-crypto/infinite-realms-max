@@ -1,0 +1,187 @@
+import {after, before, test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {createHash, randomBytes} from 'node:crypto';
+import {mkdtemp, readFile, rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+
+let child, base, dir;
+const key = () => randomBytes(32).toString('hex');
+const requestId = () => randomBytes(16).toString('hex');
+
+async function start() {
+  child = spawn(process.execPath, ['scripts/server.mjs'], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+    env: {...process.env, PORT: '0', IR_HOST: '127.0.0.1', IR_DATA_DIR: dir,
+      VERCEL_OIDC_TOKEN: 'unused-test-token', AI_GATEWAY_API_KEY: 'unused-test-token'},
+  });
+  const [line] = await once(child.stdout, 'data');
+  base = 'http://127.0.0.1:' + line.toString().match(/listening on (\d+)/)[1];
+}
+
+async function stop() {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  const exiting = once(child, 'exit');
+  child.kill();
+  await exiting;
+}
+
+before(async () => { dir = await mkdtemp(join(tmpdir(), 'irm-')); await start(); });
+after(async () => { await stop(); await rm(dir, {recursive: true, force: true}); });
+const post = async (path, body) => {
+  const response = await fetch(base + path, {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: typeof body === 'string' ? body : JSON.stringify(body)});
+  return {status: response.status, data: await response.json()};
+};
+const open = (key, world = 'h') => post('/api/campaign', {world, key});
+const story = (key, revision, message, extras = {}) =>
+  post('/api/story', {world: 'h', key, revision, message, requestId: requestId(), ...extras});
+
+test('home, health and actual served browser modules', async () => {
+  const page = await fetch(base + '/');
+  assert.equal(page.status, 200);
+  const html = await page.text();
+  assert.match(html, /<script src="\/game.js" type="module">/);
+  for (const path of ['/game.js', '/worlds.js']) assert.equal((await fetch(base + path)).status, 200);
+  const health = await fetch(base + '/api/health');
+  assert.equal(health.status, 200);
+  assert.equal((await health.json()).ai, 'deterministic');
+  assert.equal((await fetch(base + '/unknown')).status, 404);
+});
+
+test('exact cultivation regression through HTTP', async () => {
+  const campaign = key();
+  assert.equal((await open(campaign)).status, 200);
+  const steps = [
+    ['Try to find out what your roots are', 'action', 1, /star-shaped fracture/],
+    ['What do you recommend I should do', 'advice', 1, /Choices you can act on/],
+    ['Find out what your roots are', 'action', 2, /Dark-silver motes.*folio seven/],
+    ['Story direction: What do I do next then?', 'meta', 2, /GM guidance/],
+    ['I’m confused on what I should be doing', 'help', 2, /Testing Plaza.*folio seven/s],
+    ['H', 'unclear', 2, /What would you like/],
+    ['Cultivate', 'action', 3, /88\/100 Qi/],
+    ['Show me my stats', 'stats', 3, /Energy: 96\/100.*Qi: 88\/100.*XP: 1/s],
+  ];
+  for (let revision = 0; revision < steps.length; revision++) {
+    const [message, intent, turn, narration] = steps[revision];
+    const {status, data} = await story(campaign, revision, message);
+    assert.equal(status, 200, message);
+    assert.equal(data.meta.intent.type, intent);
+    assert.equal(data.state.turn, turn);
+    assert.match(data.narration, narration);
+    assert.equal(data.revision, revision + 1);
+  }
+  const saved = (await open(campaign)).data;
+  assert.equal(saved.turns.length, 17);
+  assert.equal(saved.state.stats.xp, 1);
+  assert.equal(saved.state.timeline.length, 3);
+  assert.equal(saved.state.clues.length, 2);
+});
+
+test('intent paraphrases, hypothetical questions, negations, dialogue and unsupported actions', async () => {
+  const campaign = key();
+  await open(campaign);
+  const steps = [
+    ['Please, show my character sheet.', 'stats', 0],
+    ["I don't want to cultivate.", 'unclear', 0],
+    ['Could I cultivate if I sit down?', 'question', 0],
+    ['Suppose I cultivate', 'question', 0],
+    ['I’m lost.', 'help', 0],
+    ['Any tips?', 'advice', 0],
+    ['What if I ask Examiner Lin about the pillar?', 'question', 0],
+    ['Invent a moon bridge', 'unclear', 0],
+    ['Inspect the moon bridge', 'action', 0],
+    ['Ask the king a question', 'dialogue', 0],
+    ['I ask Examiner Lin about the pillar.', 'dialogue', 1],
+    ['I want to practice cultivation.', 'action', 2],
+    ['I meditate.', 'action', 3],
+    ['Cultivate.', 'action', 4],
+  ];
+  for (const [revision, [message, intent, turn]] of steps.entries()) {
+    const {data, status} = await story(campaign, revision, message);
+    assert.equal(status, 200);
+    assert.equal(data.meta.intent.type, intent, message);
+    assert.equal(data.state.turn, turn, message);
+  }
+  const {state} = (await open(campaign)).data;
+  assert.equal(state.progression.stage, 2);
+  assert.equal(state.stats.hpMax, 105);
+  assert.equal(state.relationships[0].trust, 1);
+});
+
+test('campaign concurrency, duplicate retries and isolation', async () => {
+  const campaign = key();
+  const created = await Promise.all([open(campaign), open(campaign)]);
+  assert.ok(created.every(r => r.status === 200 && r.data.revision === 0));
+  const token = requestId();
+  const same = await Promise.all(Array.from({length: 5}, () => story(campaign, 0, 'Cultivate', {requestId: token})));
+  assert.equal(same.filter(x => x.data.duplicate).length, 4);
+  assert.ok(same.every(x => x.status === 200 && x.data.state.turn === 1));
+
+  const parallel = await Promise.all([story(campaign, 1, 'Cultivate'), story(campaign, 1, 'Rest')]);
+  assert.deepEqual(parallel.map(r => r.status).sort(), [200, 409]);
+  const old = await story(campaign, 0, 'Cultivate', {requestId: token});
+  assert.equal(old.data.duplicate, true);
+  assert.equal(old.data.state.turn, 2);
+  assert.equal((await story(campaign, 2, 'Rest', {requestId: token})).status, 409);
+  assert.equal((await open(campaign, 'n')).data.state.turn, 0);
+  assert.equal((await open(key())).data.state.turn, 0);
+});
+
+test('request validation and dice bounds', async () => {
+  const campaign = key();
+  await open(campaign);
+  assert.equal((await post('/api/story', '{"broken":')).status, 400);
+  assert.equal((await post('/api/story', {message: 'x'.repeat(18000)})).status, 413);
+  assert.equal((await post('/api/story', '[]')).status, 400);
+  assert.equal((await story(campaign, 0, 3)).status, 400);
+  assert.equal((await story(campaign, 0, 'Cultivate', {state: {turn: 99}})).status, 400);
+  assert.equal((await story(campaign, '0', 'Cultivate')).status, 400);
+  const rolled = await post('/api/roll', {expression: '2D6+3'});
+  assert.equal(rolled.status, 200);
+  assert.equal(rolled.data.rolls.length, 2);
+  assert.ok(rolled.data.rolls.every(x => x >= 1 && x <= 6));
+  assert.equal(rolled.data.total, rolled.data.rolls[0] + rolled.data.rolls[1] + 3);
+  for (const expression of ['0d6', '21d6', '1d1', '1d1001', 'xyz', ['1d6']]) {
+    assert.equal((await post('/api/roll', {expression})).status, 400);
+  }
+});
+
+test('bounded history, mystery continuity, restart, vault tampering and save failure', async () => {
+  const campaign = key();
+  const first = await open(campaign);
+  assert.ok(!JSON.stringify(first.data).includes('quartermaster Ren'));
+  const messages = ['Inspect the pillar', 'Inspect the prism', 'Go to Sect Archive', 'Read folio seven',
+    ...Array(50).fill('Rest')];
+  for (const [revision, message] of messages.entries()) {
+    assert.equal((await story(campaign, revision, message)).status, 200);
+  }
+  const saved = (await open(campaign)).data;
+  assert.match(saved.state.clues[2], /names the Hollow Star root/);
+  assert.equal(saved.state.timeline.length, 40);
+  assert.equal(saved.state.memory.length, 32);
+  assert.equal(saved.turns.length, 40);
+  await stop();
+  await start();
+  assert.deepEqual((await open(campaign)).data, saved);
+  const id = createHash('sha256').update('h:' + campaign).digest('hex');
+  const db = new DatabaseSync(join(dir, 'campaigns.sqlite'));
+  const {record} = db.prepare('SELECT record FROM campaigns WHERE id = ?').get(id);
+  assert.equal(record.includes('quartermaster Ren'), false);
+  assert.match(await readFile(join(dir, 'vault.key'), 'utf8'), /^[a-f0-9]{64}$/);
+  const request = requestId();
+  db.exec("CREATE TRIGGER fail_write BEFORE UPDATE ON campaigns BEGIN SELECT RAISE(ABORT, 'forced failure'); END;");
+  assert.equal((await story(campaign, saved.revision, 'Rest', {requestId: request})).status, 503);
+  assert.deepEqual((await open(campaign)).data, saved);
+  db.exec('DROP TRIGGER fail_write');
+  assert.equal((await story(campaign, saved.revision, 'Rest', {requestId: request})).data.state.turn, saved.state.turn + 1);
+  const envelope = JSON.parse(record);
+  const data = JSON.parse(envelope.data);
+  data.state.stats.xp = 70000;
+  db.prepare('UPDATE campaigns SET record = ? WHERE id = ?').run(JSON.stringify({...envelope, data: JSON.stringify(data)}), id);
+  db.close();
+  assert.equal((await open(campaign)).status, 503);
+});

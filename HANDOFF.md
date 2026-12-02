@@ -1,12 +1,44 @@
-# Exact deployed v0.9.1 source recovery
-Recovered December 2, 2026 UTC from production deployment dpl_CZajaAwUVPAjaGrMGCyS5oVg14nw, project infinite-realms-max, team Game (game1-28c0).
+# Infinite Realms Max campaign repair
 
-All six source files match the SHA-1 file identifiers returned by Vercel exactly, including the final newline. The UI module was reconstructed from the complete served HTML and verified against the deployed source hash. No gameplay repairs are included. Production was not modified.
+Repair branch: `repair/v091-reliable-campaigns`. The parent is the recovered production v0.9.1 commit `c4c28d14b1285c159695670d85fe56cf85c876cc` from `recovery/deployed-v091`. Its six original source files were verified against Vercel. The legacy main branch was not used.
 
-Rendered browser inline JavaScript passes a real JavaScript parser. This is source recovery, not full acceptance verification.
+## Gameplay and saves
 
-Read PUBLIC_VERIFICATION_20261201.md on repair/launch-and-acceptance-20260912 for the public regression baseline. The curly-apostrophe confusion message incorrectly advances time. Questions also fall through to act() and increment turns. Source trusts client state, lacks a real encrypted GM vault, and has generic investigation/dialogue fallbacks. Frontend global campaign identity can change while requests are pending. Save failures are silently swallowed.
+- The intent router handles actions, stats, advice, help, questions, dialogue, clarification and GM direction. Only resolved actions and NPC interactions advance the in-world turn. Questions and unsuccessful interpretations are written to the conversation without changing the clock.
+- All six worlds retain their original premises. Their opening investigations have linked evidence and a fixed truth, NPC witnesses and knowledge, a location to follow up at, and a quest reward. Cultivation grants 8 Qi and 1 XP at a cost of 4 energy. A full Qi pool and XP equal to three times the current rank unlock the next stage, up to Foundation Establishment Stage 3.
+- Each campaign has a browser-held, randomly generated access key. The server keeps the authoritative snapshot and authenticates it together with the separate AES-256-GCM GM vault. Preserve the vault key and database together when backing up. Keep the browser's campaign key to retain access. There is no cross-device sign-in in this version.
+- Every submission carries a unique request ID and expected revision. The server commits the result and retry receipt atomically. A repeated ID retrieves its result without spending an extra turn. Stale tabs get the latest save and can review and resend. Conversation, timeline, and long-term memory retain up to 40 messages, 40 events and 32 resolved outcomes. Retry receipts remain durable, so database sizing must account for them.
+- The v0.9.1 save and transcript stay in browser storage. The game offers read-only access and JSON export. Legacy stats and outcomes were unsigned and cannot become server authority, so the new campaign starts at its opening.
+- Hosted inference is disabled regardless of AI Gateway credentials. No model is assumed free. Narration comes from the rules and scene data. The server retains recent conversation for future providers. No hosted model calls were made during the repair.
 
-This source has AI Gateway model names configured but no free-only spending guard. Do not run it with AI credentials until free-only controls are implemented. Run local baseline tests with VERCEL_OIDC_TOKEN and AI_GATEWAY_API_KEY unset. Do not assume configured models exist or are free.
+## Reproduce locally
 
-Next: create a repair branch from this recovered baseline, add a local HTTP adapter/test harness, fix intent/state/UI handling, and run the user's exact regression and acceptance requirements. Preview first; no production release until external desktop/mobile checks pass. Do not overwrite with the legacy main-branch launcher/server code.
+Use Node.js 24. There are no npm dependencies.
+
+```sh
+npm run build
+npm test
+npm start
+```
+
+The HTTP adapter listens at `http://127.0.0.1:3000` and stores data in the gitignored `.campaign-data/` directory. Override `PORT` and `IR_DATA_DIR` for an isolated run. The automated HTTP tests launch and restart an isolated adapter and exercise request parsing, dice, concurrent writes, retries, restart, tampering, write failure, and retention limits.
+
+For browser checks, install Python Playwright and its Chromium and WebKit browser dependencies. With the app running, use:
+
+```sh
+python -m playwright install chromium webkit
+python test/browser.py
+BROWSER=webkit python test/browser.py
+```
+
+Set `BASE_URL` for another local port or a Vercel Preview URL. Set `CHROMIUM_PATH` if using a system Chromium installation. Tests exercise actual browser input, layout, 44 px buttons, console errors, a lost response after commit, world switching with a request in flight, and conflicting changes in another tab.
+
+The eight-message cultivation regression ends at **Turn 3**, with **88/100 Qi**, **96/100 Energy** and **1 XP**. Only messages 1, 3, and 7 advance the clock.
+
+## Vercel
+
+Target project: `game1-28c0/infinite-realms-max` (`prj_H1WeVBjLMAoG6ojstWcOHwXIVpbv`). Production alias: https://infinite-realms-max-game1-28c0.vercel.app/.
+
+The Vercel runtime uses a durable Redis REST store; its local ephemeral filesystem cannot safely hold saves. The Preview environment has no storage bindings. Use an Upstash Redis Free database with billing and upgrades disabled. Add `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, and a stable random 32-byte hex `IR_VAULT_KEY` as server-side variables for Preview. Use separate backing data and a separate key for Production. The game visibly reports storage errors and preserves pending requests until it can confirm the result.
+
+Test the preview externally, including an actual iPhone Safari session if available. Release production only after Preview acceptance and repeat the tests against the production alias. No production changes have been made.
