@@ -9,6 +9,6 @@
   "scripts": {
     "start": "node scripts/server.mjs",
     "build": "node --experimental-vm-modules scripts/check.mjs",
-    "test": "node --test test/http.test.mjs"
+    "test": "node --test test/*.test.mjs"
   }
 }

@@ -33,12 +33,18 @@ BROWSER=webkit python test/browser.py
 
 Set `BASE_URL` for another local port or a Vercel Preview URL. Set `CHROMIUM_PATH` if using a system Chromium installation. Tests exercise actual browser input, layout, 44 px buttons, console errors, a lost response after commit, world switching with a request in flight, and conflicting changes in another tab.
 
+To include the Redis-backed atomic write test, start a local Redis instance and run `IR_TEST_REDIS_PORT=6379 npm test`. The test exercises real Lua and hash operations through a local Redis CLI fixture for the REST transport.
+
+Local results: build and startup passed. All seven automated checks passed with Redis enabled. Chromium and WebKit both passed the desktop and emulated iPhone 13 browser checks. A physical iPhone Safari session was not available.
+
 The eight-message cultivation regression ends at **Turn 3**, with **88/100 Qi**, **96/100 Energy** and **1 XP**. Only messages 1, 3, and 7 advance the clock.
 
 ## Vercel
 
 Target project: `game1-28c0/infinite-realms-max` (`prj_H1WeVBjLMAoG6ojstWcOHwXIVpbv`). Production alias: https://infinite-realms-max-game1-28c0.vercel.app/.
 
-The Vercel runtime uses a durable Redis REST store; its local ephemeral filesystem cannot safely hold saves. The Preview environment has no storage bindings. Use an Upstash Redis Free database with billing and upgrades disabled. Add `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, and a stable random 32-byte hex `IR_VAULT_KEY` as server-side variables for Preview. Use separate backing data and a separate key for Production. The game visibly reports storage errors and preserves pending requests until it can confirm the result.
+Preview deployment: https://infinite-realms-chya5i4mn-game1-28c0.vercel.app/ (`dpl_AK41WEbMq9Hcg8ofo8ac77GcyPhR`). Vercel built commit `39fe756c8915a29188cc49e158a8563d675e9ee2` and reported READY. Public requests require Vercel Authentication and returned 401. Authenticated GET requests returned 200 for the home page, both browser modules and health. Health reported v0.9.2, deterministic narration and `storageConfigured: false`. External gameplay acceptance is pending storage setup and tester access.
+
+The Vercel runtime uses a durable Redis REST store; its local ephemeral filesystem cannot safely hold saves. The Preview environment has no storage bindings. Use an [Upstash Redis Free database](https://upstash.com/pricing/redis) with no billing upgrade. Add `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, and a stable random 32-byte hex `IR_VAULT_KEY` as server-side variables for Preview, then redeploy the repair commit so the variables take effect. Use separate backing data and a separate key for Production. The game visibly reports storage errors and preserves pending requests until it can confirm the result.
 
 Test the preview externally, including an actual iPhone Safari session if available. Release production only after Preview acceptance and repeat the tests against the production alias. No production changes have been made.
