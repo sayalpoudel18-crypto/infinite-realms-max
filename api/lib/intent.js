@@ -3,7 +3,8 @@ const dialogue = /^(?:try to )?(?:say|ask|tell|talk|speak|reply|answer|question)
 
 export function interpret(message) {
   const text = message.normalize('NFKC').replace(/[‘’]/g, "'").toLowerCase().trim();
-  const m = text.replace(/^(?:please[, ]+|i (?:want to |will |would like to )?|let's )+/, '');
+  let m = text.replace(/^(?:please[, ]+|i (?:want to |will |would like to )?|let's )+/, '');
+  m = m.replace(/^(?:quietly|carefully|slowly|gently)\s+/, '');
   const is = (type, action) => ({type, action, text: m});
   if (/^(?:story direction|gm guidance|out of character|ooc|meta)\b/.test(text)) return is('meta');
   if (/\b(?:confused|lost on what|don'?t understand|what(?:'s| is) going on|what am i supposed to do|explain (?:the situation|my objective))\b|^(?:help|i(?:'m| am) lost)[.! ]*$/.test(text)) return is('help');
@@ -12,6 +13,7 @@ export function interpret(message) {
   if (/^(?:(?:show|list|display|check) (?:me )?(?:my |the )?|what (?:are|is) (?:my |the )?|how much )?(?:my )?(?:stats|attributes|character sheet|status screen|hp|health|energy|qi|xp|inventory|quest log|quests|objectives|cultivation realm|realm|level)\b/.test(m)) return is('stats');
   if (/^(?:where (?:can|could) i go|what now|what would you do|what can i do)\b/.test(m)) return is('advice');
   if (/\b(?:only if|unless|if i|if we|maybe i should)\b/.test(text) && !dialogue.test(m)) return is('question');
+  if (/^follow\s+.+\s+and\s+ask\b/.test(m)) return is('dialogue');
   if (dialogue.test(m)) return is('dialogue');
   if (text.includes('?') || /^(?:who|what|where|when|why|how|can|could|would|should|is|are|do|does|did|if|suppose|imagine|hypothetically)\b/.test(text)) return is('question');
   if (/^(?:try to )?(?:cultivate|meditate|train|practice cultivation)\b/.test(m)) return is('action', 'train');

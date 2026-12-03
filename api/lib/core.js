@@ -101,9 +101,12 @@ function statReport(state, text) {
 
 export function resolve(world, session, intent) {
   const {state, hidden} = session;
-  const {text, type, action} = intent;
+  let {text, type, action} = intent;
   const scene = scenes[world.id];
   const {stats: a, progression: p, clues} = state;
+  const previousPlayer = session.turns.filter(t => t.who === 'player').at(-1)?.text.toLowerCase() || '';
+  const npcNamed = value => scene.npc.toLowerCase().split(' ').some(name => new RegExp('\\b' + name + '\\b').test(value));
+  if (type === 'dialogue' && /\b(?:him|her|them)\b/.test(text) && npcNamed(previousPlayer)) text += ' ' + scene.npc.toLowerCase();
   const choices = () => suggestions(world, state).map(x => '• ' + x).join('\n');
   unlockChamber(world, state);
   const objective = () => state.quests.find(q => q.status === 'active')?.description || 'The available investigation is complete. You can train, rest, or explore another world.';
@@ -116,10 +119,16 @@ export function resolve(world, session, intent) {
   if (type === 'help') return say(`You're at **${state.location}**. ${objective()}\n\nOne step you can take now: ${suggestions(world, state)[0]}.`);
   if (type === 'unclear') return say('What would you like to try or ask? If you have a specific action in mind, name what you want to affect.\n\n' + choices());
   if (type === 'question') {
+    if (/^who\b/.test(text) && scene.npc.toLowerCase().split(' ').some(name => text.includes(name))) return say(`${scene.npc} is your contact in ${scene.faction}, at ${world.setting}. ${world.id === 'h' ? 'Lin oversees your spirit-root examination and is helping you understand why the pillar went dark.' : 'They can help you interpret the evidence in your opening investigation.'}`);
+    if (/\b(?:why|explain|mean|meaning)\b/.test(text) && /\b(?:that|this|it|pillar|prism|root|dark|light)\b/.test(text)) {
+      if (world.id === 'h') return say(clues.length >= 3 ? 'The Hollow Star root absorbs ambient Qi. That explains why both the pillar and prism went dark. Folio seven links its last bearer to the chamber beneath the plaza.' : clues.length >= 2 ? 'Both the pillar and prism absorbed light around your Qi. That is evidence of an unusual root, not proof that you have no root. Folio seven in the Sect Archive is the next source to check.' : 'The examination has not established what your root is yet. Inspect the pillar and let Lin compare it with the prism.');
+      return say(clues.at(-1) || objective());
+    }
+    if (/\b(?:where|find)\b/.test(text) && npcNamed(text)) return say(scene.npc + ' is at ' + world.setting + '.');
     if (/\b(?:where am i|current location)\b/.test(text)) return say('You are at **' + state.location + '**.');
     if (/\b(?:cultivat|meditat|train)/.test(text)) return say(world.id === 'h' ? 'Cultivating costs 4 energy and grants 8 Qi and 1 XP. When Qi is full and you have the required XP, you advance a stage.' : 'Training costs 4 energy and grants 1 XP.');
     if (/\b(?:clue|evidence|root|pillar|happened)\b/.test(text)) return say(clues.at(-1) || objective());
-    return say('Tell me which person, place, or rule you mean. Here is what you currently know: ' + (clues.at(-1) || objective()));
+    return say('I do not have an established answer to that yet. What you know so far: ' + (clues.at(-1) || objective()) + '\n\nYou can ask about ' + scene.npc + ', your evidence, your location, or training.');
   }
   if (type === 'dialogue') {
     if (state.location !== world.setting) return say(scene.npc + ' is back at ' + world.setting + '.');
@@ -128,6 +137,10 @@ export function resolve(world, session, intent) {
       return say('Who would you like to speak to? ' + scene.npc + ' is here.');
     }
     if (world.id === 'h' && followup(state)?.status === 'completed') return say('Lin confirms the chamber remains guarded and Ren is in custody. This chapter is complete; you can continue training or choose another world.');
+    if (/\b(?:worried|afraid|concern|dark|why)\b/.test(text) && world.id === 'h' && clues.length < 4) {
+      state.relationships[0].trust = Math.min(5, state.relationships[0].trust + 1);
+      return act(clues.length >= 3 ? 'Lin lowers his voice. “Your root is real. What worries me now is the chamber mentioned in that folio. Look for signs that someone has disturbed its seal.”' : 'Lin turns the prism in his hand. “I am concerned because the pillar should reveal an element, not swallow the light. I will not declare your roots empty on one strange result. Compare the tests, then check the archive.”');
+    }
     if (state.npcKnowledge[scene.npc].length < 3) state.npcKnowledge[scene.npc] = clues.map((_, index) => index + 1);
     state.relationships[0].trust = Math.min(5, state.relationships[0].trust + 1);
     if (world.id === 'h' && clues.length >= 4) {

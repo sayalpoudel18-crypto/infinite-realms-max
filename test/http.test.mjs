@@ -229,3 +229,23 @@ test('cultivation chapter follows the chamber lead, prevents the murder and rewa
   assert.match(last.narration, /investigation is complete/);
   assert.equal((await open(campaign)).data.state.quests[1].status, 'completed');
 });
+
+test('contextual NPC questions and natural dialogue retain state boundaries', async () => {
+  const campaign = key(); await open(campaign);
+  const messages = [
+    ['Who is Examiner Lin?', /oversees your spirit-root examination/, 0],
+    ['Ask him why he looks worried', /concerned because the pillar/, 1],
+    ['I quietly follow Lin and ask why he looks worried', /concerned because the pillar/, 2],
+    ['Investigate my spirit roots', /star-shaped fracture/, 3],
+    ['Investigate my spirit roots', /Dark-silver motes/, 4],
+    ['Why did that happen?', /not proof that you have no root/, 4],
+    ['Where is Lin?', /Testing Plaza/, 4],
+    ['I do not follow Lin and ask why he looks worried', /What would you like/, 4],
+  ];
+  for (const [revision, [message, narration, turn]] of messages.entries()) {
+    const result = await story(campaign, revision, message);
+    assert.equal(result.status, 200);
+    assert.match(result.data.narration, narration);
+    assert.equal(result.data.state.turn, turn);
+  }
+});

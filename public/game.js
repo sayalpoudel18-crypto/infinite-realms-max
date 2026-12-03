@@ -156,6 +156,12 @@ function render() {
   $('feed').scrollTop = $('feed').scrollHeight;
   $('msg').oninput = event => { game.draft = event.target.value; };
   $('send').onclick = () => send(game);
+  $('msg').onkeydown = event => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      send(game);
+    }
+  };
   for (const button of document.querySelectorAll('.pick')) button.onclick = () => {
     game.draft = $('msg').value = button.dataset.v;
     $('msg').focus();
