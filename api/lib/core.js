@@ -58,9 +58,25 @@ export function newCampaign(world, now = new Date().toISOString()) {
   };
 }
 
+const chamber = 'Sealed Chamber';
+const followupTitle = 'The chamber beneath the plaza';
+const followup = state => state.quests.find(q => q.title === followupTitle);
+function unlockChamber(world, state) {
+  if (world.id === 'h' && state.clues.length >= 3 && !followup(state)) {
+    state.quests.push({title: followupTitle, status: 'active',
+      description: 'Return to the Testing Plaza, enter the Sealed Chamber, and inspect its seal.'});
+  }
+}
+
 export function suggestions(world, state) {
   const scene = scenes[world.id];
   const choices = [];
+  if (world.id === 'h' && state.clues.length >= 3) {
+    const quest = followup(state);
+    if (quest?.status === 'completed') return [state.location === world.setting ? 'Ask Examiner Lin about the evidence' : 'Go to ' + world.setting, 'Cultivate', 'Rest'];
+    if (state.clues.length >= 4) return [state.location === world.setting ? 'Tell Examiner Lin about the murder plan' : 'Go to ' + world.setting, 'Show my quests', 'Rest'];
+    return [state.location === chamber ? 'Inspect the chamber seal' : state.location === world.setting ? 'Enter the Sealed Chamber' : 'Go to ' + world.setting, 'Show my quests', 'Cultivate'];
+  }
   if (state.clues.length === 2 && state.location !== scene.site) choices.push('Go to ' + scene.site);
   else if (state.clues.length < 3) choices.push(world.id === 'h' ? (state.clues.length === 2 ? 'Read folio seven' : 'Investigate my spirit roots') : 'Inspect the evidence');
   choices.push(state.location === world.setting ? 'Ask ' + scene.npc + ' about the evidence' : 'Go to ' + world.setting);
@@ -89,7 +105,8 @@ export function resolve(world, session, intent) {
   const scene = scenes[world.id];
   const {stats: a, progression: p, clues} = state;
   const choices = () => suggestions(world, state).map(x => '• ' + x).join('\n');
-  const objective = () => state.quests[0].description;
+  unlockChamber(world, state);
+  const objective = () => state.quests.find(q => q.status === 'active')?.description || 'The available investigation is complete. You can train, rest, or explore another world.';
   const say = narration => ({narration, resolved: false});
   const act = (narration, check) => ({narration, resolved: true, check});
 
@@ -110,11 +127,32 @@ export function resolve(world, session, intent) {
     if (!target.some(part => new RegExp('\\b' + part + '\\b').test(text)) && !/^(say|reply)\s+["']/.test(text)) {
       return say('Who would you like to speak to? ' + scene.npc + ' is here.');
     }
+    if (world.id === 'h' && followup(state)?.status === 'completed') return say('Lin confirms the chamber remains guarded and Ren is in custody. This chapter is complete; you can continue training or choose another world.');
     if (state.npcKnowledge[scene.npc].length < 3) state.npcKnowledge[scene.npc] = clues.map((_, index) => index + 1);
     state.relationships[0].trust = Math.min(5, state.relationships[0].trust + 1);
+    if (world.id === 'h' && clues.length >= 4) {
+      const quest = followup(state);
+      quest.status = 'completed';
+      quest.description = 'You brought Ren’s signed order to Lin. The sect secured the chamber and detained Ren before the planned murder.';
+      a.xp += 3;
+      a.reputation += 2;
+      state.factions[0].standing += 2;
+      return act('Lin compares the signed order with the sect register, then sends two guards to detain quartermaster Ren and secure the chamber. The murder planned for three days from now has been prevented. You gain 3 XP and 2 reputation. This chapter is complete.');
+    }
+    if (world.id === 'h' && clues.length >= 3) return act('“Folio seven explains your root,” Lin says. “The chamber entrance is beneath the Testing Plaza. Examine its seal, and bring me any evidence of tampering.”');
     return act(clues.length >= 2 ? `${scene.npc} points you toward **${scene.site}**. “The two findings agree. Take the next step while we can still trace the source.”` : scene.reply);
   }
   if (action === 'investigate') {
+    if (world.id === 'h' && /\b(?:chamber|seal|order)\b/.test(text)) {
+      if (clues.length < 3) return say('You have not found a lead to that chamber yet. Follow the pillar and prism evidence first.');
+      if (state.location !== chamber) return say('Enter the Sealed Chamber from the Testing Plaza to examine it.');
+      if (clues.length >= 4) return say('You already recorded the signed order. Bring it to Examiner Lin at the Testing Plaza.');
+      const clue = 'Behind the chamber seal, you find a signed supply order from quartermaster Ren. It schedules a guard’s death in three days and delivery of the stolen seal key. The matching sect stamp identifies the author.';
+      clues.push(clue);
+      state.inventory.push({name: 'Ren’s signed order', qty: 1});
+      followup(state).description = 'Bring Ren’s signed order to Examiner Lin at the Testing Plaza so the sect can prevent the murder.';
+      return act(clue);
+    }
     const scope = {
       h: /\b(?:roots?|pillar|prism|archive|folio|evidence|clues?|area|plaza|stone|anomaly|test)\b/,
       t: /\b(?:badge|gate|reader|ledger|evidence|clues?|area|lobby)\b/,
@@ -124,7 +162,7 @@ export function resolve(world, session, intent) {
       s: /\b(?:signal|relay|clock|carrier|log|evidence|clues?|area|call)\b/,
     };
     if (!scope[world.id].test(text)) return say('Which part of the scene are you investigating?\n\n' + choices());
-    if (clues.length === 3) return say('You review the evidence already collected. ' + clues.at(-1));
+    if (clues.length >= 3) return say('You review the evidence already collected. ' + clues.at(-1));
     if (clues.length === 2 && state.location !== scene.site) return say('You need access to **' + scene.site + '** to follow that lead.');
     const clue = hidden.evidence[clues.length];
     clues.push(clue);
@@ -135,6 +173,7 @@ export function resolve(world, session, intent) {
       state.inventory.push({name: 'Investigation notes', qty: 1});
       state.factions[0].standing++;
       a.reputation++;
+      unlockChamber(world, state);
     }
     return act(clue);
   }
@@ -167,10 +206,14 @@ export function resolve(world, session, intent) {
     return act(`You sit in a sheltered corner and catch your breath. HP is ${a.hp}/${a.hpMax} and energy is ${a.energy}/${a.energyMax}.`);
   }
   if (action === 'travel') {
-    const target = [world.setting, scene.site].find(place => text.includes(place.toLowerCase()));
-    if (!target || target === state.location) return say(`You are at ${state.location}. Reachable places: ${world.setting} and ${scene.site}.`);
+    const places = [world.setting, scene.site];
+    if (world.id === 'h' && clues.length >= 3) places.push(chamber);
+    const target = places.find(place => text.includes(place.toLowerCase())) ||
+      (world.id === 'h' && /\b(?:testing plaza|plaza)\b/.test(text) ? world.setting : undefined);
+    if (target === chamber && state.location !== world.setting && state.location !== chamber) return say('The chamber entrance is beneath the Testing Plaza. Return to the plaza first.');
+    if (!target || target === state.location) return say(`You are at ${state.location}. Reachable places: ${places.join(', ')}.`);
     state.location = target;
-    return act('You arrive at **' + target + '**. ' + (target === scene.site ? 'You can inspect the evidence here.' : scene.npc + ' is waiting.'));
+    return act('You arrive at **' + target + '**. ' + (target === chamber ? 'The old stone seal has fresh tool marks. Inspect it for evidence.' : target === scene.site ? 'You can inspect the evidence here.' : scene.npc + ' is waiting.'));
   }
   if (action === 'fight' && text.includes(scene.threat)) {
     if (a.hp === 0 || a.energy < 4) return say('You need to recover before fighting.');

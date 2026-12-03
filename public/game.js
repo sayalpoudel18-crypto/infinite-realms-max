@@ -142,7 +142,7 @@ function render() {
     <div><b>${w.title}</b><div class="sub">${w.genre} · ${esc(s.location)} · Turn ${s.turn}</div></div></div>
     <div id="feed" class="feed" role="log">${turns.map(t => `<div class="turn ${t.who === 'gm' ? 'gm' : 'you'}">
       <div class="who">${t.who === 'gm' ? 'Game Master' : 'You'}</div>${fmt(t.text)}</div>`).join('')}</div>
-    <div class="sug">${director.options.map(x => `<button class="pick" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+    <div class="sug">${director.options.map(x => `<button class="pick" ${busy || pending ? 'disabled' : ''} data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
     <div class="composer">${message}<textarea id="msg" aria-label="Your message" maxlength="2500" placeholder="Describe an action or ask a question…">${esc(game.draft)}</textarea>
     <div class="cbar"><button class="btn quick" data-v="Show me my stats" ${busy || pending ? 'disabled' : ''}>Stats</button>
     <button class="btn quick" data-v="What should I do next?" ${busy || pending ? 'disabled' : ''}>Advice</button>
@@ -150,7 +150,7 @@ function render() {
     </section><aside class="side"><div class="panel"><h3>Character</h3>
     ${Object.entries({Realm: s.progression.realm, HP: a.hp + '/' + a.hpMax, Energy: a.energy + '/' + a.energyMax,
       Qi: a.qi + '/' + a.qiMax, XP: a.xp}).map(([label, value]) => `<div class="kv"><span>${label}</span><b>${esc(value)}</b></div>`).join('')}
-    </div><div class="panel"><h3>Objective</h3><div class="muted">${esc(s.quests.find(q => q.status === 'active')?.description || 'Opening investigation complete.')}</div></div>
+    </div><div class="panel"><h3>Objective</h3><div class="muted">${esc(s.quests.find(q => q.status === 'active')?.description || 'Available chapter complete. You can train, rest, or choose another world.')}</div></div>
     ${archive(w.id)}</aside></div>`;
   bindArchive(w.id);
   $('back').onclick = home;

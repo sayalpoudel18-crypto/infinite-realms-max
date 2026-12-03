@@ -185,3 +185,47 @@ test('bounded history, mystery continuity, restart, vault tampering and save fai
   db.close();
   assert.equal((await open(campaign)).status, 503);
 });
+
+test('cultivation chapter follows the chamber lead, prevents the murder and rewards once', async () => {
+  const campaign = key();
+  await open(campaign);
+  let revision = 0;
+  let last;
+  const send = async message => {
+    const result = await story(campaign, revision++, message);
+    assert.equal(result.status, 200, message);
+    return last = result.data;
+  };
+  for (const message of ['Inspect the pillar', 'Inspect the prism', 'Go to Sect Archive', 'Read folio seven']) await send(message);
+  assert.equal(last.state.quests[1].status, 'active');
+  assert.ok(last.director.options.includes('Go to Azure Sect — Testing Plaza'));
+  await send('Enter the Sealed Chamber');
+  assert.equal(last.state.turn, 4);
+  assert.match(last.narration, /Return to the plaza first/);
+  await send('Go to the Testing Plaza');
+  await send('Ask Examiner Lin about the evidence');
+  assert.match(last.narration, /chamber entrance/);
+  await send('Enter the Sealed Chamber');
+  await send('Inspect the chamber seal');
+  assert.match(last.narration, /quartermaster Ren/);
+  assert.equal(last.state.clues.length, 4);
+  const clueTurn = last.state.turn;
+  await send('Inspect the chamber seal');
+  assert.equal(last.state.turn, clueTurn);
+  assert.equal(last.state.inventory.filter(x => x.name === 'Ren’s signed order').length, 1);
+  await send('What should I do next?');
+  assert.match(last.narration, /Go to Azure Sect/);
+  assert.equal(last.state.turn, clueTurn);
+  await send('Go to the Testing Plaza');
+  await send('Tell Examiner Lin about the murder plan');
+  assert.equal(last.state.quests[1].status, 'completed');
+  assert.equal(last.state.stats.xp, 3);
+  assert.equal(last.state.stats.reputation, 3);
+  const completedTurn = last.state.turn;
+  await send('Tell Examiner Lin about the murder plan');
+  assert.equal(last.state.stats.xp, 3);
+  assert.equal(last.state.turn, completedTurn);
+  await send('Story direction: what next?');
+  assert.match(last.narration, /investigation is complete/);
+  assert.equal((await open(campaign)).data.state.quests[1].status, 'completed');
+});
