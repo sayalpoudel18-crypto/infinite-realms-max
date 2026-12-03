@@ -76,3 +76,17 @@ BASE=http://localhost:3111 SHOTS=/some/dir node scripts/browser-qa.cjs   # real 
 5. Optional: choose a free-tier model, set the three AI env vars, make one real request, confirm `/api/health` shows `ai.verified:true`.
 6. Content depth: only the cultivation campaign has NPC dialogue branches and a timed world event chain; the other five have a 4-clue chain, 2 NPCs and one event each.
 7. Run real-device iPhone Safari testing.
+
+## Preview deployment (added 2026-12-03)
+- Vercel project `prj_H1WeVBjLMAoG6ojstWcOHwXIVpbv` (team `game1-28c0`, Hobby). Production NOT touched.
+- Preview deployment `dpl_Hfsz6WTedgRh3Q51CRGb8aqxif5m`, state READY, target preview,
+  URL `infinite-realms-a4ragntxl-game1-28c0.vercel.app` (protected by Vercel Authentication).
+- Created by direct file upload (the project is not linked to GitHub; Vercel's GitHub fetch returned rate_limited).
+  Source = commit 962b4ee (the 13 runtime files). All 13 stored SHA1s were compared with the local files and match exactly.
+  Earlier incomplete preview deployments from this attempt (dpl_3wRup…, dpl_FiviT…, dpl_EGL6Q…, dpl_GADW8…, dpl_GpQd7…) are partial and should be ignored.
+- Verified over HTTP on the preview (GET only, via the Vercel connector): `/api/health` 200 (version 0.10.0-intent-layer,
+  ai deterministic/unverified, stateIntegrity validated-only, gmVault derived, worlds 6), `/api/worlds` 200 (6 worlds, no secrets), `/` 200.
+- NOT verified on the preview: POST routes (the 8-message regression, tampering, dice), real-browser desktop/mobile QA, iPhone Safari.
+  Preview protection blocks the test tools. Local results (34/34 API tests, 41/41 Chromium checks) apply to byte-identical code but are not Vercel-runtime results.
+- Note: Vercel injects its feedback script on previews; the CSP (`script-src 'self'`) will block it and may log one console CSP error on previews only.
+- Production promotion: NOT done (acceptance incomplete).
