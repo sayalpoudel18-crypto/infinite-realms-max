@@ -116,6 +116,7 @@ export function resolve(world, session, intent) {
   if (type === 'help') return say(`You're at **${state.location}**. ${objective()}\n\nOne step you can take now: ${suggestions(world, state)[0]}.`);
   if (type === 'unclear') return say('What would you like to try or ask? If you have a specific action in mind, name what you want to affect.\n\n' + choices());
   if (type === 'question') {
+    if (/^who\b/.test(text) && scene.npc.toLowerCase().split(' ').some(name => text.includes(name))) return say(`${scene.npc} is your contact in ${scene.faction}, at ${world.setting}. ${world.id === 'h' ? 'Lin oversees your spirit-root examination and is helping you understand why the pillar went dark.' : 'They can help you interpret the evidence in your opening investigation.'}`);
     if (/\b(?:where am i|current location)\b/.test(text)) return say('You are at **' + state.location + '**.');
     if (/\b(?:cultivat|meditat|train)/.test(text)) return say(world.id === 'h' ? 'Cultivating costs 4 energy and grants 8 Qi and 1 XP. When Qi is full and you have the required XP, you advance a stage.' : 'Training costs 4 energy and grants 1 XP.');
     if (/\b(?:clue|evidence|root|pillar|happened)\b/.test(text)) return say(clues.at(-1) || objective());
