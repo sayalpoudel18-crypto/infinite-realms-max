@@ -249,3 +249,27 @@ test('contextual NPC questions and natural dialogue retain state boundaries', as
     assert.equal(result.data.state.turn, turn);
   }
 });
+
+test('reported roots conversation flows through pronouns, persisted offer and consent', async () => {
+  const campaign = key(); await open(campaign);
+  const steps = [
+    ['Investigate my spirit roots', /star-shaped fracture/, 1],
+    ['What is my spirit roots', /first test cannot identify/, 1],
+    ['Go to him and ask about it', /He waits for your agreement/, 2],
+    ['Show me my stats', /Your current stats/, 2],
+    ['yes', /Dark-silver motes/, 3],
+    ['yes', /What would you like/, 3],
+    ['What are my spirit roots?', /name is not confirmed/, 3],
+    ['Go to Sect Archive', /arrive/, 4],
+    ['Read folio seven', /Hollow Star root/, 5],
+    ['What is my spirit roots', /Your spirit root is the/, 5],
+  ];
+  for (const [revision, [message, pattern, turn]] of steps.entries()) {
+    const response = await story(campaign, revision, message);
+    assert.equal(response.status, 200);
+    assert.match(response.data.narration, pattern);
+    assert.equal(response.data.state.turn, turn);
+    const reopened = (await open(campaign)).data;
+    assert.deepEqual(reopened.state, response.data.state);
+  }
+});

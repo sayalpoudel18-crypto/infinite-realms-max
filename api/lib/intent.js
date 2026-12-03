@@ -13,7 +13,7 @@ export function interpret(message) {
   if (/^(?:(?:show|list|display|check) (?:me )?(?:my |the )?|what (?:are|is) (?:my |the )?|how much )?(?:my )?(?:stats|attributes|character sheet|status screen|hp|health|energy|qi|xp|inventory|quest log|quests|objectives|cultivation realm|realm|level)\b/.test(m)) return is('stats');
   if (/^(?:where (?:can|could) i go|what now|what would you do|what can i do)\b/.test(m)) return is('advice');
   if (/\b(?:only if|unless|if i|if we|maybe i should)\b/.test(text) && !dialogue.test(m)) return is('question');
-  if (/^follow\s+.+\s+and\s+ask\b/.test(m)) return is('dialogue');
+  if (/^(?:follow|go|walk|head|approach)\s+.+\s+(?:and|to)\s+(?:ask|talk|speak|tell)\b/.test(m)) return is('dialogue');
   if (dialogue.test(m)) return is('dialogue');
   if (text.includes('?') || /^(?:who|what|where|when|why|how|can|could|would|should|is|are|do|does|did|if|suppose|imagine|hypothetically)\b/.test(text)) return is('question');
   if (/^(?:try to )?(?:cultivate|meditate|train|practice cultivation)\b/.test(m)) return is('action', 'train');
