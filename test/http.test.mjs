@@ -400,3 +400,78 @@ test('custom adventures understand look-around, greetings, goal questions and im
     revision = r.data.revision;
   }
 });
+
+test('all five expanded worlds support both endings, timing, and a persistent clue chain', async () => {
+  const expected = {
+    t: [['Tower Lobby — Floor 1', 'Confront Warden Iri', 'The Last Rewind'], ['Floor 2 Gate', 'Open the door marked 0', 'The Door Marked Zero']],
+    n: [['Tower Lobby', 'Confront Dr. Quill with the recorder', 'Case Closed'], ['Neon Ward — Crime Scene 14', 'Hand the evidence to Officer Pike', 'By the Book']],
+    v: [['Court Hearing', 'Present the deeds and ink samples to the court', 'The House Stands'], ['Ballroom Gallery', 'Confront Chancellor Voss privately', 'A Quiet Bargain']],
+    a: [['Ventilation Corridor', 'Re-salt the clean vent grate', 'The Shelter Holds'], ['Ventilation Corridor', 'Lead the survivors out through the vent', 'Out Before Dawn']],
+    s: [['Survey Ship Horizon — Bridge', 'Change course away from Orion', 'A New Heading'], ['Cargo Hold', 'Destroy the Orion beacon', 'The Silenced Beacon']],
+  };
+  for (const [world, endings] of Object.entries(expected)) {
+    for (const [location, command, ending] of endings) {
+      const identity = {world, key: key()};
+      let current = (await post('/api/campaign', identity)).data;
+      const send = async message => {
+        const res = await post('/api/story', {...identity, message, revision: current.revision, requestId: requestId()});
+        assert.equal(res.status, 200, world + ': ' + message);
+        return current = res.data;
+      };
+      assert.equal(current.state.storyModel, 'authored-v1');
+      assert.equal(current.state.turn, 0);
+      await send(command);
+      assert.equal(current.state.ending, undefined, 'ending requires evidence');
+      await send('What is the truth?');
+      assert.match(current.narration, /not enough evidence/);
+      assert.equal(current.state.turn, 0);
+      for (let i = 0; i < 12 && current.state.clues.length < 4; i++) {
+        const suggestion = current.director.options[0];
+        const previous = current;
+        await send(suggestion);
+        assert.equal(current.state.turn, previous.state.turn + 1, world + ': ' + suggestion + ': ' + current.narration);
+      }
+      assert.equal(current.state.discovered.length, 4, world);
+      assert.equal(current.state.stats.xp, 7);
+      await send('What is the truth?');
+      assert.doesNotMatch(current.narration, /not enough evidence/);
+      if (current.state.location !== location) {
+        await send(command);
+        assert.equal(current.state.ending, undefined, 'ending takes place at its own location');
+        await send('Go to ' + location);
+      }
+      await send(command);
+      assert.equal(current.state.ending.title, ending);
+      assert.equal(current.state.quests[0].status, 'completed');
+      assert.ok(current.state.sceneEvents.length <= 1);
+      const saved = (await post('/api/campaign', identity)).data;
+      assert.deepEqual(saved.state, current.state);
+      await send(command);
+      assert.equal(current.state.turn, saved.state.turn);
+    }
+  }
+});
+
+test('legacy built-in campaign and a separate expanded save coexist', async () => {
+  const {newCampaign} = await import('../api/lib/core.js');
+  const {vault} = await import('../api/lib/store.js');
+  const {worlds} = await import('../public/worlds.js');
+  const campaign = key();
+  const keyValue = await readFile(join(dir, 'vault.key'), 'utf8');
+  const id = createHash('sha256').update('n:' + campaign).digest('hex');
+  const world = worlds.find(w => w.id === 'n');
+  const session = {...newCampaign(world), revision: 0};
+  const record = vault(keyValue).seal(id, session);
+  const db = new DatabaseSync(join(dir, 'campaigns.sqlite'));
+  db.prepare('INSERT INTO campaigns VALUES (?, 0, ?)').run(id, record);
+  db.close();
+  const original = await open(campaign, 'n');
+  assert.equal(original.status, 200);
+  assert.equal(original.data.state.storyModel, undefined);
+  const action = await post('/api/story', {world: 'n', key: campaign, revision: 0, requestId: requestId(), message: 'Inspect the evidence'});
+  assert.match(action.data.narration, /coolant smear/);
+  const expanded = await open(campaign, 'n-full');
+  assert.equal(expanded.data.state.storyModel, 'authored-v1');
+  assert.equal(expanded.data.state.clues.length, 0);
+  assert.equal((await open(campaign, 'n')).data.state.clues.length, 1);
+});

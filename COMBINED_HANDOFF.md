@@ -25,3 +25,8 @@ Scope: engine behaviour only. The save system, Redis/SQLite store, request ids a
 - Verified by autoplay over HTTP: all 14 presets reach an ending in 7-8 suggestion taps. `npm test` 15 pass, 1 skipped (the skip pre-dates this pass).
 - Gaps vs Claude's own branch, not ported: the five other built-in worlds (Tower, Neon City, Villainess, Apocalypse, Starship) are generic one-clue stubs here, while repair/intent-layer has full locations, NPCs, clue chains and endings for them. Porting needs adapting those worlds to this engine's state format; not done.
 - Not verified: real iPhone Safari; browser tests (Playwright) not run in this sandbox pass.
+
+## v0.9.7: five expanded worlds
+Based on the merged Claude polish commit `9eb7d8a`. The Tower, Neon City, Villainess, Afterfall, and Starship campaigns use Claude's authored maps, named NPCs, four ordered clues each, changing world events, and two endings each. The finale requires evidence and the right place. Hollow Star and the adventure library keep their current engines and stories.
+
+The new story model is selected only on creation and stored inside the existing authenticated record. Existing campaigns keep their old continuity. When a player opens an older save, the “Play expanded story separately” button uses a distinct save ID and does not erase the original. Different preview hostnames still have separate browser storage. The engine is deterministic and does not call paid AI.

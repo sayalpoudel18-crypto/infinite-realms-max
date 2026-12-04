@@ -6,6 +6,7 @@ import {narrationMode} from './lib/ai.js';
 import {worlds} from '../public/worlds.js';
 import {byPreset, CUSTOM_GENRES, buildCustomWorld, publicAdventure} from './lib/custom.js';
 import {startAdventure, adventureOptions, resolveAdventure} from './lib/adventure.js';
+import {authored} from './lib/authored.js';
 import {HTML} from './lib/ui.js';
 
 const maxBody = 16_384;
@@ -44,8 +45,11 @@ async function readBody(req) {
 
 function view(world, session) {
   const {state, revision, turns} = session;
-  const options = world.custom ? adventureOptions(world, state) : suggestions(world, state);
-  return {state, revision, turns, director: {options, recommendedNext: options[0]}};
+  const story = state.storyModel === 'authored-v1' ? authored[world.id] : world;
+  const options = story.custom || story.authored ? adventureOptions(story, state) : suggestions(story, state);
+  const label = story.authored ? story.locations[state.location].name : state.location;
+  return {state: {...state, location: label}, revision, turns, director: {options, recommendedNext: options[0]}};
+
 }
 
 async function campaign(res, body, store, encryption) {
@@ -54,13 +58,15 @@ async function campaign(res, body, store, encryption) {
     const generated = buildCustomWorld(body.custom);
     if (generated.id === body.world) world = generated;
   } else {
-    world = worlds.find(w => w.id === body.world) ?? (Object.hasOwn(byPreset, body.world) ? byPreset[body.world] : undefined);
+    const publicId = typeof body.world === 'string' && /^[tnvas]-full$/.test(body.world) ? body.world[0] : body.world;
+    world = worlds.find(w => w.id === publicId) ?? (Object.hasOwn(byPreset, body.world) ? byPreset[body.world] : undefined);
   }
   const {key} = body;
   if (!world || !validKey(key) || !['open', 'story'].includes(body.operation)) {
     return json(res, 400, {error: 'Invalid campaign request'});
   }
-  const id = digest(world.id + ':' + key);
+  const fullCopy = body.world === world.id + '-full';
+  const id = digest((fullCopy ? body.world : world.id) + ':' + key);
   const opening = body.operation === 'open';
   const {message, revision, requestId} = body;
   if (!opening && (!validRequest(requestId) || !Number.isSafeInteger(revision) || revision < 0 ||
@@ -72,7 +78,8 @@ async function campaign(res, body, store, encryption) {
   if (loaded.record) {
     session = encryption.open(id, loaded.record);
   } else if (opening) {
-    session = {...(world.custom ? startAdventure(world) : newCampaign(world)), revision: 0};
+    const authoredWorld = authored[world.id];
+    session = {...(authoredWorld ? startAdventure(authoredWorld) : world.custom ? startAdventure(world) : newCampaign(world)), revision: 0};
     if (!await store.commit(id, -1, 'create', encryption.seal(id, session), '{}')) {
       const winner = await store.read(id);
       if (!winner.record) throw Error('Campaign creation failed');
@@ -98,7 +105,8 @@ async function campaign(res, body, store, encryption) {
   if (revision !== session.revision) return conflict(session);
 
   const intent = interpret(message);
-  const result = world.custom ? resolveAdventure(world, session, intent) : resolve(world, session, intent);
+  const story = session.state.storyModel === 'authored-v1' ? authored[world.id] : world;
+  const result = story.custom || story.authored ? resolveAdventure(story, session, intent) : resolve(story, session, intent);
   if (intent.deferred) result.narration += '\n\nI handled the first part. Send the next action separately.';
   const {state} = session;
   if (result.resolved) {
@@ -138,7 +146,7 @@ export function createHandler({store, key} = {}) {
     const vaultKey = key ?? process.env.IR_VAULT_KEY ?? process.env.IR_GM_KEY;
     if (route === 'home' || route === 'health') {
       if (req.method !== 'GET') return json(res, 405, {error: 'Method not allowed'});
-      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.6', ai: narrationMode,
+      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.7', ai: narrationMode,
         storageConfigured: Boolean(store || (redisUrl?.startsWith('https://') && redisToken && validKey(vaultKey?.toLowerCase())))});
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'");

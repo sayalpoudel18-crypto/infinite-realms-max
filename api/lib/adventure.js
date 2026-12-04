@@ -1,6 +1,13 @@
 const known = state => state.clues.length;
-const nextClue = (world, state) => Object.values(world.clues)[known(state)];
-const namesHere = (world, state) => Object.values(world.npcs).filter(n => n.loc === state.location);
+const nextClue = (world, state) => world.authored
+  ? Object.values(world.clues).find(c => !state.discovered.includes(c.id) && c.requires.every(id => state.discovered.includes(id)))
+  : Object.values(world.clues)[known(state)];
+const sourceFor = (world, clue) => Object.values(world.npcs).find(n => n.topics.some(t => t.gives === clue.id));
+const npcPlace = (world, state, npc) => {
+  const next = nextClue(world, state);
+  return world.custom && next?.id === 'x3' && npc.id === 'inf' ? next.at : npc.loc;
+};
+const namesHere = (world, state) => Object.values(world.npcs).filter(n => npcPlace(world, state, n) === state.location);
 const place = (world, id) => world.locations[id].name;
 const say = narration => ({narration, resolved: false});
 const act = narration => ({narration, resolved: true});
@@ -10,12 +17,13 @@ const has = (text, value) => Boolean(plain(value)) && (' ' + plain(text) + ' ').
 export function startAdventure(world) {
   return {
     state: {turn: 0, location: world.start, clues: [], timeline: [], memory: [],
+      ...(world.authored ? {storyModel: 'authored-v1', discovered: [], sceneEvents: []} : {}),
       stats: {hp: 100, hpMax: 100, energy: 100, energyMax: 100, qi: 20, qiMax: 100, xp: 0, gold: 50, reputation: 0},
-      progression: {realm: 'Investigator', level: 1, stage: 1},
+      progression: {realm: world.authored ? 'Adventurer' : 'Investigator', level: 1, stage: 1},
       quests: [{title: 'The opening mystery', description: world.premise, status: 'active'}],
       inventory: world.startInventory.map(i => ({name: i.name, qty: i.qty})),
       relationships: Object.values(world.npcs).filter(n => n.id !== 'vil').map(n => ({name: n.name, trust: 0})),
-      npcKnowledge: {}, factions: []},
+      npcKnowledge: {}, factions: Object.values(world.factions ?? {}).map(name => ({name, standing: 0}))},
     hidden: {truth: world.truth.reveal},
     turns: [{who: 'gm', text: world.premise + '\n\n' + world.locations[world.start].desc}],
     createdAt: new Date().toISOString(),
@@ -25,7 +33,10 @@ export function startAdventure(world) {
 export function adventureOptions(world, state) {
   if (state.ending) return ['Show my clues', 'Show my stats'];
   const clue = nextClue(world, state);
-  if (!clue) return world.finale.options.map(o => o.message);
+  if (!clue) {
+    const next = world.finale.options.map(o => !o.at || o.at === state.location ? o.message : 'Go to ' + place(world, o.at));
+    return [...new Set(next)];
+  }
   const choices = [state.location === clue.at ? clue.prompt : 'Go to ' + place(world, clue.at)];
   const npc = namesHere(world, state).find(n => n.id !== 'vil');
   if (npc && !choices[0].includes(npc.name)) choices.push('Greet ' + npc.name);
@@ -37,6 +48,16 @@ export function resolveAdventure(world, session, intent) {
   const {state} = session;
   const {type, text, action} = intent;
   const clue = nextClue(world, state);
+  const move = narration => {
+    if (!world.authored || state.ending) return act(narration);
+    for (const event of world.events) {
+      if (event.turn <= state.turn + 1 && !state.sceneEvents.includes(event.id)) {
+        state.sceneEvents.push(event.id);
+        narration += '\n\n' + event.text;
+      }
+    }
+    return act(narration);
+  };
   const choices = () => adventureOptions(world, state).map(s => '• ' + s).join('\n');
   if (type === 'stats') {
     if (/\binventory\b/.test(text)) return say(state.inventory.map(i => i.name + ' ×' + i.qty).join('\n') || 'Your inventory is empty.');
@@ -46,6 +67,9 @@ export function resolveAdventure(world, session, intent) {
   const evidence = () => state.clues.length ? '**Evidence you have found**\n\n' + state.clues.join('\n\n') : 'You have not collected evidence yet.';
   if (type === 'question' && /\b(?:my )?(?:goal|objective|quest|mission)\b/.test(text)) return say(state.quests[0].description + '\n\n' + choices());
   if (type === 'question') {
+    if (world.authored && /\b(?:who is responsible|who did it|what is the truth|why did this happen|solve the mystery)\b/.test(text)) {
+      return say(world.truth.unlockedBy.every(id => state.discovered.includes(id)) ? session.hidden.truth : 'There is not enough evidence to settle that yet.\n\n' + choices());
+    }
     if (/\b(?:who is here|who is nearby|who can i (?:talk|speak) to)\b/.test(text)) return say(namesHere(world, state).map(n => n.name + ', ' + n.role).join('\n') || 'No one is nearby.');
     if (/\b(?:where am i|current location)\b/.test(text)) return say(world.locations[state.location].desc);
     if (/\b(?:clues?|evidence|what do we know|what happened)\b/.test(text)) return say(evidence());
@@ -63,12 +87,12 @@ export function resolveAdventure(world, session, intent) {
      !['question', 'advice', 'help', 'meta', 'stats'].includes(type) &&
      /^(?:confront|take|bring|hand|give|deliver|alert|broadcast|burn|seal|destroy|read|present|petition|file|submit|report|challenge|duel|face|talk|speak|win|cook|serve|calm|bind|soothe|open|break|accept|expose|refuse|reject|join|step|remain|return|choose)\b/.test(text)));
   if (explicitEnding && !clue) {
+    if (explicitEnding.at && state.location !== explicitEnding.at) return say('You can do that at **' + place(world, explicitEnding.at) + '**.');
     state.ending = {id: explicitEnding.id, title: explicitEnding.title};
     state.quests[0] = {...state.quests[0], status: 'completed', description: explicitEnding.text};
     return act('**' + explicitEnding.title + '**\n\n' + explicitEnding.text);
   }
-  if (!clue) return say('You have the evidence. Choose how to end the story:\n\n' + choices());
-  const witness = world.npcs.inf;
+  const witness = clue && sourceFor(world, clue);
   const contacts = Object.values(world.npcs).filter(n => n.id !== 'vil').sort((a, b) => b.name.length - a.name.length);
   const npc = contacts.find(n => has(text, n.name)) ?? contacts.find(n => n.aliases.some(a => has(text, a)));
   if (action === 'travel') {
@@ -76,20 +100,33 @@ export function resolveAdventure(world, session, intent) {
     const dest = Object.keys(world.locations).find(k => [world.locations[k].name, ...world.locations[k].aliases].some(a => plain(prefix) === plain(a)));
     if (!dest || dest === state.location) return say('Reachable places: ' + Object.values(world.locations).map(l => l.name).join(', ') + '.');
     state.location = dest;
-    return act('You arrive at **' + place(world, dest) + '**. ' + world.locations[dest].desc);
+    return move('You arrive at **' + place(world, dest) + '**. ' + world.locations[dest].desc);
   }
-  if (type === 'dialogue' && npc && npc.loc !== state.location && !(npc.id === 'inf' && clue.id === 'x3' && clue.at === state.location)) {
-    return say(npc.name + ' is at ' + place(world, npc.id === 'inf' && clue.id === 'x3' ? clue.at : npc.loc) + '.');
+  if (!clue) return say('You have the evidence. Choose how to end the story:\n\n' + choices());
+  if (type === 'dialogue' && npc && npcPlace(world, state, npc) !== state.location) {
+    return say(npc.name + ' is at ' + place(world, npcPlace(world, state, npc)) + '.');
   }
-  const witnessHere = clue.id === 'x3' && clue.at === state.location;
-  const askedWitness = witnessHere && type === 'dialogue' && npc?.id === witness.id && (has(text, clue.prompt) || clue.tags.some(t => has(text, t)));
-  const investigated = clue.id !== 'x3' && action === 'investigate' && clue.tags.some(t => has(text, t));
+  const askedWitness = Boolean(witness && type === 'dialogue' && npc?.id === witness.id &&
+    !/^(?:hello|hi|hey|greetings|greet|wave|introduce)\b/.test(text) &&
+    (has(text, clue.prompt) || clue.tags.some(t => has(text, t))));
+  const investigated = !witness && (action === 'investigate' || plain(clue.prompt) === plain(text)) &&
+    clue.tags.some(t => has(text, t));
   if (askedWitness || investigated) {
     if (state.location !== clue.at) return say('You need to follow that lead at **' + place(world, clue.at) + '**.');
     state.clues.push(clue.text);
+    if (world.authored) {
+      state.discovered.push(clue.id);
+      state.inventory.push({name: clue.title, qty: 1});
+      if (askedWitness) {
+        const rel = state.relationships.find(r => r.name === witness.name);
+        if (rel) rel.trust += 1;
+        state.npcKnowledge[witness.name] = [...(state.npcKnowledge[witness.name] ?? []), clue.id];
+      }
+    }
     state.stats.xp += clue.xp;
     state.quests[0].description = clue.next;
-    return act((askedWitness ? witness.topics[0].text + '\n\n' : '') + '**' + clue.title + '**\n\n' + clue.text + '\n\n' + clue.next);
+    const topic = witness?.topics.find(t => t.gives === clue.id);
+    return move((askedWitness ? topic.text + '\n\n' : '') + '**' + clue.title + '**\n\n' + clue.text + '\n\n' + clue.next);
   }
   if (type === 'dialogue' && npc) return say(npc.idle[known(state) % npc.idle.length]);
   if (type === 'dialogue') {

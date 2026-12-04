@@ -18,7 +18,9 @@ try {
   const stored = JSON.parse(localStorage.getItem('irm-v1-customs') || '[]');
   if (Array.isArray(stored)) customDrafts = stored.filter(x => /^c-[a-f0-9]{32}$/.test(x?.id ?? '') && Array.isArray(x.genres) && x.custom && typeof x.title === 'string').slice(0, 24);
 } catch {}
-const allWorlds = () => [...worlds, ...(catalog?.worlds ?? []), ...customDrafts];
+const expandedCopies = worlds.filter(w => /^[tnvas]$/.test(w.id)).map(w =>
+  ({...w, id: w.id + '-full', title: w.title + ' (expanded)'}));
+const allWorlds = () => [...worlds, ...(catalog?.worlds ?? []), ...customDrafts, ...expandedCopies];
 
 async function loadCatalog() {
   if (catalog) return;
@@ -82,8 +84,11 @@ function home() {
     <div class="grid" id="world-list"></div></div>`;
   const list = () => {
     const query = ($('filter')?.value || '').trim().toLowerCase();
-    const entries = browse ? allWorlds() : worlds;
-    const matches = entries.filter(w => `${w.title} ${w.genre} ${w.premise}`.toLowerCase().includes(query));
+    const copies = expandedCopies.filter(w => {
+      try { return Boolean(localStorage.getItem(keyName(w.id))); } catch { return false; }
+    });
+    const entries = browse ? [...worlds, ...(catalog?.worlds ?? []), ...customDrafts, ...copies] : [...worlds, ...copies];
+    const matches = entries.filter(w => `${esc(w.title)} ${esc(w.genre)} ${w.premise}`.toLowerCase().includes(query));
     $('world-list').innerHTML = matches.length ? matches.map(card).join('') : '<p>No adventures match that search.</p>';
     for (const button of document.querySelectorAll('.play')) button.onclick = () => play(button.dataset.id);
   };
@@ -193,7 +198,7 @@ function render() {
   const {w, data, busy, error, pending} = game;
   const message = error ? `<div class="error" role="alert">${esc(error)}</div>` : '';
   if (!data) {
-    $('app').innerHTML = `<div class="shell"><h1>${w.title}</h1>${message}${busy ? '<p role="status">Opening campaign…</p>' :
+    $('app').innerHTML = `<div class="shell"><h1>${esc(w.title)}</h1>${message}${busy ? '<p role="status">Opening campaign…</p>' :
       '<button id="reload" class="btn">Retry loading</button>'}${archive(w.id)}</div>`;
     bindArchive(w.id);
     if ($('reload')) $('reload').onclick = () => play(w.id);
@@ -203,7 +208,7 @@ function render() {
   const a = s.stats;
   $('app').innerHTML = `<div class="game"><section class="story"><div class="head">
     <button id="back" class="btn" aria-label="Back to worlds">←</button>
-    <div><b>${w.title}</b><div class="sub">${w.genre} · ${esc(s.location)} · Turn ${s.turn}</div></div></div>
+    <div><b>${esc(w.title)}</b><div class="sub">${esc(w.genre)} · ${esc(s.location)} · Turn ${s.turn}</div></div></div>
     <div id="feed" class="feed" role="log">${turns.map(t => `<div class="turn ${t.who === 'gm' ? 'gm' : 'you'}"><div class="who">${t.who === 'gm' ? 'Game Master' : 'You'}</div>${fmt(t.text)}</div>`).join('')}</div>
     <div class="sug">${director.options.map(x => `<button class="pick" ${busy || pending ? 'disabled' : ''} data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
     <div class="composer">${message}<textarea id="msg" aria-label="Your message" maxlength="2500" placeholder="Describe an action or ask a question…">${esc(game.draft)}</textarea>
@@ -213,10 +218,12 @@ function render() {
     </section><aside class="side"><div class="panel"><h3>Character</h3>
     ${Object.entries({Realm: s.progression.realm, HP: a.hp + '/' + a.hpMax, Energy: a.energy + '/' + a.energyMax,
       Qi: a.qi + '/' + a.qiMax, XP: a.xp}).map(([label, value]) => `<div class="kv"><span>${label}</span><b>${esc(value)}</b></div>`).join('')}
-    </div><div class="panel"><h3>Objective</h3><div class="muted">${esc(s.quests.find(q => q.status === 'active')?.description || 'Available chapter complete. You can train, rest, or choose another world.')}</div></div>
+    </div><div class="panel"><h3>Objective</h3><div class="muted">${esc(s.quests.find(q => q.status === 'active')?.description || (s.ending ? 'Ending: ' + s.ending.title : 'Available chapter complete. You can train, rest, or choose another world.'))}</div></div>
+    ${/^[tnvas]$/.test(w.id) && !s.storyModel ? '<div class="panel"><p class="muted">This is your original campaign. Its progress will be kept.</p><button id="expanded" class="btn">Play expanded story separately</button></div>' : ''}
     ${archive(w.id)}</aside></div>`;
   bindArchive(w.id);
   $('back').onclick = home;
+  if ($('expanded')) $('expanded').onclick = () => play(w.id + '-full');
   $('feed').scrollTop = $('feed').scrollHeight;
   $('msg').oninput = event => { game.draft = event.target.value; };
   $('send').onclick = () => send(game);
