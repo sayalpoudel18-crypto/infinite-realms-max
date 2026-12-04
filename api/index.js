@@ -80,7 +80,7 @@ async function campaign(res, body, store, encryption) {
   let session;
   if (loaded.record) {
     session = encryption.open(id, loaded.record);
-  } else if (opening) {
+  } else if (opening && body.resumeOnly !== true) {
     const authoredWorld = authored[world.id];
     session = {...(authoredWorld ? startAdventure(authoredWorld) : world.custom ? startAdventure(world) : newCampaign(world)), revision: 0};
     if (!await store.commit(id, -1, 'create', encryption.seal(id, session), '{}')) {
@@ -89,7 +89,7 @@ async function campaign(res, body, store, encryption) {
       session = encryption.open(id, winner.record);
     }
   } else {
-    return json(res, 404, {error: 'Campaign missing. Return to Worlds and reopen it.'});
+    return json(res, 404, {error: body.resumeOnly === true ? 'The saved campaign was not found in this preview’s storage. Keep your backup and try the original project link.' : 'Campaign missing. Return to Worlds and reopen it.'});
   }
   if (opening) return json(res, 200, view(world, session));
 
@@ -157,7 +157,7 @@ export function createHandler({store, key} = {}) {
     const vaultKey = key ?? process.env.IR_VAULT_KEY ?? process.env.IR_GM_KEY;
     if (route === 'home' || route === 'health') {
       if (req.method !== 'GET') return json(res, 405, {error: 'Method not allowed'});
-      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.11', ai: narrationMode,
+      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.12', ai: narrationMode,
         storageConfigured: Boolean(store || (redisUrl?.startsWith('https://') && redisToken && validKey(vaultKey?.toLowerCase())))});
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'");

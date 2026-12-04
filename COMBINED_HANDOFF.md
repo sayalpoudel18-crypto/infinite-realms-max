@@ -45,3 +45,6 @@ The finished Hollow Star and Sunheart chapters now lead to **The Bell Beneath th
 The Game Menu now shows discovered clues across both chapters and a recent story timeline. Use **Share this adventure** on a built-in or public preset to open that world with independent guest progress. Shared links contain no save key. Run `test/guest.py` in both browser engines for the anonymous user journey.
 
 Guest players can tap a short suggestion to act immediately or type in their own words. Reading settings can switch suggestions back to draft-only for players who prefer to edit before sending. Short chapter phrases such as “read the letter” work without a formal command.
+
+## v0.9.12: portable encrypted save access
+Game Menu → Back up this save downloads a passphrase-encrypted file that can reopen the same server campaign in another browser or compatible preview. Restore save on the home screen checks that the record is present without creating an empty replacement, and adds a separate local entry without overwriting any saved game. The passphrase and file decryption stay on the device; the save key is never put in a link. This file is a key to an existing server save, not an offline copy of the full story and not a backup of private device notes. Keep both the file and passphrase private. Older previews without the export button cannot create this file.

@@ -43,3 +43,5 @@ body{background:#10100f;color:var(--t);font-family:var(--serif)}
 .card-tool[data-deck="pins"]{font-size:11px}.card-tool[aria-pressed="true"]{color:#ffe3a3;border-color:#ba995e}
 
 .game-tools #guest-link{display:block;width:100%;min-height:44px;margin:5px 0 8px;padding:7px 9px;color:var(--t);background:#1d1c18;border:1px solid var(--l);border-radius:8px;font:16px var(--sans)}#copy-status{font-size:13px;color:var(--m)}
+
+.game-tools #backup-passphrase{display:block;width:100%;min-height:44px;margin:5px 0 8px;padding:7px 9px;color:var(--t);background:#1d1c18;border:1px solid var(--l);border-radius:8px;font:16px var(--sans)}

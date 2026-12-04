@@ -1,4 +1,5 @@
 import {worlds} from './worlds.js';
+import {backupLimit, createBackup, readBackup} from './save-transfer.js';
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
@@ -15,6 +16,7 @@ let catalogError = '';
 let browse = false;
 let savedOnly = false;
 let creatorOpen = false;
+let restoreOpen = false;
 const notesKey = id => 'irm-v1-notes-' + id;
 const readDevice = (key, fallback = '') => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
 const hasSave = id => Boolean(openWorlds.get(id)?.data || readDevice(keyName(id)));
@@ -102,6 +104,43 @@ try {
 } catch {}
 const allWorlds = () => [...worlds, ...(catalog?.worlds ?? []), ...customDrafts, ...expandedCopies, ...copies];
 
+function downloadBackup(text) {
+  const url = URL.createObjectURL(new Blob([text], {type:'application/json'}));
+  const a = document.createElement('a');
+  a.href = url; a.download = 'infinite-realms-save.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+async function restoreCampaign(payload) {
+  let w;
+  if (payload.world.startsWith('c-')) {
+    const {status,result} = await api('/api/adventures', payload.custom);
+    if (status !== 200 || result.id !== payload.world) throw Error('The custom campaign details do not match this backup.');
+    w = {...result,custom:payload.custom};
+  } else if (payload.world === 'h-fire') {
+    w = {...worlds[0], id:'h-fire',title:'Path of the Sunheart',icon:'🔥',
+      premise:'A red-gold flame bends inward during your examination.'};
+  } else {
+    if (payload.world.startsWith('p')) await loadCatalog();
+    w = allWorlds().find(x => x.id === payload.world);
+  }
+  if (!w) throw Error('That world is unavailable on this preview.');
+  const preflight = await api('/api/campaign', {...payload,resumeOnly:true});
+  if (preflight.status !== 200) throw Error(preflight.result.error || 'This saved campaign could not be found.');
+  if (copies.length >= 32) throw Error('This browser already has 32 separate runs. No save was changed.');
+  const id = 'run-' + hex(16);
+  const wCopy = {...w, id, serverId:payload.world, title:w.title + ' (restored)'};
+  try {
+    localStorage.setItem(keyName(id),payload.key);
+    localStorage.setItem(restartKey,JSON.stringify([wCopy,...copies]));
+  } catch {
+    try { localStorage.removeItem(keyName(id)); } catch {}
+    throw Error('This browser could not store the restored save. Existing saves were not changed.');
+  }
+  copies = [wCopy,...copies];
+  restoreOpen = false;
+  await play(id);
+}
 function launchSeparately(game, type) {
   const source = game.w;
   const id = 'run-' + hex(16);
@@ -180,7 +219,12 @@ function home() {
   $('app').innerHTML = `<div class="shell"><section class="hero"><span class="eyebrow">The adventure library</span><h1>${savedOnly ? 'Your games' : 'Select a game'}</h1>
     <p>${savedOnly ? 'Return to a story where you left off on this device.' : 'Pick a story. Tap a choice or type what you want to do. No sign-in needed.'}</p>
     <div class="discover-actions"><button class="btn" id="open-library">Search & discover</button><button class="btn" id="saved-view" aria-pressed="${savedOnly}">${myGames}</button>
-    <button class="btn pri" id="show-creator" aria-expanded="${creatorOpen}">New game</button></div></section>
+    <button class="btn" id="show-restore" aria-expanded="${restoreOpen}">Restore save</button><button class="btn pri" id="show-creator" aria-expanded="${creatorOpen}">New game</button></div></section>
+    ${restoreOpen ? `<section class="panel discovery"><form id="restore-campaign">
+      <h2>Restore an encrypted save</h2><p class="muted">Choose your backup and enter the passphrase you set when you made it. Your existing games are kept.</p>
+      <label>Save backup file <input type="file" name="backup" accept=".json,application/json" required></label>
+      <label>Backup passphrase <input type="password" name="passphrase" minlength="10" maxlength="128" autocomplete="off" required></label>
+      <button class="btn pri" type="submit">Restore campaign</button><p id="restore-status" role="status"></p></form></section>` : ''}
     ${creatorOpen ? `<section class="panel discovery">
     <form id="create-adventure"><h2>Custom adventure</h2><p class="muted">Choose the setting and the person at the center of the story.</p>
     <label>Genre <select name="genre" required>${(catalog?.genres || []).map(g => `<option>${esc(g)}</option>`).join('')}</select></label>
@@ -227,6 +271,29 @@ function home() {
     $('genre-filter').onchange = list;
     $('adventure-sort').onchange = list;
   }
+  $('show-restore').onclick = () => {
+    restoreOpen = !restoreOpen;
+    if (restoreOpen) creatorOpen = false;
+    home();
+    if (restoreOpen) $('restore-campaign').querySelector('input').focus();
+    else $('show-restore').focus();
+  };
+  if ($('restore-campaign')) $('restore-campaign').onsubmit = async event => {
+    event.preventDefault();
+    const form = event.currentTarget, button = form.querySelector('button'), status = $('restore-status');
+    const file = form.elements.backup.files?.[0];
+    button.disabled = true;
+    status.textContent = 'Opening backup…';
+    try {
+      if (!file || file.size > backupLimit) throw Error('Choose an Infinite Realms backup JSON file.');
+      const data = await readBackup(await file.text(),form.elements.passphrase.value);
+      form.elements.passphrase.value = '';
+      if (form.isConnected) await restoreCampaign(data);
+    } catch (error) {
+      status.textContent = error.message || 'The save could not be restored.';
+      form.elements.passphrase.value = '';
+    } finally { button.disabled = false; }
+  };
   $('open-library').onclick = async () => {
     savedOnly = false; browse = true; creatorOpen = false; catalogError = '';
     await loadCatalog();
@@ -239,6 +306,7 @@ function home() {
   };
   $('show-creator').onclick = async () => {
     creatorOpen = !creatorOpen;
+    if (creatorOpen) restoreOpen = false;
     if (creatorOpen) { catalogError = ''; await loadCatalog(); }
     home();
     if (creatorOpen) $('create-adventure').querySelector('select').focus();
@@ -394,6 +462,11 @@ function render() {
       <label for="reading-font">Story font</label><select id="reading-font"><option value="serif">Serif</option><option value="sans">Sans serif</option></select>
       <button type="button" class="btn" id="story-export">Export recent story</button>
     </details>
+    <details class="panel" data-panel="backup"${game.panels?.backup ? ' open' : ''}><summary>Back up this save</summary>
+      <form id="make-backup"><p class="muted">This encrypted file lets you reopen this campaign on a compatible preview or another device. Keep the file and passphrase private. It does not include your local notes.</p>
+      <label for="backup-passphrase">New backup passphrase</label><input id="backup-passphrase" type="password" name="passphrase" minlength="10" maxlength="128" autocomplete="new-password" required>
+      <button type="submit" class="btn">Download encrypted backup</button><p role="status" id="backup-status"></p></form>
+    </details>
     ${/^[tnvas]$/.test(w.id) && !s.storyModel ? '<div class="panel"><p class="muted">This is your original campaign. Its progress will be kept.</p><button id="expanded" class="btn">Play expanded story separately</button></div>' : ''}
     ${archive(w.id)}</aside></div>`;
   bindArchive(w.id);
@@ -416,6 +489,19 @@ function render() {
     catch { storageWarning('Private notes could not be saved on this device.'); }
   };
   $('story-export').onclick = () => downloadStory(game);
+  $('make-backup').onsubmit = async event => {
+    event.preventDefault();
+    const form = event.currentTarget, button = form.querySelector('button'), status = $('backup-status');
+    button.disabled = true;
+    status.textContent = 'Encrypting on this device…';
+    try {
+      const data = await createBackup({world:w.serverId ?? w.id,key:game.key,custom:w.custom},form.elements.passphrase.value);
+      form.elements.passphrase.value = '';
+      downloadBackup(data);
+      status.textContent = 'Backup downloaded.';
+    } catch (error) { status.textContent = error.message || 'The backup could not be saved.'; }
+    finally { button.disabled = false; }
+  };
   if ($('copy-guest-link')) $('copy-guest-link').onclick = async () => {
     try {
       await navigator.clipboard.writeText(share);

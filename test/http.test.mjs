@@ -583,3 +583,18 @@ test('Hollow Star Chapter II has three endings, remembered promises and reloadab
     assert.equal(current.state.stats.xp,saved.state.stats.xp);
   }
 });
+
+test('portable restore checks existing storage without creating a replacement save', async () => {
+  const identity = {world:'h',key:key()};
+  const absent = await post('/api/campaign',{...identity,resumeOnly:true});
+  assert.equal(absent.status,404);
+  const again = await post('/api/campaign',{...identity,resumeOnly:true});
+  assert.equal(again.status,404);
+  const fresh = await post('/api/campaign',identity);
+  assert.equal(fresh.status,200);
+  await story(identity.key,0,'Inspect the pillar');
+  const restored = await post('/api/campaign',{...identity,resumeOnly:true});
+  assert.equal(restored.status,200);
+  assert.equal(restored.data.state.turn,1);
+  assert.match(restored.data.turns.at(-1).text,/star-shaped fracture/);
+});

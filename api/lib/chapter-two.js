@@ -21,7 +21,7 @@ const clues = {
 };
 const finales = {
   public: {title: 'A Bell for Everyone', xp: 5, rep: 3, outer: 3, council: -2,
-    line: 'You read the two records aloud in Rain Court and leave the originals where both houses can see them. The outer disciples demand an open hearing. Sui cannot bury the discrepancies now, but the council stops returning your messages.'},
+    line: 'You read the two records aloud in Rain Court and leave copies where both houses can see them. Wen keeps the originals for the hearing. The outer disciples demand an open hearing. Sui cannot bury the discrepancies now, but the council stops returning your messages.'},
   inquiry: {title: 'Witness Under Seal', xp: 4, rep: 1, outer: 0, council: 2,
     line: 'Lin locks the evidence in a case with two keys and gives one to Wen. The court agrees to question witnesses under seal. Mei’s name stays out of the record, but the official account does not change today.'},
   bargain: {title: 'The South Gate Opens', xp: 4, rep: 1, outer: 2, council: 1,
