@@ -180,10 +180,10 @@ async function audit(page, label) {
     await page.fill('#q', 'zzzz-nothing');
     check('menu: empty search shows a message', /No adventures match/.test(await page.textContent('#menuMsg')));
     await page.fill('#q', '');
-    await page.locator('.gchip', { hasText: 'Mystery' }).tap();
+    await page.selectOption('#genres', 'Mystery');
     const nGen = await page.locator('#worlds .world').count();
     check('menu: genre filter works', nGen >= 1 && nGen < 6, nGen);
-    await page.locator('.gchip', { hasText: 'All' }).tap();
+    await page.selectOption('#genres', '');
     await page.tap('#createBtn');
     await page.selectOption('#cGenre', 'Mystery');
     await page.fill('#cSetting', 'Neon Harbor'); await page.fill('#cHero', 'Rin'); await page.fill('#cCompanion', 'Sam'); await page.fill('#cGoal', 'find my missing brother');

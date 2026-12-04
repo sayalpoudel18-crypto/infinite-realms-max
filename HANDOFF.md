@@ -96,3 +96,8 @@ BASE=http://localhost:3111 SHOTS=/some/dir node scripts/browser-qa.cjs   # real 
 - Bugs found by playing: finale text was classified UNCLEAR before matching; "Run a … analysis" was read as travel; "Burn the journal…" was read as a clue question. All fixed with tests.
 - Verified locally: `npm test` 61/61, Chromium QA 52/52 (desktop + iPhone 13 emulation). NOT verified: real iPhone Safari, the Vercel Preview (SSO blocks tools), real AI.
 - Other tools (e.g. ChatGPT) editing in parallel: other branches on the remote (deploy-*, main) were not touched. Work through branches and merge by PR to avoid conflicts.
+
+### Round 2 (2026-12-03): Questner-style home + 6 new genres
+- Home now mirrors Questner's structure (top bar with New Game / Your Games, Search + Genre + Sort, Your Games, Trending, Popular, Custom Adventure form). Layout/structure only; no text or art copied.
+- New genre templates, taking trope categories seen on mangak.io's home page (romance, isekai/reincarnation, progression/hunter, slice of life, historical, supernatural/monsters): Romance, Isekai, Action, Slice of Life, Historical, Supernatural. 14 ready-made "Popular" adventures use them. All content is all-ages (the 18+ material on that site was not used).
+- Tests: 73/73 unit, 52/52 Chromium (desktop + iPhone 13 emulation). Not verified: real iPhone Safari; Vercel Preview (SSO).

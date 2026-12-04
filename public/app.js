@@ -2,7 +2,7 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var KEY = 'irm2:save:';
-  var S = { id: null, world: null, campaign: null, state: null, log: [], pending: null, busy: false, worlds: [], genres: [], q: '', genre: '' };
+  var S = { id: null, world: null, campaign: null, state: null, log: [], pending: null, busy: false, worlds: [], genres: [], q: '', genre: '', sort: '' };
   var CKEY = 'irm2:customs';
 
   function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
@@ -162,7 +162,7 @@
 
   // ---- screens
   function autosize() { var t = $('msg'); t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; }
-  function show(game) { $('menu').hidden = game; $('game').hidden = !game; if (!game) renderMenu(); }
+  function show(game) { $('menu').hidden = game; $('game').hidden = !game; document.querySelector('.nav').hidden = game; if (!game) renderMenu(); }
 
   function hash(str) {
     var h = 5381, g = 52711;
@@ -185,28 +185,50 @@
     b.addEventListener('click', function () { openWorld(w); });
     return b;
   }
-  function renderMenu() {
-    var all = S.worlds.concat(loadCustoms().map(function (x) { var w = customWorld(x.custom); w.id = x.id; return w; }));
-    var gs = {}; all.forEach(function (w) { w.genres.forEach(function (g) { gs[g] = 1; }); });
-    var gb = $('genres'); gb.textContent = '';
-    ['All'].concat(Object.keys(gs)).forEach(function (g) {
-      var c = document.createElement('button'); c.type = 'button'; c.className = 'gchip'; c.textContent = g;
-      var on = g === 'All' ? !S.genre : S.genre === g; c.setAttribute('aria-pressed', String(on));
-      c.addEventListener('click', function () { S.genre = g === 'All' ? '' : g; renderMenu(); });
-      gb.appendChild(c);
-    });
+  var PRESETS = [
+    ['Romance', 'Letters at Maple Academy', 'Maple Academy', 'Aoi', 'Mina', 'find out who is sending the anonymous letters'],
+    ['Romance', 'The Festival Rival', 'Sakura Festival Town', 'Hana', 'Theo', 'win the festival without losing my best friend'],
+    ['Isekai', 'Reborn as the Villainess', 'the Duchy of Rosethorn', 'Elara', 'Pera', 'rewrite the doom everyone says is written for me'],
+    ['Isekai', 'The Hero Who Doubts', 'the Kingdom of Aldmere', 'Ren', 'Quill', 'find out why I was really summoned'],
+    ['Action', 'Climb the Spire', 'the Spire Guild', 'Jin', 'Rex', 'reach the top floor of the Spire'],
+    ['Action', 'Rank Zero Hunter', 'Iron Gate City', 'Kael', 'Dex', 'prove my real rank to the hunter council'],
+    ['Slice of Life', 'The Noodle Shop on Lantern Lane', 'Lantern Lane', 'Yuki', 'Haru', 'save my noodle shop before the festival'],
+    ['Slice of Life', 'Farm and Fox', 'Willow Creek Farm', 'Mei', 'Nuri', 'bring back the harvest before the fair'],
+    ['Historical', 'Intrigue at the Heian Court', 'the Heian Court', 'Akio', 'Sen', 'clear my name at court'],
+    ['Supernatural', 'The Summoner’s Village', 'Hollow Pine Village', 'Kuro', 'Mei', 'bind the monster haunting the village'],
+    ['Fantasy', 'Poison in Emberfall', 'Emberfall', 'Sera', 'Mira', 'uncover who is poisoning the realm'],
+    ['Sci-Fi', 'The Silent Station', 'Station Aurora', 'Juno', 'Kai', 'find out why the station went dark'],
+    ['Mystery', 'The Neon Harbor Case', 'Neon Harbor', 'Rin', 'Sam', 'find my missing brother'],
+    ['Horror', 'The House Below', 'Blackwood Manor', 'Ellis', 'Wynn', 'survive the night and learn what is in the house']
+  ].map(function (r) {
+    var w = customWorld({ genre: r[0], setting: r[2], hero: r[3], companion: r[4], goal: r[5] });
+    w.title = r[1]; w.sub = r[0]; return w;
+  });
+  function filt(list) {
     var q = S.q.trim().toLowerCase();
-    var shown = all.filter(function (w) {
+    var out = list.filter(function (w) {
       if (S.genre && w.genres.indexOf(S.genre) < 0) return false;
       return !q || (w.title + ' ' + w.genres.join(' ') + ' ' + (w.premise || '')).toLowerCase().indexOf(q) >= 0;
     });
-    var box = $('worlds'); box.textContent = '';
-    shown.forEach(function (w) { box.appendChild(card(w, false)); });
-    $('menuMsg').textContent = shown.length ? '' : 'No adventures match. Try another word, or create your own below.';
+    if (S.sort === 'az') out = out.slice().sort(function (a, b) { return a.title.localeCompare(b.title); });
+    return out;
+  }
+  function fill(box, list, cont) { box.textContent = ''; list.forEach(function (w) { box.appendChild(card(w, cont)); }); }
+  function renderMenu() {
+    var customs = loadCustoms().map(function (x) { var w = customWorld(x.custom); w.id = x.id; return w; });
+    var all = S.worlds.concat(PRESETS, customs);
+    var gs = {}; all.forEach(function (w) { w.genres.forEach(function (g) { if (g !== 'Custom') gs[g] = 1; }); });
+    var gb = $('genres'); gb.textContent = '';
+    var go = document.createElement('option'); go.value = ''; go.textContent = 'All genres'; gb.appendChild(go);
+    Object.keys(gs).forEach(function (g) { var o = document.createElement('option'); o.value = g; o.textContent = g; gb.appendChild(o); });
+    gb.value = S.genre;
+    var a = filt(S.worlds), b = filt(PRESETS), c = filt(customs);
+    fill($('worlds'), a); fill($('presets'), b); fill($('mine'), c);
+    $('trendBox').hidden = !a.length; $('popBox').hidden = !b.length; $('mineBox').hidden = !c.length;
+    $('menuMsg').textContent = (a.length + b.length + c.length) ? '' : 'No adventures match. Try another word, or create your own.';
     var cont = all.filter(function (w) { return readSave(w.id); });
     $('continueBox').hidden = !cont.length;
-    var cl = $('continueList'); cl.textContent = '';
-    cont.forEach(function (w) { cl.appendChild(card(w, true)); });
+    fill($('continueList'), cont, true);
   }
 
   function openWorld(w) {
@@ -238,6 +260,10 @@
   }
 
   // ---- wiring
+  $('genres').addEventListener('change', function () { S.genre = this.value; renderMenu(); });
+  $('sort').addEventListener('change', function () { S.sort = this.value; renderMenu(); });
+  $('newGame').addEventListener('click', function () { var f = $('custom'); if (f.hidden) $('createBtn').click(); f.scrollIntoView({ block: 'center' }); });
+  $('yourGames').addEventListener('click', function () { var c = $('continueBox'); if (!c.hidden) c.scrollIntoView({ block: 'start' }); else $('menuMsg').textContent = 'No saved games yet. Start an adventure and it will appear here.'; });
   $('q').addEventListener('input', function () { S.q = this.value; renderMenu(); });
   $('createBtn').addEventListener('click', function () {
     var f = $('custom'); f.hidden = !f.hidden; this.setAttribute('aria-expanded', String(!f.hidden));

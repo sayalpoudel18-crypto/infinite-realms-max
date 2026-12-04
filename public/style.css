@@ -59,3 +59,23 @@ h3{font-size:1rem;margin:.4rem 0}
 .endBtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .chip.finale{background:#2b2358;border-color:#ffd666}
 .more{align-self:flex-start;min-height:44px;padding:4px 12px;font-size:.9rem;color:var(--mut)}
+
+html,body{background:radial-gradient(1200px 600px at 20% -10%,#2a1f63 0,transparent 60%),radial-gradient(900px 500px at 100% 0,#1d2a5e 0,transparent 55%),var(--bg);background-attachment:fixed}
+.nav{display:flex;gap:8px;margin-left:auto}
+.top{flex-wrap:wrap}
+.hero{margin:.2rem 0 .8rem}
+.controls{display:flex;gap:8px}
+.controls #q{flex:1;margin:4px 0 8px}
+#sort{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#0d0a20;color:var(--fg);padding:0 10px;font:inherit;font-size:16px;margin:4px 0 8px}
+#mineBox[hidden],#trendBox[hidden],#popBox[hidden]{display:none}
+.world{transition:transform .15s,border-color .15s,box-shadow .15s;background:linear-gradient(160deg,#241d4b,#1b1638)}
+.world:hover{transform:translateY(-2px);box-shadow:0 6px 18px #0006}
+.world b{font-size:1.02rem}
+
+.controls{flex-wrap:wrap}.controls #q{flex:1 1 100%}
+.controls select{flex:1;min-width:0}
+#genres{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#0d0a20;color:var(--fg);padding:0 10px;font:inherit;font-size:16px;margin:0 0 8px}
+.controls #sort{margin:0 0 8px}
+.nav[hidden]{display:none}
+.top h1{font-size:1.1rem}
+.badge{order:3}

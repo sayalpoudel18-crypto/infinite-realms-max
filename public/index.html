@@ -11,19 +11,29 @@
 <main id="app">
   <header class="top">
     <h1>Infinite Realms <span>Max</span></h1>
+    <nav class="nav"><button id="newGame" class="btn primary" type="button">New Game</button><button id="yourGames" class="btn" type="button">Your Games</button></nav>
     <span id="badge" class="badge" title="Narration mode">…</span>
   </header>
 
   <section id="menu" aria-labelledby="menuTitle">
     <h2 id="menuTitle">Choose your adventure</h2>
+    <p class="muted hero">Every story is free, built-in and playable offline from the server rules. Pick one below, or create your own.</p>
     <div id="continueBox" hidden>
-      <h3>Continue</h3>
+      <h3>Your Games</h3>
       <div id="continueList" class="worlds"></div>
     </div>
-    <label for="q" class="sr">Search adventures</label>
-    <input id="q" type="search" placeholder="Search adventures…" autocomplete="off" enterkeyhint="search">
-    <div id="genres" class="genres" role="group" aria-label="Filter by genre"></div>
-    <div id="worlds" class="worlds"></div>
+    <div class="controls">
+      <label for="q" class="sr">Search adventures</label>
+      <input id="q" type="search" placeholder="Search adventures…" autocomplete="off" enterkeyhint="search">
+      <label for="genres" class="sr">Genre</label>
+      <select id="genres"></select>
+      <label for="sort" class="sr">Sort</label>
+      <select id="sort"><option value="">Featured</option><option value="az">A to Z</option></select>
+    </div>
+    
+    <div id="mineBox" hidden><h3>Your Custom Adventures</h3><div id="mine" class="worlds"></div></div>
+    <div id="trendBox"><h3>Trending</h3><div id="worlds" class="worlds"></div></div>
+    <div id="popBox"><h3>Popular</h3><div id="presets" class="worlds"></div></div>
     <div class="create">
       <button id="createBtn" class="btn primary" type="button" aria-expanded="false" aria-controls="custom">✨ Create your own adventure</button>
       <form id="custom" hidden autocomplete="off">
@@ -56,7 +66,7 @@
     <div id="chips" class="chips" aria-label="Suggested actions"></div>
     <form id="form" autocomplete="off">
       <label for="msg" class="sr">What do you do?</label>
-      <textarea id="msg" rows="1" maxlength="2000" placeholder="Type anything: an action, a question, or ‘help’" enterkeyhint="send"></textarea>
+      <textarea id="msg" rows="1" maxlength="2000" placeholder="What do you do?" enterkeyhint="send"></textarea>
       <button id="send" class="btn primary" type="submit">Send</button>
     </form>
     <button id="moreBtn" class="btn more" type="button" aria-expanded="false" aria-controls="tools">⋯ More</button>

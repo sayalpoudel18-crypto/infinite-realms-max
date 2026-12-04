@@ -9,7 +9,7 @@ import { plain } from './text.js';
  * hidden clue graph and a save is bound to its inputs through the world id.
  */
 
-export const CUSTOM_GENRES = ['Fantasy', 'Sci-Fi', 'Mystery', 'Horror'];
+export const CUSTOM_GENRES = ['Fantasy', 'Sci-Fi', 'Mystery', 'Horror', 'Romance', 'Isekai', 'Action', 'Slice of Life', 'Historical', 'Supernatural'];
 
 const T = {
   Fantasy: {
@@ -106,6 +106,150 @@ const T = {
     ends: [
       ['Burn the journal and seal the cellar', /\b(?:burn|seal|destroy)\b/, 'The Bargain Broken', 'You carry the journal down to the cellar, burn it in the cell, and seal the door with {A} holding the lantern. The scraping behind the wall stops. For the first time in years, {S} is quiet.'],
       ['Confront {V} at the cellar door', /\bconfront\b/, 'What the Dark Wanted', 'You stand with {A} at the cellar door as {V} descends with the bowl. You say the name from the journal aloud. The dark answers, and it does not want the bowl any more. It wants {V}.'],
+    ],
+  },
+  'Romance': {
+    icon: '💌', ally: 'Mina', goal: 'uncover who is sending the anonymous letters',
+    villains: ['Student Council Head Reika', 'Rival Dante', 'Senior Cassian'], informants: ['Classmate Tomo', 'Club Mate Theo', 'Librarian Noor'],
+    vRole: 'Popular senior', iRole: 'Classmate',
+    premise: 'You are {H}, new at {S}, with {A} cheering you on. Anonymous letters keep appearing and your goal is to {G}. Everyone has a theory, and someone is playing games with hearts.',
+    loc: [
+      ['Courtyard', ['courtyard', 'garden', 'yard'], 'The sunlit courtyard of {S}, where everyone pretends not to watch each other.', ['Petals drift across the stone path.', 'Laughter echoes from a far bench.']],
+      ['Music Room', ['music room', 'music', 'room'], 'A quiet music room in {S}, with a piano that never quite stays in tune.', ['A single note hangs in the air.', 'Sheet music rustles on a stand.']],
+      ['Rooftop', ['rooftop', 'roof'], 'The rooftop of {S}, the one place nobody is supposed to go.', ['Wind tugs at your sleeve.', 'The city lights blink far below.']],
+    ],
+    clues: [
+      ['Search the courtyard for dropped letters', ['courtyard', 'search', 'letters', 'letter', 'dropped', 'garden', 'envelope'], 'A letter with a pressed flower', 'Under a bench in the courtyard you find a letter sealed with a pressed flower of a kind only the music room window box grows. {A} whispers that this is tied to your goal: “{G}”.', 'Compare the handwriting in the Music Room.'],
+      ['Study the handwriting in the Music Room', ['music', 'room', 'handwriting', 'study', 'notes', 'sheet', 'piano', 'compare'], 'Handwriting that matches', 'In the Music Room the handwriting on the sheet music matches the letters, but the signature has been scratched out. Someone close to the piano knows who wrote them.', 'Ask {I} about the handwriting.'],
+      ['Ask {I} about the handwriting', ['handwriting', 'writer', 'letters', 'sender'], 'The sender has a name', '{I} hesitates, then admits that {V} has been writing the letters to steer everyone’s feelings.', 'Examine the locked locker on the Rooftop.'],
+      ['Examine the locked locker on the Rooftop', ['rooftop', 'roof', 'locker', 'locked', 'examine', 'box', 'envelopes', 'proof'], 'The unsent letters', 'On the Rooftop you open a locker full of unsent letters in {V}’s own hand. They explain everything. {A} squeezes your hand. “Now you can decide what to do.”', 'Decide how to face {V}.'],
+    ],
+    topic: '{I} twists a sleeve. “{V} wrote those letters. They thought it was harmless. Please, whatever ‘{G}’ means to you, be kind.”',
+    truth: '**{V}** has been writing the letters to nudge everyone at {S} together or apart, afraid of speaking honestly. Your goal, “{G}”, was answered the moment you found the locker.',
+    next: 'Confront {V} gently, or confess everything at the festival.',
+    ends: [
+      ['Confront {V} gently on the Rooftop', /\bconfront\b/, 'Heart to Heart', 'You find {V} on the Rooftop and set the letters between you. {A} waits at the stairs. After a long silence {V} laughs, a little shakily, and apologises. “{G}” ends with a friend instead of an enemy.'],
+      ['Read the letters aloud at the festival', /\b(?:read|festival|aloud|publicly)\b/, 'Confession Night', 'At the festival you take the stage and read the letters aloud. The hall goes quiet, then someone starts clapping. {V} steps up beside you, and the secret becomes the best story at {S}.'],
+    ],
+  },
+  'Isekai': {
+    icon: '🌀', ally: 'Pera', goal: 'find out why you were summoned',
+    villains: ['Chancellor Orm', 'High Priest Daar', 'Duke Valen'], informants: ['Guildmaster Pera', 'Scribe Quill', 'Gate Keeper Sunn'],
+    vRole: 'Royal advisor', iRole: 'Guild contact',
+    premise: 'You open your eyes in {S} as {H}, with {A} the first person to speak to you. Everyone says you are a hero. Your goal: {G}. But the story they tell does not add up.',
+    loc: [
+      ['Summoning Hall', ['summoning hall', 'summoning', 'hall', 'circle'], 'A vaulted hall in {S} where a glowing circle still hums.', ['The circle pulses like a heartbeat.', 'Candle smoke curls toward the ceiling.']],
+      ['Guild Hall', ['guild hall', 'guild', 'board'], 'A loud guild hall in {S}, walls covered in quest notices.', ['Adventurers argue over a map.', 'A bell rings for a new quest.']],
+      ['Sealed Gate', ['sealed gate', 'gate', 'seal'], 'An ancient gate on the edge of {S}, wrapped in chains of light.', ['The chains of light hum softly.', 'The air beyond the gate tastes of ash.']],
+    ],
+    clues: [
+      ['Inspect the summoning circle', ['summoning', 'circle', 'inspect', 'runes', 'hall', 'glyphs', 'floor', 'markings'], 'A circle drawn backwards', 'The runes of the summoning circle in {S} are drawn backwards: it was built to bring someone in, and to keep them from leaving. {A} swallows. “This is tied to your goal: ‘{G}’.”', 'The Guild Hall keeps the records of past summonings.'],
+      ['Check the quest board in the Guild Hall', ['guild', 'hall', 'board', 'quest', 'check', 'records', 'notices', 'summonings'], 'Heroes who never returned', 'Old notices on the board list heroes summoned before you, and none of them returned. Someone ordered the quests to go unanswered. Ask {I}.', 'Ask {I} about the missing heroes.'],
+      ['Ask {I} about the missing heroes', ['heroes', 'missing', 'hero', 'summoned'], 'The one who ordered it', '{I} lowers their voice: {V} signed every summoning order and every closure.', 'Examine the Sealed Gate.'],
+      ['Examine the Sealed Gate', ['gate', 'sealed', 'examine', 'chains', 'seal', 'proof'], 'The hero’s seal', 'At the Sealed Gate you discover that {V} has been feeding each hero’s strength into the seal and calling it a sacrifice. The proof is carved into the stone.', 'Decide how to end this.'],
+    ],
+    topic: '{I} glances at the guild door. “{V} signed them all. I was told the heroes retired. Whatever ‘{G}’ is, you are next.”',
+    truth: '**{V}** has been summoning heroes to power the seal on the gate and hiding what happens to them. Your goal, “{G}”, is the reason you can break the cycle.',
+    next: 'Confront {V} at the gate, or break the seal with the guild.',
+    ends: [
+      ['Confront {V} at the Sealed Gate', /\bconfront\b/, 'The Hero Who Stayed', 'You face {V} at the Sealed Gate with the guild at your back. {A} reads the carved proof aloud. {V} cannot undo what the stone remembers, and the summoning stops for good. “{G}” is answered.'],
+      ['Break the seal with the guild', /\b(?:break|shatter|free)\b/, 'A New Pact', 'You and the guild break the seal together. The heroes’ strength flows home and the gate stays shut on its own terms. {V} loses their hold, and {S} writes a new law.'],
+    ],
+  },
+  'Action': {
+    icon: '⚔', ally: 'Rex', goal: 'climb the tower and reach the top floor',
+    villains: ['Guild Master Drake', 'Rank-One Hunter Kael', 'Examiner Voss'], informants: ['Porter Ash', 'Registrar Lune', 'Rookie Dex'],
+    vRole: 'Top-ranked hunter', iRole: 'Veteran',
+    premise: 'You are {H}, a newly awakened hunter at {S}, with {A} as your partner. Your goal: {G}. The ranking system says you are weak, but someone changed your numbers.',
+    loc: [
+      ['Gate Lobby', ['gate lobby', 'lobby', 'gate'], 'The busy lobby of {S}, full of hunters checking their ranks.', ['A board flickers with new rankings.', 'Armor clanks as hunters push past.']],
+      ['Training Floor', ['training floor', 'training', 'floor'], 'A scarred training floor in {S}, dented by years of practice.', ['A practice dummy swings slowly.', 'Chalk dust hangs in the air.']],
+      ['Vault', ['vault', 'archive', 'records vault'], 'A locked vault beneath {S} where every hunter’s test is stored.', ['A lock clicks somewhere unseen.', 'Cold metal shelves line the walls.']],
+    ],
+    clues: [
+      ['Scan the ranking board in the Gate Lobby', ['lobby', 'gate', 'ranking', 'board', 'scan', 'ranks', 'rank', 'numbers', 'list'], 'A rank that was edited', 'The ranking board in {S} shows your score was lowered by exactly the amount a senior key can change. {A} frowns. “This is tied to your goal: ‘{G}’.”', 'Test the damage on the Training Floor.'],
+      ['Test your strength on the Training Floor', ['training', 'floor', 'test', 'strength', 'dummy', 'practice', 'measure'], 'Power the system missed', 'On the Training Floor your strikes break every dummy at a level well above your listed rank. Someone has been hiding your real numbers. Ask {I}.', 'Ask {I} who edits the rankings.'],
+      ['Ask {I} who edits the rankings', ['rankings', 'edits', 'edit', 'numbers', 'rank'], 'The hand behind the numbers', '{I} tells you that only {V} has the key to change a rank.', 'Search the Vault for your original test.'],
+      ['Search the Vault for your original test', ['vault', 'search', 'original', 'test', 'records', 'file', 'proof'], 'Your original results', 'In the Vault you find your original test results, untouched. They prove {V} lowered your rank to keep you off the tower roster.', 'Decide how to claim your place.'],
+    ],
+    topic: '{I} checks the corridor. “Only {V} holds the key. Ranks go down for people who might beat theirs. ‘{G}’, they know you could.”',
+    truth: '**{V}** edited your rank so you could never join the climb, afraid of being beaten. The vault holds the real numbers.',
+    next: 'Challenge {V} openly, or file the results with the hunter council.',
+    ends: [
+      ['Challenge {V} on the Training Floor', /\b(?:challenge|duel|face)\b/, 'Rank Restored', 'You call {V} out in front of every hunter on the Training Floor. The duel is short, and the truth is louder than the fight. Your rank is restored, and the tower roster has your name on it.'],
+      ['File the results with the council', /\b(?:file|submit|report|council)\b/, 'By the Book', 'You file the original results with the hunter council. The review takes a night. In the morning your rank is corrected and {V} is stripped of the key. “{G}” is within reach.'],
+    ],
+  },
+  'Slice of Life': {
+    icon: '🍜', ally: 'Haru', goal: 'save your small shop before the festival',
+    villains: ['Rival Chef Bruno', 'Landlord Mr. Kessel', 'Critic Odette'], informants: ['Neighbor Yuki', 'Delivery Boy Piku', 'Grandma Oma'],
+    vRole: 'Local rival', iRole: 'Neighbor',
+    premise: 'You are {H}, running a small shop in {S}, with {A} helping out. Your goal: {G}. Lately ingredients vanish and orders get cancelled, and someone is clearly behind it.',
+    loc: [
+      ['Shop Kitchen', ['shop kitchen', 'kitchen', 'shop'], 'The warm little kitchen at the heart of {S}, smelling of broth and bread.', ['A kettle starts to sing.', 'Steam fogs the window.']],
+      ['Morning Market', ['morning market', 'market', 'stalls'], 'The morning market near {S}, where everyone knows everyone’s business.', ['A fishmonger shouts the day’s prices.', 'Baskets bump past you in the crowd.']],
+      ['Storeroom', ['storeroom', 'pantry', 'cellar'], 'The cool storeroom behind the shop, shelves half bare.', ['A shelf creaks under a single jar.', 'Cool air smells of spice.']],
+    ],
+    clues: [
+      ['Check the pantry shelves in the Shop Kitchen', ['kitchen', 'shop', 'check', 'pantry', 'shelves', 'shelf', 'ingredients', 'supplies'], 'Ingredients that went missing', 'Shelf by shelf, the same three ingredients keep vanishing from {S}, always the ones your signature dish needs. {A} frowns. “This is tied to your goal: ‘{G}’.”', 'Ask around at the Morning Market.'],
+      ['Search the Morning Market for who has been buying them up', ['market', 'morning', 'search', 'buying', 'stalls', 'stall', 'ingredients', 'buyer'], 'A buyer who pays double', 'At the market a vendor admits someone has been paying double for exactly those ingredients. Ask {I} who it was.', 'Ask {I} who is buying the ingredients.'],
+      ['Ask {I} who is buying the ingredients', ['buying', 'buyer', 'ingredients', 'who'], 'The name on the order', '{I} confirms the orders are in {V}’s name.', 'Examine the Storeroom for the stolen stock.'],
+      ['Examine the Storeroom for the stolen stock', ['storeroom', 'pantry', 'examine', 'stock', 'crates', 'stolen', 'proof'], 'The hidden stock', 'Behind a false wall in {V}’s storeroom you spot sacks stamped with your shop’s mark. It is all there, and it proves what happened.', 'Decide how to handle {V}.'],
+    ],
+    topic: '{I} lowers their basket. “It was {V}. They said it was just business. If ‘{G}’ matters to you, do not let them get away with it.”',
+    truth: '**{V}** has been hoarding the ingredients your shop needs so that {S} would think you could not deliver. The stolen stock is the proof.',
+    next: 'Talk to {V} kindly, or win the cooking contest in front of everyone.',
+    ends: [
+      ['Talk to {V} kindly in the Morning Market', /\b(?:talk|speak|kindly|forgive)\b/, 'A Fair Trade', 'You bring a plate of the dish itself and set it in front of {V}. The talk is awkward and honest, and by closing time the stock is back and the two shops share a stall. “{G}” becomes a joint success.'],
+      ['Win the cooking contest at the festival', /\b(?:win|cook|contest|serve)\b/, 'Festival Champion', 'You serve the dish at the festival with the recovered ingredients, and {S} lines up for seconds. {V} tastes it, nods, and admits defeat. The shop is saved.'],
+    ],
+  },
+  'Historical': {
+    icon: '🏯', ally: 'Akio', goal: 'clear your name at court',
+    villains: ['Minister Fujiwara', 'Lady Shigeko', 'Captain Raiden'], informants: ['Archivist Sen', 'Court Poet Rei', 'Gardener Haku'],
+    vRole: 'Court official', iRole: 'Court witness',
+    premise: 'You are {H}, a minor courtier at {S}, with {A} as your only ally. Your goal: {G}. A theft has been blamed on you, and the court moves fast against the unlucky.',
+    loc: [
+      ['Palace Gallery', ['palace gallery', 'gallery', 'palace', 'corridor'], 'A long gallery of painted screens in {S}, where whispers never quite stop.', ['Silk robes whisper along the floor.', 'A screen creaks as someone listens behind it.']],
+      ['Garden Pavilion', ['garden pavilion', 'garden', 'pavilion'], 'A moonlit pavilion in the gardens of {S}.', ['A koi breaks the pond’s surface.', 'Lanterns sway in the evening wind.']],
+      ['Archive Hall', ['archive hall', 'archive', 'archives', 'scrolls'], 'A silent archive in {S}, thick with the smell of old ink.', ['A brush rests on a half-written page.', 'Paper rustles though the air is still.']],
+    ],
+    clues: [
+      ['Examine the painted screens in the Palace Gallery', ['gallery', 'palace', 'screens', 'screen', 'examine', 'painting', 'paintings', 'paint'], 'A screen that was moved', 'One screen in the gallery of {S} has been moved, and behind it is a smear of ink in the shape of a seal. {A} whispers that this is tied to your goal: “{G}”.', 'The Garden Pavilion may show who passed there.'],
+      ['Search the Garden Pavilion for footprints', ['garden', 'pavilion', 'search', 'footprints', 'prints', 'path', 'ground'], 'Footprints to the archive', 'In the Pavilion you find footprints in the damp earth, leading from the gallery to the Archive Hall, and a fallen ink-stained sleeve. Ask {I}.', 'Ask {I} about the sleeve.'],
+      ['Ask {I} about the sleeve', ['sleeve', 'ink', 'stained', 'fabric'], 'Whose sleeve', '{I} recognises the silk at once: it belongs to {V}’s household.', 'Study the records in the Archive Hall.'],
+      ['Study the records in the Archive Hall', ['archive', 'hall', 'study', 'records', 'scrolls', 'register', 'proof'], 'The altered register', 'In the Archive Hall the register that names you has been rewritten in a hand that matches {V}’s. Held to the lamp, the original text shows through.', 'Decide how to clear your name.'],
+    ],
+    topic: '{I} bows low. “That sleeve is {V}’s. I was told never to say so. ‘{G}’, you should hear it before the council does.”',
+    truth: '**{V}** framed you for the theft by rewriting the register, trusting that nobody would hold it to the light.',
+    next: 'Confront {V} before the court, or present the register to the Emperor.',
+    ends: [
+      ['Confront {V} before the court', /\bconfront\b/, 'Name Cleared', 'You stand before the court and hold the register to the lamp. The original text shows plainly. {V} cannot explain the sleeve or the seal, and your name is cleared. “{G}” is done.'],
+      ['Present the register to the Emperor', /\b(?:present|petition|emperor)\b/, 'Imperial Justice', 'You take the register to the Emperor in private audience. The ruling is swift and quiet: {V} is dismissed and your name is restored by decree.'],
+    ],
+  },
+  'Supernatural': {
+    icon: '👹', ally: 'Kuro', goal: 'bind the monster haunting the village',
+    villains: ['Shrine Master Oda', 'Summoner Zane', 'Merchant Hollis'], informants: ['Villager Mei', 'Fox Spirit Nuri', 'Monk Tadeo'],
+    vRole: 'Respected summoner', iRole: 'Village witness',
+    premise: 'You are {H}, a wandering summoner arriving in {S}, with {A} beside you. Your goal: {G}. The villagers blame a monster, but its tracks do not match the damage.',
+    loc: [
+      ['Village Shrine', ['village shrine', 'shrine', 'village'], 'A mossy shrine at the edge of {S}, ringed with paper charms.', ['A paper charm flutters though there is no wind.', 'Incense smoke leans toward the trees.']],
+      ['Forest Path', ['forest path', 'forest', 'path', 'woods'], 'A winding forest path outside {S}, where the trees lean in.', ['Branches creak overhead.', 'Something small watches from the ferns.']],
+      ['Bone Market', ['bone market', 'market', 'bones'], 'A night market near {S} where odd goods change hands.', ['A vendor hisses a price.', 'Lanterns glow green in the mist.']],
+    ],
+    clues: [
+      ['Inspect the charms at the Village Shrine', ['shrine', 'village', 'charms', 'charm', 'inspect', 'paper', 'talismans'], 'Charms that were cut', 'The paper charms at the shrine of {S} were cut by a blade, not torn by claws. Someone removed the protection on purpose. {A} growls. “This is tied to your goal: ‘{G}’.”', 'Trace the tracks along the Forest Path.'],
+      ['Trace the tracks on the Forest Path', ['forest', 'path', 'tracks', 'follow', 'trail', 'prints', 'track'], 'Tracks that stop at a boot print', 'On the Forest Path the monster’s tracks end at the print of a human boot, and a scrap of silk. Ask {I}.', 'Ask {I} about the boot print.'],
+      ['Ask {I} about the boot print', ['boot', 'print', 'silk', 'who'], 'A summoner’s boot', '{I} says only {V} wears boots like that.', 'Search the Bone Market for the cutting blade.'],
+      ['Search the Bone Market for the cutting blade', ['market', 'bone', 'search', 'blade', 'knife', 'vendor', 'proof'], 'The blade and the bill', 'At the Bone Market a vendor produces the blade and a receipt: {V} bought it the night before the first attack. It is the last proof you need.', 'Decide how to deal with {V} and the monster.'],
+    ],
+    topic: '{I} whispers. “It is not the monster. {V} wanted the village afraid. ‘{G}’, you must bind the right thing.”',
+    truth: '**{V}** cut the shrine’s charms and staged the attacks to make {S} dependent on a hired summoner. The monster is only a frightened guardian.',
+    next: 'Confront {V} at the shrine, or calm the monster with the charm.',
+    ends: [
+      ['Confront {V} at the Village Shrine', /\bconfront\b/, 'The Real Monster', 'You call {V} out at the shrine and lay the blade and the receipt on the altar. The villagers hear everything. {V} flees, and the monster stays quiet. “{G}” is answered.'],
+      ['Calm the monster with the charm', /\b(?:calm|bind|soothe|charm)\b/, 'Guardian Restored', 'You walk the Forest Path alone and hold the charm out to the guardian. It lowers its head. With protection renewed, the village is safe, and {V}’s plan collapses.'],
     ],
   },
 };
