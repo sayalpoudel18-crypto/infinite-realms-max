@@ -523,3 +523,63 @@ test('a declined test never executes, and a separate fire-root campaign has its 
   assert.equal((await open(campaign, 'h-fire')).data.state.clues.length, 3);
   assert.equal((await open(campaign)).data.state.clues.length, 1);
 });
+
+test('Hollow Star Chapter II has three endings, remembered promises and reloadable evidence', async () => {
+  const setup = ['Inspect the pillar','Inspect the prism','Go to Sect Archive','Read folio seven','Go to the Testing Plaza',
+    'Enter the Sealed Chamber','Inspect the chamber seal','Go to the Testing Plaza','Tell Examiner Lin about the murder plan'];
+  const endings = [
+    {location:'Rain Court', text:'Publish the evidence in Rain Court', title:'A Bell for Everyone', outer:3, council:-2},
+    {location:'Testing Plaza', text:'Give Lin the evidence for a private inquiry', title:'Witness Under Seal', outer:0, council:2},
+    {location:'Rain Court', text:'Make a deal with Sui to open the south gate', title:'The South Gate Opens', outer:2, council:1},
+  ];
+  for (const route of endings) {
+    const campaign = key();
+    let current = (await open(campaign)).data;
+    const send = async msg => {
+      const r = await story(campaign,current.revision,msg);
+      assert.equal(r.status,200,msg);
+      return current=r.data;
+    };
+    await send('Read Wen Ruo’s sealed letter');
+    assert.equal(current.state.chapterTwo, undefined);
+    for(const text of setup) await send(text);
+    assert.match(current.narration, /sealed letter/);
+    await send('Read Wen Ruo’s sealed letter');
+    assert.match(current.narration,/Chapter II/);
+    await send('Go to Rain Court');
+    const courtTurn = current.state.turn;
+    await send('Publish the evidence in Rain Court');
+    assert.equal(current.state.turn,courtTurn);
+    assert.equal(current.state.chapterTwo.ending,null);
+    for (const text of ['Go to the Sect Archive','Compare the night ledger','Go to the Bell Tower',
+      'Tell Mei I promise to keep her safe','Ask her what happened to the bell']) await send(text);
+    assert.match(current.narration,/I’m trusting what you said/);
+    const beforePromise = current.state.turn;
+    await send('Promise Mei she is safe');
+    assert.match(current.narration,/I remember what you said/);
+    assert.equal(current.state.turn, beforePromise);
+    const beforeEvidence = current.state.turn;
+    await send('Review the chapter evidence');
+    assert.match(current.narration,/12 people admitted.*mut(e|ed) the bell/s);
+    assert.equal(current.state.turn,beforeEvidence);
+    await send('Recap the story');
+    assert.match(current.narration,/Story so far/);
+    assert.equal(current.state.turn,beforeEvidence);
+    await send('Go to ' + route.location);
+    const beforeChoice=current.state.turn;
+    await send('What if I ' + route.text.toLowerCase() + '?');
+    await send('Read the evidence');
+    assert.equal(current.state.turn,beforeChoice);
+    assert.equal(current.state.chapterTwo.ending,null);
+    await send(route.text);
+    assert.equal(current.state.chapterTwo.ending.title,route.title);
+    assert.match(current.narration, /You remembered/);
+    assert.equal(current.state.factions.find(f => f.name==='Outer Disciples').standing,route.outer);
+    assert.equal(current.state.factions.find(f => f.name==='Inner Council').standing,route.council);
+    const saved = (await open(campaign)).data;
+    assert.equal(saved.state.chapterTwo.ending.title,route.title);
+    await send(route.text);
+    assert.equal(current.state.turn,saved.state.turn);
+    assert.equal(current.state.stats.xp,saved.state.stats.xp);
+  }
+});

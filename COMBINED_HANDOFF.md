@@ -38,3 +38,10 @@ The original Infinite Realms interface now uses a dark reading layout, gold acce
 The reported iPhone transcript is now an automated regression. The narrator normalizes common spirit-root typos, uses the active scene to answer short follow-ups, describes what the player knows before revealing hidden lore, and can clarify the same clue in different words. Clarification does not spend time. Lin waits for explicit consent before the prism test.
 
 Restart commands are non-destructive. They offer a button to create a separate save only after the player clicks. The Fire/Sunheart route has its own opening, clues, and starting Qi. Existing playthroughs remain under Your games on the same hostname. No paid narration or changes to production.
+
+## v0.9.11: chapter two and guest play
+The finished Hollow Star and Sunheart chapters now lead to **The Bell Beneath the Rain**. Follow Wen's letter to the archive and the bell tower, build a case, and pick between public disclosure, a private inquiry and a bargain. Choices change trust and faction standing. Dialogue can remember a promise to Mei, and informational requests do not decide for the player. Both endings and previous saves live in the same authoritative campaign record; no model API or paid fallback is used.
+
+The Game Menu now shows discovered clues across both chapters and a recent story timeline. Use **Share this adventure** on a built-in or public preset to open that world with independent guest progress. Shared links contain no save key. Run `test/guest.py` in both browser engines for the anonymous user journey.
+
+Guest players can tap a short suggestion to act immediately or type in their own words. Reading settings can switch suggestions back to draft-only for players who prefer to edit before sending. Short chapter phrases such as “read the letter” work without a formal command.

@@ -1,4 +1,5 @@
 import {randomInt} from 'node:crypto';
+import {chapterSuggestions, resolveChapterTwo} from './chapter-two.js';
 
 const keeper = 'Wen Ruo';
 const contacts = {
@@ -125,7 +126,7 @@ export function suggestions(world, state) {
   const choices = [];
   if (world.id === 'h' && state.clues.length >= 3) {
     const quest = followup(state);
-    if (quest?.status === 'completed') return ['Cultivate', 'Show me my stats', 'Rest'];
+    if (quest?.status === 'completed') return chapterSuggestions(world, state);
     if (state.clues.length >= 4) return [state.location === world.setting ? 'Tell Examiner Lin about the murder plan' : 'Go to ' + world.setting,
       state.location === scene.site ? 'Warn Wen Ruo about the signed order' : 'Go to ' + scene.site, 'Show my quests'];
     return [state.location === chamber ? 'Inspect the chamber seal' : state.location === world.setting ? 'Enter the Sealed Chamber' : 'Go to ' + world.setting, 'Show my quests', 'Cultivate'];
@@ -191,6 +192,10 @@ export function resolve(world, session, intent) {
       ? 'We can start a separate story with a rare fire spirit root. The **Sunheart path** starts with more Qi, but you still learn to control it. Use **Start a separate fire-root run** below. This campaign stays saved.'
       : 'We can start the story again without erasing this campaign. Use **Start a separate run** below. Your current story stays in Your games.',
       resolved: false, launch: fire ? 'fire' : 'restart'};
+  }
+  if (world.id === 'h' && followup(state)?.status === 'completed') {
+    const chapter = resolveChapterTwo(world, state, intent);
+    if (chapter) return chapter;
   }
   if (pending === 'prism' && /^(?:no(?: thanks| thank you| not yet)?|not now|wait|hold on|i(?:'d| would) rather wait)[.! ,]*$/.test(text)) {
     delete state.conversation.offer;
@@ -287,7 +292,7 @@ export function resolve(world, session, intent) {
       state.conversation.offer = 'prism';
       return act('You step beside Lin and point to the dark pillar. He cups the prism in his palm so the disciples in line cannot see it. “They’re waiting to hear me call you rootless. I’d rather make them wait than make that mistake. Just a thread of Qi, if you’re willing.” He waits for your agreement. You can say “yes”, inspect the prism yourself, or ask another question.');
     }
-    if (world.id === 'h' && followup(state)?.status === 'completed') return say('Lin confirms the chamber remains guarded and Ren is in custody. This chapter is complete; you can continue training or choose another world.');
+    if (world.id === 'h' && followup(state)?.status === 'completed') return say('Lin confirms the chamber remains guarded and Ren is in custody. “Wen left a sealed letter for you. I didn’t open it.”');
     if (/\b(?:worried|afraid|concern|dark|why)\b/.test(text) && world.id === 'h' && clues.length < 4) {
       state.relationships[0].trust = Math.min(5, state.relationships[0].trust + 1);
       return act(clues.length >= 3 ? 'Lin lowers his voice. “Your root is real. What worries me now is the chamber mentioned in that folio. Look for signs that someone has disturbed its seal.”' : 'Lin turns the prism in his hand. “I am concerned because the pillar should reveal an element, not swallow the light. I will not declare your roots empty on one strange result. Compare the tests, then check the archive.”');
@@ -302,7 +307,7 @@ export function resolve(world, session, intent) {
       a.reputation += 2;
       state.factions[0].standing += 2;
       const warning = state.npcKnowledge[keeper]?.includes('warned') ? ' At the guard post, Wen Ruo is already waiting with the night register. “I told you I would bring it.”' : '';
-      return act('Lin compares the signed order with the sect register, then sends two guards to detain quartermaster Ren and secure the chamber. The murder planned for three days from now has been prevented. You gain 3 XP and 2 reputation. This chapter is complete.' + warning);
+      return act('Lin compares the signed order with the sect register, then sends two guards to detain quartermaster Ren and secure the chamber. The murder planned for three days from now has been prevented. You gain 3 XP and 2 reputation. This chapter is complete. A sealed letter from Wen Ruo waits by the lamp.' + warning);
     }
     if (world.id === 'h' && clues.length >= 4) return say('Lin catches sight of the folded paper in your hand. “Is there something you want me to see?”');
     if (world.id === 'h' && clues.length >= 3) return act('“Folio seven explains your root,” Lin says. “The chamber entrance is beneath the Testing Plaza. Examine its seal, and bring me any evidence of tampering.”');

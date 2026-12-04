@@ -63,6 +63,7 @@ def exercise(browser, device):
     page.get_by_label("Saved on this device. Never sent to the game.").fill("Keep an eye on the prism.")
     page.locator('[data-panel="reading"] summary').click()
     page.get_by_label("Story text size").select_option("large")
+    page.get_by_label("When I tap a choice").select_option("draft")
     expect(page.locator("#feed")).to_have_attribute("data-size", "large")
     if mobile:
         page.get_by_role("button", name="Close", exact=True).click()

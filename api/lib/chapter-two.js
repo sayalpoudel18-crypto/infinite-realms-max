@@ -1,0 +1,178 @@
+const TITLE = 'The Bell Beneath the Rain';
+const COURT = 'Rain Court';
+const TOWER = 'Bell Tower';
+const ARCHIVE = 'Sect Archive';
+const LIN = 'Examiner Lin';
+const WEN = 'Wen Ruo';
+const SUI = 'Marshal Sui';
+const MEI = 'Courier Mei';
+const say = narration => ({narration, resolved: false});
+const act = narration => ({narration, resolved: true});
+const at = (state, where) => state.location === where;
+const person = state => ({
+  [COURT]: SUI, [TOWER]: MEI, [ARCHIVE]: WEN,
+  'Azure Sect — Testing Plaza': LIN,
+})[state.location];
+
+const clues = {
+  ledger: 'The night ledger records 12 people admitted under the south gate. The council’s copy lists none.',
+  witness: 'Mei carried an order instructing the tower watch to mute the bell. She kept the waxed duplicate.',
+  bell: 'The rope was wrapped in felt from inside the locked watchroom; a keyholder deliberately silenced it.',
+};
+const finales = {
+  public: {title: 'A Bell for Everyone', xp: 5, rep: 3, outer: 3, council: -2,
+    line: 'You read the two records aloud in Rain Court and leave the originals where both houses can see them. The outer disciples demand an open hearing. Sui cannot bury the discrepancies now, but the council stops returning your messages.'},
+  inquiry: {title: 'Witness Under Seal', xp: 4, rep: 1, outer: 0, council: 2,
+    line: 'Lin locks the evidence in a case with two keys and gives one to Wen. The court agrees to question witnesses under seal. Mei’s name stays out of the record, but the official account does not change today.'},
+  bargain: {title: 'The South Gate Opens', xp: 4, rep: 1, outer: 2, council: 1,
+    line: 'Mei carries a copy to the shelter. You agree to hold back public release until Sui opens the south gate and names a second keeper. The twelve people get a safe route home, but you will have to watch Sui keep his word.'},
+};
+
+const stageQuest = s => s.quests.find(q => q.title === TITLE);
+const mark = (s, name, token) => { const list = s.npcKnowledge[name] ?? []; s.npcKnowledge[name] = [...new Set([...list, token])]; };
+const adjust = (s, name, delta) => {
+  let thing = s.relationships.find(rel => rel.name === name);
+  if (!thing) s.relationships.push(thing = {name, trust: 0});
+  thing.trust = Math.max(-5, Math.min(5, thing.trust + delta));
+};
+const know = (c, name) => Boolean(c.evidence[name]);
+const ready = c => know(c, 'ledger') && (know(c, 'witness') || know(c, 'bell'));
+const clip = (text, n=260) => text.length > n ? text.slice(0,n-1) + '…' : text;
+
+export function chapterSuggestions(world, state) {
+  const c = state.chapterTwo;
+  if (!c) return ['Read Wen Ruo’s sealed letter', 'Cultivate', 'Show me my stats'];
+  if (c.ending) return ['Recap the story', 'Cultivate', 'Rest'];
+  const opts = [];
+  if (!know(c, 'ledger')) opts.push(at(state, ARCHIVE) ? 'Compare the night ledger' : 'Go to the Sect Archive');
+  if (!know(c, 'witness')) opts.push(at(state, TOWER) ? 'Ask Mei about the bell order' : 'Go to the Bell Tower');
+  if (!know(c, 'bell') && at(state, TOWER)) opts.push('Inspect the bell rope');
+  if (ready(c)) {
+    opts.unshift(at(state, COURT) ? 'Publish the evidence in Rain Court' : 'Go to Rain Court',
+      at(state, world.setting) ? 'Give Lin the evidence for a private inquiry' : 'Go to the Testing Plaza');
+    if (know(c, 'witness')) opts.splice(2, 0, at(state, COURT) ? 'Make a deal with Sui to open the south gate' : 'Go to Rain Court');
+  }
+  return [...new Set([...opts,'Review the chapter evidence'])].slice(0,5);
+}
+
+export function resolveChapterTwo(world, state, intent) {
+  const {text, type, action} = intent;
+  let c = state.chapterTwo;
+  // Questions or conditional/hypothetical language must never choose for the player.
+  const advisory = ['question','stats','help','advice','meta','restart'].includes(type) ||
+    /\?|\b(?:if|would|could|maybe|don'?t|do not|never|instead of)\b/.test(text);
+  const start = /^(?:open|read|inspect|follow|accept|take|break|start|continue|check)\b.*\b(?:sealed letter|(?:the |wen(?: ruo)?(?:'s)? )?letter|letter from wen|chapter (?:two|2)|bell beneath the rain)\b/.test(text);
+  if (!c) {
+    if (!start || advisory) return;
+    c = state.chapterTwo = {evidence: {}, ending: null};
+    state.quests.push({title: TITLE, status: 'active',
+      description: 'Go to the Sect Archive. Compare the night ledgers. Then check the Bell Tower.'});
+    const warned = state.npcKnowledge[WEN]?.includes('warned');
+    return act('**Chapter II: ' + TITLE + '**\n\n' +
+      (warned ? 'Wen’s letter begins, “Last time you brought me a warning. This time I owe you one.”' : 'The letter is unsigned. You recognize Wen’s handwriting from folio seven.') +
+      ' “The bell did not ring the night Ren was caught. The council wants the night ledger destroyed.”\n\nThe rain has started. Go to the Sect Archive to compare the records, or find the courier at the Bell Tower.');
+  }
+  const next = () => chapterSuggestions(world,state).map(x=>'• '+x).join('\n');
+  const isEvidence = /\b(?:chapter evidence|our clues|what evidence|what conclusions|what do we know|what did we find)\b/.test(text) ||
+    /^(?:read|review|list|show me) (?:the |my |our )?(?:evidence|clues?)[.!? ]*$/.test(text);
+  const updateObjective = () => {
+    stageQuest(state).description = ready(c)
+      ? 'You have enough proof. Go public, give it to Lin, or make a deal with Sui if you have Mei’s order.'
+      : know(c,'ledger') ? 'The ledgers don’t match. Check the bell or talk to Mei.'
+      : 'Go to the Sect Archive and compare the two ledgers.';
+  };
+  if (isEvidence) return say(Object.keys(c.evidence).length
+    ? '**What you can prove**\n\n' + Object.values(c.evidence).map(x=>'• '+x).join('\n')
+    : 'Wen’s letter is a warning, not proof. The archive and the tower are your leads.');
+  if (c.ending) {
+    const repeated = /\b(?:publish|inquiry|bargain|deal|south gate|release the evidence)\b/.test(text);
+    if (repeated) return say('You already chose **' + c.ending.title + '**. The decision and its consequences stand.');
+    return;
+  }
+  if (start) return say('Wen’s letter is already open.\n\n'+next());
+  const inChapterLocation = [COURT,TOWER].includes(state.location);
+  const places = [
+    [COURT,/\b(?:rain court|outer court|rain courtyard|court steps)\b/],
+    [TOWER,/\b(?:bell tower|watchroom|tower stairs)\b/],
+    [ARCHIVE,/\b(?:sect archive|archives?|records hall)\b/],
+    [world.setting,/\b(?:testing plaza|plaza)\b/],
+  ];
+  const place = places.find(([,aliases])=>aliases.test(text))?.[0];
+  const travel = action === 'travel' || /^(?:make my way|visit|climb up|head back|run to)\b/.test(text);
+  if (travel && place && !advisory) {
+    if (place===state.location) return say('You are already at **'+place+'**.\n\n'+next());
+    state.location = place;
+    return act(place===COURT ? 'Rain Court smells of wet cloth and ink. Marshal Sui watches the disciples gather. “If you want the council to listen, bring something it cannot explain away.”' :
+      place===TOWER ? 'Mei sits on the tower steps oiling a lantern. Inside, the bell sways without a sound.' :
+      place===ARCHIVE ? 'Wen pulls two ledgers apart and lays them end to end. “Only one of these is mine.”' :
+      'At the Testing Plaza, Lin has cleared the last test fixture away. He leaves one lamp lit for you.');
+  }
+  if (/^(?:(?:take a )?look around|look\s*[.!?]*$|what do i see|describe the scene|who(?:'s| is) (?:here|nearby))\b/.test(text) && person(state)) {
+    const who = person(state);
+    return say(at(state,TOWER) ? 'The bell hangs above a narrow watchroom. Its rope vanishes behind the watchroom door. Mei is on the steps, looking at the rain instead of at you.' :
+      at(state,COURT) ? 'Water runs down the notice board. Sui is here, along with outer disciples waiting to hear why the south gate stayed shut.' :
+      who===WEN ? 'Wen stands behind two open ledgers. The room smells of damp paper.' : 'Lin is here under a single lamp. The examination tables are empty.');
+  }
+  const search = action === 'investigate' || /^(?:pull|check|study|compare|open|inspect|read|trace|look at)\b/.test(text);
+  if (search && !advisory && /\b(?:night ledger|two ledgers|council(?:'s)? copy|records|ledger)\b/.test(text)) {
+    if (!at(state,ARCHIVE)) return say('Both ledgers are at the Sect Archive. Wen won’t carry the originals out in this rain.');
+    if (know(c,'ledger')) return say('You already copied the discrepancy: '+clues.ledger);
+    c.evidence.ledger = clues.ledger;
+    state.stats.xp++;
+    mark(state,WEN,'matched-ledgers');
+    updateObjective();
+    return act('Wen holds each page to the same lamp. The inks look identical until the second line. “Twelve names,” he says. “Someone wants the sect to think they never came home.”\n\n'+clues.ledger);
+  }
+  if (search && !advisory && /\b(?:bell rope|rope|felt|watchroom|clapper)\b/.test(text)) {
+    if (!at(state,TOWER)) return say('The rope and the watchroom are at the Bell Tower.');
+    if (know(c,'bell')) return say('You already recorded how the rope was muffled.');
+    c.evidence.bell = clues.bell;
+    state.stats.xp++; updateObjective();
+    return act('Behind the watchroom door you find the rope wrapped in gray felt. The knot faces inward. Anyone who did this had to be inside when the door was locked.\n\n'+clues.bell);
+  }
+  const endings = /^(?:give|take|bring|hand|show|present|entrust)\b.*\blin\b.*\b(?:inquiry|privately|evidence|proof|ledger)\b/.test(text) ? 'inquiry' :
+    (/^(?:publish|announce|release|expose)\b.*\b(?:public|court|everyone|crowd|evidence)\b/.test(text) ||
+     /^(?:read|show|present)\b.*\b(?:public(?:ly)?|rain court|everyone|crowd)\b/.test(text)) ? 'public' :
+    /^(?:make|bargain|negotiate|tell|offer|strike)\b.*\bsui\b.*\b(?:deal|south gate|bargain)\b/.test(text) ? 'bargain' : null;
+  if (endings && !advisory) {
+    if (!ready(c)) return say('You need the ledger discrepancy and independent proof first.\n\n'+next());
+    if (endings==='bargain' && !know(c,'witness')) return say('Sui won’t bargain on an inference alone. Ask Mei for the duplicate order at the Bell Tower.');
+    const where=endings==='inquiry' ? world.setting : COURT;
+    if (!at(state,where)) return say('You can make that choice at **'+where+'**.');
+    const end=finales[endings];
+    c.ending={id:endings,title:end.title};
+    const witnessOutcome = c.promise && know(c,'witness')
+      ? ' Mei spots a copy with her courier mark covered. Wen keeps the unaltered original safe. “You remembered,” she says.'
+      : '';
+    const line = end.line + witnessOutcome;
+    Object.assign(stageQuest(state),{status:'completed',description:line});
+    state.stats.xp+=end.xp; state.stats.reputation+=end.rep;
+    state.factions.push({name:'Outer Disciples',standing:end.outer},{name:'Inner Council',standing:end.council});
+    adjust(state,endings==='inquiry' ? LIN : SUI,endings==='public' ? -1 : 2);
+    return act('**'+end.title+'**\n\n'+line+'\n\nYou gain '+end.xp+' XP. Chapter II is complete.');
+  }
+  const addressingMei = /\b(?:mei|courier)\b/.test(text) || (at(state,TOWER) && /^(?:ask|tell|talk|speak|thank|reassure|promise|ask about)\b/.test(text) && !/\b(?:lin|sui|wen)\b/.test(text));
+  if (addressingMei) {
+    if (!at(state,TOWER)) return say('Mei is waiting at the Bell Tower.');
+    if (/\b(?:promise|trust|safe|protect|thank|reassure|keep.*(?:safe|secret))\b/.test(text) && !advisory) {
+      if (c.promise) return say('Mei nods once. “I remember what you said. You don’t have to say it twice.”');
+      c.promise=true; adjust(state,MEI,1); mark(state,MEI,'promised-care');
+      return act('Mei finally looks up. “Then talk about the order first, not about who carried it.” She moves closer so the watch can’t hear.');
+    }
+    if (/\b(?:order|bell|witness|what happened|why|mean|ledger|who)\b/.test(text) && !advisory && type==='dialogue') {
+      if (know(c,'witness')) return say('Mei touches the oilcloth pouch at her belt. “You have the duplicate. The seal is how you prove it is real. Don’t let anyone tell you I just misheard the bell.”');
+      c.evidence.witness=clues.witness; state.stats.xp++; updateObjective(); adjust(state,MEI,1); mark(state,MEI,'gave-duplicate-order');
+      return act((c.promise ? 'Mei puts the waxed duplicate in your palm. “I’m trusting what you said.”' : 'Mei checks the watchroom door twice before holding out an oilcloth pouch.')+' “I carried this order. I didn’t know who was outside.”\n\n'+clues.witness);
+    }
+    return say(know(c,'witness') ? '“I just want them home,” Mei says. “Whatever you do with the order, remember that.”' : 'Mei rubs oil off her thumb. “I know what the bell should sound like. I heard nothing that night.”');
+  }
+  if (type==='dialogue' && person(state) && (inChapterLocation || /\b(?:ledger|south gate|court|council|chapter|letter|bell)\b/.test(text))) {
+    return say(at(state,COURT) ? (ready(c) ? 'Sui dips his head toward the notice board. “You can make your case to everyone, or give me a specific condition. I won’t answer a rumor.”' :
+      'Sui puts down his brush. “Tell me what is written, not what people think I wanted.”') :
+      at(state,ARCHIVE) ? 'Wen slides the two copies closer. “Start at the south gate entry. If you think it’s a copying error, look at what came after it.”' :
+      'Lin moves the lamp to the middle of the bench. “I can protect a witness during an inquiry. I cannot make the court act if we bring it nothing.”');
+  }
+  if (type==='question' && /\b(?:where|what.*happened|reason|why|what.*next|what now)\b/.test(text) && inChapterLocation) {
+    return say(clip(stageQuest(state).description)+'\n\n'+next());
+  }
+}

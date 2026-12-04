@@ -54,6 +54,31 @@ function cover(w) {
     <path d="${line}" fill="${low}"/><path d="M0 149Q46 125 90 150T177 148T260 139T320 149V180H0Z" fill="#101014" opacity=".8"/>
     </svg><span class="cover-mark" aria-hidden="true">${esc(w.icon)}</span></div>`;
 }
+const shortChoices = {
+  'Investigate my spirit roots': 'Test my spirit root',
+  'Ask Examiner Lin about the evidence': 'Ask Lin',
+  'Ask Examiner Lin why the test matters': 'Ask Lin why',
+  'Read Wen Ruo’s sealed letter': 'Read the letter',
+  'Read folio seven': 'Read folio seven',
+  'Compare the night ledger': 'Check the ledgers',
+  'Ask Mei about the bell order': 'Ask Mei about the bell',
+  'Inspect the bell rope': 'Check the rope',
+  'Publish the evidence in Rain Court': 'Go public',
+  'Give Lin the evidence for a private inquiry': 'Give the proof to Lin',
+  'Make a deal with Sui to open the south gate': 'Make a deal with Sui',
+  'Review the chapter evidence': 'Review clues',
+  'Show me my stats': 'My stats',
+  'Show my quests': 'My goals',
+};
+const choiceLabel = text => shortChoices[text] || text;
+function publicWorldId(id) {
+  return /^(?:[htnvas]|p(?:[1-9]|1[0-4]))$/.test(id) ? id : '';
+}
+function publicWorldLink(id) {
+  const world = publicWorldId(id);
+  if (!world) return '';
+  return location.origin + '/?' + new URLSearchParams({play: world}).toString();
+}
 function downloadStory(game) {
   const text = game.w.title + '\n\n' + game.data.turns.map(t => (t.who === 'gm' ? 'Game Master' : 'You') + ':\n' + t.text).join('\n\n');
   const url = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
@@ -153,7 +178,7 @@ function home() {
   const myGames = savedOnly ? 'All adventures' : 'Your games';
   const heading = savedOnly ? 'Your games' : browse ? 'Adventure library' : 'Featured adventures';
   $('app').innerHTML = `<div class="shell"><section class="hero"><span class="eyebrow">The adventure library</span><h1>${savedOnly ? 'Your games' : 'Select a game'}</h1>
-    <p>${savedOnly ? 'Return to a story where you left off on this device.' : 'Choose a world and write what happens next.'}</p>
+    <p>${savedOnly ? 'Return to a story where you left off on this device.' : 'Pick a story. Tap a choice or type what you want to do. No sign-in needed.'}</p>
     <div class="discover-actions"><button class="btn" id="open-library">Search & discover</button><button class="btn" id="saved-view" aria-pressed="${savedOnly}">${myGames}</button>
     <button class="btn pri" id="show-creator" aria-expanded="${creatorOpen}">New game</button></div></section>
     ${creatorOpen ? `<section class="panel discovery">
@@ -333,14 +358,16 @@ function render() {
   }
   const {state: s, turns, director} = data;
   const a = s.stats;
+  const evidence = [...s.clues, ...Object.values(s.chapterTwo?.evidence ?? {})];
+  const share = publicWorldLink(w.serverId ?? w.id);
   $('app').innerHTML = `<div class="game"><section class="story"><div class="head">
     <button id="back" class="btn" aria-label="Back to worlds">←</button>
     <div class="story-title"><b>${esc(w.title)}</b><div class="sub">${esc(w.genre)} · ${esc(s.location)} · Turn ${s.turn}</div></div>
     <button type="button" class="btn menu-toggle" id="game-menu" aria-expanded="${game.menuOpen ? 'true' : 'false'}" aria-controls="game-tools">Game menu</button></div>
     <div id="feed" class="feed" role="log">${turns.map(t => `<div class="turn ${t.who === 'gm' ? 'gm' : 'you'}"><div class="who">${t.who === 'gm' ? 'Game Master' : 'You'}</div>${fmt(t.text)}</div>`).join('')}</div>
     ${data.launch && ['fire','restart'].includes(data.launch) ? `<div class="sug"><button type="button" class="btn pri" id="start-separate" ${busy || pending ? 'disabled' : ''}>${data.launch === 'fire' ? 'Start a separate fire-root run' : 'Start a separate run'}</button></div>` : ''}
-    <div class="sug">${director.options.map(x => `<button class="pick" ${busy || pending ? 'disabled' : ''} data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-    <div class="composer">${message}<textarea id="msg" aria-label="Your message" ${game.loading ? 'disabled' : ''} maxlength="2500" placeholder="Describe an action or ask a question…">${esc(game.draft)}</textarea>
+    <div class="sug">${director.options.map(x => `<button class="pick" ${busy || pending ? 'disabled' : ''} data-v="${esc(x)}" aria-label="${esc(x)}">${esc(choiceLabel(x))}</button>`).join('')}</div>
+    <div class="composer">${message}<textarea id="msg" aria-label="Your message" ${game.loading ? 'disabled' : ''} maxlength="2500" placeholder="What do you do or say?">${esc(game.draft)}</textarea>
     <div class="cbar"><button class="btn quick" data-v="Show me my stats" ${busy || pending ? 'disabled' : ''}>Stats</button>
     <button class="btn quick" data-v="What should I do next?" ${busy || pending ? 'disabled' : ''}>Advice</button>
     <button id="send" class="btn pri send" ${busy ? 'disabled' : ''}>${busy ? 'Working…' : pending ? 'Retry send' : 'Send'}</button></div></div>
@@ -352,19 +379,25 @@ function render() {
     </details><details class="panel" data-panel="story"${game.panels?.story ? ' open' : ''}><summary>Story & objective</summary>
       <p class="muted">${esc(w.premise)}</p><p>${esc(s.quests.find(q => q.status === 'active')?.description || (s.ending ? 'Ending: ' + s.ending.title : 'Available chapter complete.'))}</p>
     </details><details class="panel" data-panel="journal"${game.panels?.journal ? ' open' : ''}><summary>Journal</summary>
-      <p class="muted">Evidence discovered in this campaign.</p>${s.clues.length ? '<ol class="journal">' + s.clues.map(c => '<li>' + esc(c) + '</li>').join('') + '</ol>' : '<p>No evidence yet.</p>'}
-    </details><details class="panel" data-panel="notes"${game.panels?.notes ? ' open' : ''}><summary>Private notes</summary>
+      <p class="muted">Evidence discovered in this campaign.</p>${evidence.length ? '<ol class="journal">' + evidence.map(c => '<li>' + esc(c) + '</li>').join('') + '</ol>' : '<p>No evidence yet.</p>'}
+    </details><details class="panel" data-panel="timeline"${game.panels?.timeline ? ' open' : ''}><summary>Story timeline</summary>
+      <p class="muted">Recent events that changed your story.</p>${s.memory.length ? '<ol class="journal">' + [...s.memory].reverse().slice(0,12).map(m => '<li><b>Turn ' + esc(m.turn) + '</b> · ' + fmt(m.text) + '</li>').join('') + '</ol>' : '<p>Your story has just started.</p>'}
+    </details>${share ? `<details class="panel" data-panel="share"${game.panels?.share ? ' open' : ''}><summary>Share this adventure</summary>
+      <p class="muted">Anyone can open this adventure. Your notes and save are not shared.</p>
+      <label for="guest-link">Guest link</label><input id="guest-link" type="url" readonly value="${esc(share)}"><button type="button" id="copy-guest-link" class="btn">Copy link</button><span id="copy-status" role="status"></span></details>` : ''}
+    <details class="panel" data-panel="notes"${game.panels?.notes ? ' open' : ''}><summary>Private notes</summary>
       <label class="muted" for="my-notes">Saved on this device. Never sent to the game.</label>
       <textarea id="my-notes" maxlength="8000">${esc(readDevice(notesKey(w.id)))}</textarea>
     </details><details class="panel" data-panel="reading"${game.panels?.reading ? ' open' : ''}><summary>Reading settings</summary>
       <label for="reading-size">Story text size</label><select id="reading-size"><option value="regular">Regular</option><option value="large">Large</option></select>
+      <label for="choice-mode">When I tap a choice</label><select id="choice-mode"><option value="tap">Do it now</option><option value="draft">Fill the message for me</option></select>
       <label for="reading-font">Story font</label><select id="reading-font"><option value="serif">Serif</option><option value="sans">Sans serif</option></select>
       <button type="button" class="btn" id="story-export">Export recent story</button>
     </details>
     ${/^[tnvas]$/.test(w.id) && !s.storyModel ? '<div class="panel"><p class="muted">This is your original campaign. Its progress will be kept.</p><button id="expanded" class="btn">Play expanded story separately</button></div>' : ''}
     ${archive(w.id)}</aside></div>`;
   bindArchive(w.id);
-  $('back').onclick = home;
+  $('back').onclick = goToWorlds;
   if ($('start-separate')) $('start-separate').onclick = () => launchSeparately(game, data.launch);
   const openGameMenu = open => {
     game.menuOpen = open;
@@ -383,6 +416,16 @@ function render() {
     catch { storageWarning('Private notes could not be saved on this device.'); }
   };
   $('story-export').onclick = () => downloadStory(game);
+  if ($('copy-guest-link')) $('copy-guest-link').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(share);
+      $('copy-status').textContent = ' Link copied.';
+    } catch {
+      $('guest-link').focus();
+      $('guest-link').select();
+      $('copy-status').textContent = ' Select and copy the address above.';
+    }
+  };
   const reading = {size: readDevice('irm-reading-size','regular'), font: readDevice('irm-reading-font','serif')};
   for (const key of ['size', 'font']) {
     const setting = $('reading-' + key);
@@ -403,7 +446,13 @@ function render() {
       send(game);
     }
   };
+  $('choice-mode').value = readDevice('irm-choice-mode', 'tap') === 'draft' ? 'draft' : 'tap';
+  $('choice-mode').onchange = () => {
+    try { localStorage.setItem('irm-choice-mode', $('choice-mode').value); }
+    catch { storageWarning('Your choice preference could not be saved on this device.'); }
+  };
   for (const button of document.querySelectorAll('.pick')) button.onclick = () => {
+    if ($('choice-mode').value === 'tap') return send(game, button.dataset.v);
     game.draft = $('msg').value = button.dataset.v;
     $('msg').focus();
   };
@@ -454,8 +503,19 @@ async function send(game, quickMessage) {
   if (current === game) render();
 }
 
-$('worlds').onclick = home;
+function goToWorlds() {
+  if (new URLSearchParams(location.search).has('play')) history.replaceState(null, '', location.pathname);
+  home();
+}
+$('worlds').onclick = goToWorlds;
 home();
+const guestId = publicWorldId(new URLSearchParams(location.search).get('play') ?? '');
+if (guestId) {
+  if (guestId.startsWith('p')) loadCatalog().then(() => {
+    if (!current && allWorlds().some(w => w.id === guestId)) play(guestId);
+  });
+  else play(guestId);
+}
 api('/api/health').then(({result}) => {
   $('st').textContent = result.storageConfigured ? '● Ready' : '● Campaign storage unavailable';
 }).catch(() => { $('st').textContent = '● Offline'; });

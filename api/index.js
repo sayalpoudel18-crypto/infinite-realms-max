@@ -109,7 +109,11 @@ async function campaign(res, body, store, encryption) {
 
   const intent = interpret(message);
   const story = session.state.storyModel === 'authored-v1' ? authored[world.id] : world;
-  const result = story.custom || story.authored
+  const recap = /^(?:recap(?: (?:the|my) story)?|summarize (?:my|the) (?:story|adventure)|what (?:has happened|happened) so far)[.!? ]*$/.test(intent.text);
+  const result = recap ? {narration: session.state.memory.length
+      ? '**Story so far**\n\n' + session.state.memory.slice(-6).map(m => '• Turn ' + m.turn + ': ' + m.text).join('\n')
+      : 'Your story has just started. ' + world.premise,
+    resolved: false} : story.custom || story.authored
     ? intent.type === 'restart'
       ? {narration: 'You can start separately without erasing this story. Use **Start a separate run** below.', resolved: false, launch: 'restart'}
       : resolveAdventure(story, session, intent)
@@ -153,7 +157,7 @@ export function createHandler({store, key} = {}) {
     const vaultKey = key ?? process.env.IR_VAULT_KEY ?? process.env.IR_GM_KEY;
     if (route === 'home' || route === 'health') {
       if (req.method !== 'GET') return json(res, 405, {error: 'Method not allowed'});
-      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.10', ai: narrationMode,
+      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.11', ai: narrationMode,
         storageConfigured: Boolean(store || (redisUrl?.startsWith('https://') && redisToken && validKey(vaultKey?.toLowerCase())))});
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'");
