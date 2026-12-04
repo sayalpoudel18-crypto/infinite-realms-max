@@ -83,7 +83,7 @@ export function suggestions(world, state) {
   const choices = [];
   if (world.id === 'h' && state.clues.length >= 3) {
     const quest = followup(state);
-    if (quest?.status === 'completed') return [state.location === world.setting ? 'Ask Examiner Lin about the evidence' : 'Go to ' + world.setting, 'Cultivate', 'Rest'];
+    if (quest?.status === 'completed') return ['Cultivate', 'Show me my stats', 'Rest'];
     if (state.clues.length >= 4) return [state.location === world.setting ? 'Tell Examiner Lin about the murder plan' : 'Go to ' + world.setting,
       state.location === scene.site ? 'Warn Wen Ruo about the signed order' : 'Go to ' + scene.site, 'Show my quests'];
     return [state.location === chamber ? 'Inspect the chamber seal' : state.location === world.setting ? 'Enter the Sealed Chamber' : 'Go to ' + world.setting, 'Show my quests', 'Cultivate'];

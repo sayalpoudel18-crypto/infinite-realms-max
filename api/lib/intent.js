@@ -1,5 +1,5 @@
 const investigation = /^(?:try to )?(?:find out|investigate|inspect|search|study|examine|look|observe|check|compare|review|listen|read|scan|trace|test)\b/;
-const dialogue = /^(?:try to )?(?:say|ask|tell|talk|speak|reply|answer|question|greet|whisper|thank|warn|inform|introduce|wave)\b/;
+const dialogue = /^(?:try to )?(?:hello|hi|hey|greetings|say|ask|tell|talk|speak|reply|answer|question|greet|whisper|thank|warn|inform|introduce|wave)\b/;
 
 export function interpret(message) {
   const whole = message.normalize('NFKC').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').toLowerCase().trim();

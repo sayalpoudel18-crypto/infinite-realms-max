@@ -44,11 +44,17 @@ export function resolveAdventure(world, session, intent) {
     return say('**Your current stats**\nHP: ' + state.stats.hp + '/100\nEnergy: ' + state.stats.energy + '/100\nXP: ' + state.stats.xp + '\nLocation: ' + place(world, state.location));
   }
   const evidence = () => state.clues.length ? '**Evidence you have found**\n\n' + state.clues.join('\n\n') : 'You have not collected evidence yet.';
+  if (type === 'question' && /\b(?:my )?(?:goal|objective|quest|mission)\b/.test(text)) return say(state.quests[0].description + '\n\n' + choices());
   if (type === 'question') {
     if (/\b(?:who is here|who is nearby|who can i (?:talk|speak) to)\b/.test(text)) return say(namesHere(world, state).map(n => n.name + ', ' + n.role).join('\n') || 'No one is nearby.');
     if (/\b(?:where am i|current location)\b/.test(text)) return say(world.locations[state.location].desc);
     if (/\b(?:clues?|evidence|what do we know|what happened)\b/.test(text)) return say(evidence());
     return say(state.ending ? 'This adventure ended: **' + state.ending.title + '**.' : 'You are at ' + place(world, state.location) + '. Here’s what you can try:\n\n' + choices());
+  }
+  if (/^(?:look|look around|observe|survey|what do i see|describe(?: the)? (?:room|place|scene|area))\b/.test(text) && !/\blook (?:at|for|into|through)\b/.test(text)) {
+    const here = world.locations[state.location];
+    const who = namesHere(world, state).map(n => n.name).join(', ');
+    return say(here.desc + ' ' + here.ambient[state.turn % here.ambient.length] + (who ? '\n\nHere: ' + who + '.' : ''));
   }
   if (['meta', 'advice', 'help'].includes(type)) return say(state.quests[0].description + '\n\n' + choices());
   if (state.ending) return say('**' + state.ending.title + '** is already recorded. You can review your clues or start another adventure from Worlds.');
@@ -86,6 +92,12 @@ export function resolveAdventure(world, session, intent) {
     return act((askedWitness ? witness.topics[0].text + '\n\n' : '') + '**' + clue.title + '**\n\n' + clue.text + '\n\n' + clue.next);
   }
   if (type === 'dialogue' && npc) return say(npc.idle[known(state) % npc.idle.length]);
+  if (type === 'dialogue') {
+    const here = namesHere(world, state).filter(n => n.id !== 'vil');
+    if (here.length === 1) return say(here[0].idle[known(state) % here[0].idle.length]);
+  }
   if (action === 'rest') return say('You pause to catch your breath. The lead is still open.\n\n' + choices());
-  return say('That doesn’t follow a lead yet. Try one of these, or ask about the evidence:\n\n' + choices());
+  if (action === 'train') return say('There is no time to train. The lead is still open.\n\n' + choices());
+  const here = world.locations[state.location];
+  return say('That doesn’t move the case forward, but you take in the moment. ' + here.ambient[state.turn % here.ambient.length] + '\n\nTry one of these:\n' + choices());
 }

@@ -380,3 +380,23 @@ test('custom adventure binds details to the save, keeps truth private, and suppo
   assert.equal(current.state.ending.title, 'Justice by the Book');
   assert.equal((await openAdventure()).state.ending.title, 'Justice by the Book');
 });
+
+test('custom adventures understand look-around, greetings, goal questions and improvised actions without spending a turn', async () => {
+  const campaign = key();
+  const opened = await open(campaign, 'p3');
+  assert.equal(opened.status, 200);
+  let revision = opened.data.revision;
+  const cases = [
+    ['I look around', /Here: .*Pera/],
+    ['hello', /Pera nods/],
+    ['What is my goal?', /rewrite the doom/],
+    ['Burn the journal', /doesn’t move the case forward/],
+  ];
+  for (const [message, expected] of cases) {
+    const r = await story(campaign, revision, message, {world: 'p3'});
+    assert.equal(r.status, 200, message);
+    assert.match(r.data.narration, expected, message);
+    assert.equal(r.data.state.turn, 0, message + ' must not advance time');
+    revision = r.data.revision;
+  }
+});

@@ -17,3 +17,11 @@ The engines diverged at v0.9.1. Their cultivation routes have different culprits
 - `npm start`, then `python test/browser.py` with Playwright Chromium and WebKit installed.
 - Try the Hollow Star opening: investigate your roots, ask Lin about the prism, tell him you're scared, say yes, go to the archive and talk to Wen Ruo. Later, after finding the signed order, warning Wen is optional; show Lin the order to close out the chapter.
 - No live Claude session was inspected. If Claude has a newer branch, compare its commits against this branch and coordinate changes before editing the same files.
+
+## Claude polish pass (branch claude/combined-polish-20261204, on top of fcba242)
+Scope: engine behaviour only. The save system, Redis/SQLite store, request ids and UI are untouched.
+- Custom adventures now answer "look around", greetings ("hello"), "what is my goal?" and free-form actions without spending a turn (previously all returned the same "doesn't follow a lead" line).
+- Hollow Star: after the chapter is complete the first suggestion no longer loops on "Ask Examiner Lin about the evidence"; it offers Cultivate / stats / Rest.
+- Verified by autoplay over HTTP: all 14 presets reach an ending in 7-8 suggestion taps. `npm test` 15 pass, 1 skipped (the skip pre-dates this pass).
+- Gaps vs Claude's own branch, not ported: the five other built-in worlds (Tower, Neon City, Villainess, Apocalypse, Starship) are generic one-clue stubs here, while repair/intent-layer has full locations, NPCs, clue chains and endings for them. Porting needs adapting those worlds to this engine's state format; not done.
+- Not verified: real iPhone Safari; browser tests (Playwright) not run in this sandbox pass.
