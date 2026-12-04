@@ -3,7 +3,7 @@ import {randomBytes} from 'node:crypto';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {promisify} from 'node:util';
-import {redisStore} from '../api/lib/store.js';
+import {redisStore} from '../lib/store.js';
 
 const exec = promisify(execFile);
 const port = process.env.IR_TEST_REDIS_PORT;

@@ -1,16 +1,16 @@
 import {createHash, randomInt} from 'node:crypto';
-import {newCampaign, resolve, suggestions} from './lib/core.js';
-import {interpret} from './lib/intent.js';
-import {vault, redisStore} from './lib/store.js';
-import {narrationMode} from './lib/ai.js';
+import {newCampaign, resolve, suggestions} from '../lib/core.js';
+import {interpret} from '../lib/intent.js';
+import {vault, redisStore} from '../lib/store.js';
+import {narrationMode} from '../lib/ai.js';
 import {worlds} from '../public/worlds.js';
-import {byPreset, CUSTOM_GENRES, buildCustomWorld, publicAdventure} from './lib/custom.js';
-import {startAdventure, adventureOptions, resolveAdventure} from './lib/adventure.js';
-import {authored} from './lib/authored.js';
-import {rootProfile} from './lib/spirit-roots.js';
-import {rememberOrRecall} from './lib/character-memory.js';
-import {cultivationProfile,resolveCultivation} from './lib/cultivation.js';
-import {HTML} from './lib/ui.js';
+import {byPreset, CUSTOM_GENRES, buildCustomWorld, publicAdventure} from '../lib/custom.js';
+import {startAdventure, adventureOptions, resolveAdventure} from '../lib/adventure.js';
+import {authored} from '../lib/authored.js';
+import {rootProfile} from '../lib/spirit-roots.js';
+import {rememberOrRecall} from '../lib/character-memory.js';
+import {cultivationProfile,resolveCultivation} from '../lib/cultivation.js';
+import {HTML} from '../lib/ui.js';
 
 const maxBody = 16_384;
 const json = (res, status, payload) => res.status(status).json(payload);
@@ -62,6 +62,9 @@ async function campaign(res, body, store, encryption) {
   if (typeof body.world === 'string' && /^c-[a-f0-9]{32}$/.test(body.world) && body.custom) {
     const generated = buildCustomWorld(body.custom);
     if (generated.id === body.world) world = generated;
+  } else if (body.world === 'h-wood') {
+    world = {...worlds.find(w => w.id === 'h'), variant:'wood', title:'Path of the Jade Seed',
+      premise:'You return seven years into the past. You have a Normal Grade Wood root. A green shoot breaks out of the old testing pillar where your hand touches it, and Lin reaches for a prism. You remember that the sect is three days away from a disaster.'};
   } else if (body.world === 'h-dual') {
     world = {...worlds.find(w => w.id === 'h'), variant:'dual', title:'Path of the Twin Current',
       premise:'You return seven years into the past. Your spirit root is Fire and Water, Normal Grade. When both elements awaken at once, steam rolls across the testing pillar. Lin reaches for a prism. You have three days to change what happens here.'};
@@ -76,7 +79,7 @@ async function campaign(res, body, store, encryption) {
   if (!world || !validKey(key) || !['open', 'story','delete'].includes(body.operation)) {
     return json(res, 400, {error: 'Invalid campaign request'});
   }
-  const fullCopy = body.world === world.id + '-full' || ['fire','dual'].includes(world.variant);
+  const fullCopy = body.world === world.id + '-full' || ['fire','dual','wood'].includes(world.variant);
   const id = digest((fullCopy ? body.world : world.id) + ':' + key);
   const opening = body.operation === 'open';
   const {message, revision, requestId} = body;

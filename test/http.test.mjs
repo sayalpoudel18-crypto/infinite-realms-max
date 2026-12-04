@@ -458,8 +458,8 @@ test('all five expanded worlds support both endings, timing, and a persistent cl
 });
 
 test('legacy built-in campaign and a separate expanded save coexist', async () => {
-  const {newCampaign} = await import('../api/lib/core.js');
-  const {vault} = await import('../api/lib/store.js');
+  const {newCampaign} = await import('../lib/core.js');
+  const {vault} = await import('../lib/store.js');
   const {worlds} = await import('../public/worlds.js');
   const campaign = key();
   const keyValue = await readFile(join(dir, 'vault.key'), 'utf8');
@@ -607,7 +607,7 @@ test('portable restore checks existing storage without creating a replacement sa
 test('Fire and Water is a real Normal Grade path; root questions and typos do not spend turns', async () => {
   const keyValue=key(), identity={world:'h-dual',key:keyValue};
   const started=await post('/api/campaign',identity);
-  assert.deepEqual(started.data.state.spiritRoot,{elements:['Fire','Water'],grade:'Normal',name:'Twin Current',confirmed:true});
+  assert.deepEqual(started.data.state.spiritRoot,{elements:['Fire','Water'],grade:'Normal',kind:'Mixed',name:'Twin Current',confirmed:true});
   for(const [i,message] of ["What's my sprit root", 'my spirit root?', 'What is my spirit toot?', 'What are my elements?'].entries()) {
     const r=await post('/api/story',{...identity,revision:i,requestId:requestId(),message});
     assert.equal(r.status,200);
@@ -716,7 +716,7 @@ test('techniques have real costs and locked or informational requests do not tic
   await apply('Use Stillwater Veil');
   assert.equal(current.state.turn,shieldTurn);
   assert.deepEqual((await post('/api/campaign',identity)).data.state,current.state);
-  const {resolveCultivation}=await import('../api/lib/cultivation.js');
+  const {resolveCultivation}=await import('../lib/cultivation.js');
   const s={clues:[],rootPath:'dual',location:'Azure Sect — Testing Plaza',progression:{realm:'Qi Condensation — Stage 1',level:4},
     stats:{qi:50,qiMax:100,energy:70,xp:12}};
   const dual={id:'h',setting:'Azure Sect — Testing Plaza'};
@@ -725,4 +725,54 @@ test('techniques have real costs and locked or informational requests do not tic
   assert.equal(s.stats.xp,15);
   assert.equal(s.stats.qi,28);
   assert.equal(s.trainingShield,true);
+});
+
+test('root grade differs from realm: a real realm trial needs preparation and an explicit choice', async () => {
+  const identity={world:'h-fire',key:key()};
+  let current=(await post('/api/campaign',identity)).data;
+  const send=async message=>{
+    const r=await post('/api/story',{...identity,revision:current.revision,requestId:requestId(),message});
+    assert.equal(r.status,200,message);
+    return current=r.data;
+  };
+  assert.equal(current.state.spiritRoot.grade,'High');
+  assert.equal(current.state.progression.level,1);
+  assert.equal(current.state.cultivation.training.gain,10);
+  for(let i=0;i<35 && !(current.state.progression.level===3 && current.state.stats.qi===100);i++) {
+    await send(current.state.stats.energy<4?'Rest':'Cultivate');
+  }
+  assert.equal(current.state.progression.level,3);
+  assert.equal(current.state.stats.qi,100);
+  const before=current.state.turn;
+  await send('Break through');
+  assert.match(current.narration,/Finish the prism test/);
+  assert.equal(current.state.turn,before);
+  await send('Inspect the pillar');
+  await send('Inspect the prism');
+  await send('What is my next realm?');
+  assert.match(current.narration,/Prism Trial/);
+  assert.equal(current.state.progression.level,3);
+  await send('Break through');
+  assert.match(current.narration,/Prism Trial.*advance to.*Qi Condensation/s);
+  assert.equal(current.state.stats.qi,0);
+  assert.equal(current.state.progression.level,4);
+  assert.equal(current.state.spiritRoot.grade,'High');
+  assert.equal((await post('/api/campaign',identity)).data.state.progression.level,4);
+});
+
+test('Wood healing and practice mastery are real and resource-bounded', async () => {
+  const {resolveCultivation}=await import('../lib/cultivation.js');
+  const world={id:'h',setting:'Azure Sect — Testing Plaza'};
+  const state={rootPath:'wood',clues:[],location:world.setting,quests:[],progression:{realm:'Body Tempering — Stage 1',level:1},
+    stats:{hp:60,hpMax:100,qi:100,qiMax:100,energy:100,xp:0}};
+  for(let i=0;i<3;i++) assert.equal(resolveCultivation(world,state,{text:'use vital bloom',type:'unclear'}).resolved,true);
+  assert.equal(state.stats.hp,87);
+  assert.equal(state.stats.energy,94);
+  resolveCultivation(world,state,{text:'use vital bloom',type:'unclear'});
+  assert.equal(state.stats.energy,93);
+  resolveCultivation(world,state,{text:'use vital bloom',type:'unclear'});
+  assert.equal(state.stats.hp,100);
+  const before={...state.stats};
+  assert.equal(resolveCultivation(world,state,{text:'use vital bloom',type:'unclear'}).resolved,false);
+  assert.deepEqual(state.stats,before);
 });

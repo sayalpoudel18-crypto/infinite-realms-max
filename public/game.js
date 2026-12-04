@@ -21,6 +21,7 @@ let rootsOpen = false;
 const rootVariants = [
   {...worlds[0],id:'h-dual',title:'Path of the Twin Current',icon:'🌊',premise:'Fire and Water · Normal Grade. Learn why two elements woke together.'},
   {...worlds[0],id:'h-fire',title:'Path of the Sunheart',icon:'🔥',premise:'Fire · High Grade. Start with more Qi and learn to control it.'},
+  {...worlds[0],id:'h-wood',title:'Path of the Jade Seed',icon:'🌱',premise:'Wood · Normal Grade. Learn to restore health with Wood Qi.'},
 ];
 const notesKey = id => 'irm-v1-notes-' + id;
 const readDevice = (key, fallback = '') => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
@@ -79,7 +80,7 @@ const shortChoices = {
 };
 const choiceLabel = text => shortChoices[text] || text;
 function publicWorldId(id) {
-  return /^(?:[htnvas]|h-dual|h-fire|p(?:[1-9]|1[0-4]))$/.test(id) ? id : '';
+  return /^(?:[htnvas]|h-dual|h-fire|h-wood|p(?:[1-9]|1[0-4]))$/.test(id) ? id : '';
 }
 function publicWorldLink(id) {
   const world = publicWorldId(id);
@@ -154,8 +155,8 @@ function launchSeparately(game, type) {
     storageWarning('This browser already has 32 separate runs. Your current campaign was not changed.');
     return;
   }
-  const fire = type === 'fire' || type === 'dual';
-  const variant = type === 'dual' ? rootVariants[0] : rootVariants[1];
+  const variant = rootVariants.find(w=>w.id==='h-'+type);
+  const fire = Boolean(variant);
   const next = {
     ...(fire ? variant : source), id, serverId: fire ? variant.id : (source.serverId ?? source.id),
     title: fire ? variant.title : source.title.replace(/ \(new run\)$/, '') + ' (new run)',
@@ -229,6 +230,7 @@ function home() {
       <p class="muted">Each path has its own save. Your other games stay where they are.</p>
       <button class="btn pri" type="button" data-root="h-dual">Fire and Water · Normal Grade</button>
       <button class="btn" type="button" data-root="h-fire">Fire · High Grade</button>
+      <button class="btn" type="button" data-root="h-wood">Wood · Normal Grade</button>
       <button class="btn" type="button" data-root="h">Mystery root</button></section>` : ''}
     ${restoreOpen ? `<section class="panel discovery"><form id="restore-campaign">
       <h2>Restore an encrypted save</h2><p class="muted">Choose your backup and enter the passphrase you set when you made it. Your existing games are kept.</p>
@@ -457,7 +459,7 @@ function render() {
     <div class="story-title"><b>${esc(w.title)}</b><div class="sub">${esc(w.genre)} · ${esc(s.location)} · Turn ${s.turn}</div></div>
     <button type="button" class="btn menu-toggle" id="game-menu" aria-expanded="${game.menuOpen ? 'true' : 'false'}" aria-controls="game-tools">Game menu</button></div>
     <div id="feed" class="feed" role="log">${turns.map(t => `<div class="turn ${t.who === 'gm' ? 'gm' : 'you'}"><div class="who">${t.who === 'gm' ? 'Game Master' : 'You'}</div>${fmt(t.text)}</div>`).join('')}</div>
-    ${data.launch && ['fire','dual','restart'].includes(data.launch) ? `<div class="sug"><button type="button" class="btn pri" id="start-separate" ${busy || pending ? 'disabled' : ''}>${data.launch === 'dual' ? 'Start a separate Fire and Water run' : data.launch === 'fire' ? 'Start a separate fire-root run' : 'Start a separate run'}</button></div>` : ''}
+    ${data.launch && ['fire','dual','wood','restart'].includes(data.launch) ? `<div class="sug"><button type="button" class="btn pri" id="start-separate" ${busy || pending ? 'disabled' : ''}>${data.launch === 'wood' ? 'Start a separate Wood-root run' : data.launch === 'dual' ? 'Start a separate Fire and Water run' : data.launch === 'fire' ? 'Start a separate fire-root run' : 'Start a separate run'}</button></div>` : ''}
     <div class="sug">${director.options.map(x => `<button class="pick" ${busy || pending ? 'disabled' : ''} data-v="${esc(x)}" aria-label="${esc(x)}">${esc(choiceLabel(x))}</button>`).join('')}</div>
     <div class="composer">${message}<textarea id="msg" aria-label="Your message" ${game.loading ? 'disabled' : ''} maxlength="2500" placeholder="What do you do or say?">${esc(game.draft)}</textarea>
     <div class="cbar"><button class="btn quick" data-v="Show me my stats" ${busy || pending ? 'disabled' : ''}>Stats</button>
@@ -467,11 +469,13 @@ function render() {
     </section><aside id="game-tools" class="side game-tools${game.menuOpen ? ' menu-open' : ''}"><div class="tools-heading"><h2>Game menu</h2><button class="btn close-menu" type="button" id="close-menu">Close</button></div>
     <details class="panel" data-panel="character"${game.panels?.character ? ' open' : ''}><summary>Character</summary>
     ${Object.entries({Realm: s.progression.realm, HP: a.hp + '/' + a.hpMax, Energy: a.energy + '/' + a.energyMax,
-      Qi: a.qi + '/' + a.qiMax, XP: a.xp, ...(s.spiritRoot ? {Root: s.spiritRoot.confirmed ? s.spiritRoot.elements.join(' and ') + ' · ' + s.spiritRoot.grade + ' Grade' : 'Not confirmed'} : {})}).map(([label, value]) => `<div class="kv"><span>${label}</span><b>${esc(value)}</b></div>`).join('')}
+      Qi: a.qi + '/' + a.qiMax, XP: a.xp, ...(s.spiritRoot ? {Root: s.spiritRoot.confirmed ? s.spiritRoot.elements.join(' and ') + ' · ' + s.spiritRoot.grade + ' Grade · ' + s.spiritRoot.kind : 'Not confirmed'} : {})}).map(([label, value]) => `<div class="kv"><span>${label}</span><b>${esc(value)}</b></div>`).join('')}
     </details>${s.cultivation ? `<details class="panel" data-panel="cultivation"${game.panels?.cultivation ? ' open' : ''}><summary>Realm and techniques</summary>
       <p>Level ${esc(s.cultivation.level)} · Power ${esc(s.cultivation.power)}${s.cultivation.shield ? ' · Shield ready' : ''}</p>
-      <p class="muted">${s.cultivation.next ? 'Next: '+esc(s.cultivation.next.realm)+'. Reach '+esc(s.cultivation.next.qiNeeded)+' Qi and '+esc(s.cultivation.next.xpNeeded)+' total XP, then cultivate.' : 'Highest playable stage reached.'}</p>
-      ${s.cultivation.techniques.map(t=>`<div class="technique"><b>${esc(t.name)}</b><p>${esc(t.description)}</p>
+      <p class="muted">${s.cultivation.next ? 'Next: '+esc(s.cultivation.next.realm)+'. Reach '+esc(s.cultivation.next.qiNeeded)+' Qi and '+esc(s.cultivation.next.xpNeeded)+' total XP.'+(s.cultivation.next.trial?' '+esc(s.cultivation.next.requirement)+' This is the '+esc(s.cultivation.next.trial)+'.':' Then cultivate.') : 'Highest playable stage reached.'}</p>
+      <p class="muted">This root gains ${esc(s.cultivation.training.gain)} Qi per cultivation turn for ${esc(s.cultivation.training.cost)} energy. Root grade is not your realm rank.</p>
+      ${s.cultivation.next?.trial && s.cultivation.next.ready ? '<button class="btn technique-action" data-tech="breakthrough">Break through</button>' : ''}
+      ${s.cultivation.techniques.map(t=>`<div class="technique"><b>${esc(t.name)}</b><p>${esc(t.description)} <span class="muted">${esc(t.mastery)}</span></p>
         ${t.unlocked ? `<button class="btn technique-action" data-tech="${esc(t.name)}" ${busy || pending ? 'disabled' : ''}>Use ${esc(t.name)}</button> <span class="muted">${esc(t.qi)} Qi · ${esc(t.energy)} energy</span>` : '<span class="muted">Unlocks at '+esc(t.opensAt)+'</span>'}</div>`).join('')}
     </details>` : ''}
     <details class="panel" data-panel="story"${game.panels?.story ? ' open' : ''}><summary>Story & objective</summary>
@@ -610,7 +614,7 @@ function render() {
   };
   for (const button of document.querySelectorAll('.technique-action')) button.onclick = () => {
     if (game.menuOpen) openGameMenu(false);
-    send(game, 'Use ' + button.dataset.tech);
+    send(game, button.dataset.tech === 'breakthrough' ? 'Break through' : 'Use ' + button.dataset.tech);
   };
   for (const button of document.querySelectorAll('.quick')) button.onclick = () => send(game, button.dataset.v);
 }
