@@ -25,13 +25,26 @@ export function suggest(world, s) {
   const out = [];
   const a = s.stats;
   const push = (label, message, why) => { if (!out.some(o => o.message === message)) out.push({ label: txt(label, 70), message, why }); };
+  if (s.ending) {
+    push('What did I learn?', 'What do I know?', 'Review everything you uncovered.');
+    push('Show my stats', 'Show me my stats', 'See how your character ended up.');
+    return out;
+  }
   if (a.energy < 30) push('Rest and recover', 'Rest', `Your energy is low (${a.energy}/${a.energyMax}).`);
+  if (s.flags.truth && world.finale) {
+    for (const o of world.finale.options) push(o.label, o.message, 'You know the truth. This is how you can end the story.');
+  }
   if (world.cultivation && a.qi >= a.qiMax && a.energy >= 20 && s.progression.rank < MAX_RANK) push('Attempt a breakthrough', 'Break through to the next stage', 'Your Qi is full, so you can try to advance.');
   const av = availableClues(world, s);
   for (const c of av.filter(c => c.at === s.loc).slice(0, 2)) push(c.prompt, c.prompt, 'There is something concrete to find here.');
   for (const n of npcsHere(world, s)) if (topicFor(s, n)) push(`Talk to ${n.name}`, `Talk to ${n.name}`, `${n.name} may have something to tell you.`);
   const lastNext = s.clues.length ? world.clues[s.clues[s.clues.length - 1]].next : '';
   for (const c of av.filter(c => c.at !== s.loc).slice(0, 1)) push(`Go to ${nm(world, c.at)}`, `Go to ${nm(world, c.at)}`, lastNext || 'Your next lead is there.');
+  // Someone elsewhere has something to say (for example, a warning that changes the ending): lead the player there.
+  for (const n of Object.values(world.npcs)) {
+    const st = s.npcs[n.id];
+    if (st.status !== 'dead' && st.loc !== s.loc && topicFor(s, n)) push(`Go to ${nm(world, st.loc)}`, `Go to ${nm(world, st.loc)}`, `${n.name} has something to hear or say.`);
+  }
   if (world.cultivation && a.qi < a.qiMax && a.energy >= 10) push('Cultivate', 'Cultivate', 'Raises your Qi and XP; costs 4 energy.');
   else if (!world.cultivation && a.energy >= 10) push('Train your skills', 'Train', 'Earn a little XP; costs 5 energy.');
   push('Rest', 'Rest', 'Recover HP and energy.');
@@ -288,6 +301,55 @@ const CULT_SCENES = [
   'At {loc} you cycle Qi through the same pathway again and again until the motion becomes smooth, noticing exactly where it still snags.',
 ];
 
+const TRAIN_SCENES = [
+  'You drill your skills at {loc} until your muscles burn, and a few techniques finally feel natural.',
+  'At {loc} you repeat the same movement a hundred times, correcting a small mistake each time until it stops being a mistake.',
+  'You spar against an imaginary opponent at {loc}, then replay the fight in your head and notice three openings you missed.',
+  'You push your endurance at {loc} until your breathing steadies, and you realise you could have kept going a little longer.',
+];
+
+// ------------------------------------------------------------------ endings
+const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+export function endingInfo(world, ending) {
+  if (!ending || !world.finale) return null;
+  const o = world.finale.options.find(x => x.id === ending.id);
+  if (!o) return null;
+  return { id: o.id, title: ending.late && o.lateTitle ? o.lateTitle : o.title, stars: ending.stars, starText: stars(ending.stars), late: !!ending.late };
+}
+
+function matchFinale(world, it, message) {
+  if (!world.finale) return null;
+  const ok = it.type === 'ACTION' || it.type === 'DIALOGUE' || (it.type === 'UNCLEAR' && it.reason === 'unrecognized');
+  if (!ok) return null;
+  const p = plain(message);
+  return world.finale.options.find(o => o.re.test(p)) || null;
+}
+
+function resolveFinale(world, state, gm, opt, it, message, ctx) {
+  const info = text => ({ intent: it, state, gm, advanced: false, narration: text, scene: null, assemble: null });
+  if (state.ending) return info('The story has already reached its ending. Start a new game to play again, or ask about what you learned. No time passed.');
+  if (!state.flags.truth) {
+    return info(`You do not have enough proof to do that yet. ${objective(world, state)} No time passed.`);
+  }
+  const s = JSON.parse(JSON.stringify(state));
+  s.turn += 1; s.rev += 1;
+  const late = !!(opt.late && s.flags['ev:murder'] && !s.flags.warned);
+  const total = Object.keys(world.clues).length;
+  const star = 1 + (s.clues.length >= total ? 1 : 0) + (s.turn <= world.deadline.turn + 1 && !late ? 1 : 0);
+  s.ending = { id: opt.id, late, stars: star, turn: s.turn };
+  s.flags.ended = true;
+  s.quests = s.quests.map(q => ({ ...q, status: 'done' }));
+  const body = late ? opt.late : opt.text + (s.flags.warned && opt.warnedText ? opt.warnedText : '');
+  const e = endingInfo(world, s.ending);
+  const narration = `${body}\n\n${bold('THE END')} — ${bold(e.title)}\n${e.starText}  ${s.clues.length}/${total} clues · ${s.turn} turns · ${s.stats.xp} XP\n\n*Start a new game to try a different ending.*`;
+  s.story.tension = 100;
+  s.story.recentScenes = [...s.story.recentScenes, { turn: s.turn, input: txt(message, 220), summary: txt(body, 500) }].slice(-10);
+  s.memory.push({ turn: s.turn, text: `ending: ${e.title}`, importance: 10 });
+  s.timeline = [...s.timeline, { turn: s.turn, text: `Ending: ${e.title}` }].slice(-30);
+  s.last = { id: ctx.requestId || '', turn: s.turn, intent: 'finale', narration: txt(narration, 1200) };
+  return { intent: it, advanced: true, narration, scene: body, assemble: x => x, sceneIsClue: true, state: s, gm };
+}
+
 function resolve(world, s, gm, it, message, seed) {
   const a = s.stats, kind = it.action ? it.action.kind : 'dialogue';
   const lim = limits(world, s.progression.rank, a.xp);
@@ -298,7 +360,7 @@ function resolve(world, s, gm, it, message, seed) {
       if (a.energy < 5) return refuse('You are too exhausted to cultivate safely. Rest first, then try again.');
       if (!world.cultivation) {
         a.energy -= 5; a.xp += 1;
-        return done(`You drill your skills at ${bold(loc.name)} until your muscles burn, and a few techniques finally feel natural.`);
+        return done(pick(TRAIN_SCENES, seed).replace('{loc}', bold(loc.name)));
       }
       if (a.qi >= lim.qiMax) return refuse(`Your Qi is already full (${a.qi}/${lim.qiMax}). You have hit the bottleneck of ${bold(s.progression.realm)}; you need to break through before you can gain more.`);
       const g = 6 + hash(seed, 7);
@@ -417,6 +479,8 @@ export function handle(world, state, gm, message, ctx = {}) {
   const it = classify(message);
   const base = { intent: it, state, gm };
   const info = text => ({ ...base, advanced: false, narration: text, scene: null, assemble: null });
+  const fin = matchFinale(world, it, message);
+  if (fin) return resolveFinale(world, state, gm, fin, it, message, ctx);
   switch (it.type) {
     case 'STATS': return info(statsText(world, state));
     case 'HELP': return info(helpText(world, state));
@@ -425,6 +489,10 @@ export function handle(world, state, gm, message, ctx = {}) {
     case 'QUESTION': return info(questionText(world, state, it, message));
     case 'UNCLEAR': return info(unclearText(world, state, it, message));
     default: break;
+  }
+
+  if (state.ending) {
+    return info('The story has reached its ending, so nothing more can happen in it. Start a new game to play again, or ask about what you learned. No time passed.');
   }
 
   // Work on a copy so refusals cannot leak partial mutations.

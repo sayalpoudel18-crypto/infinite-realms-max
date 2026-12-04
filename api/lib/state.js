@@ -68,7 +68,7 @@ export function newState(world) {
     quests: [{ id: 'main', title: 'Opening thread', description: world.premise, status: 'active' }],
     clues: [], flags: {}, timeline: [],
     story: { tension: 20, openThreads: [], recentScenes: [], playerProfile: {} },
-    memory: [], last: null,
+    memory: [], last: null, ending: null,
   };
 }
 
@@ -184,6 +184,9 @@ export function normalizeState(input, world) {
   if (isObj(s.last) && typeof s.last.id === 'string') {
     out.last = { id: txt(s.last.id, 64), turn: clamp(s.last.turn, 0, 1e5), intent: txt(s.last.intent, 40), narration: txt(s.last.narration, 1200) };
   }
+  if (isObj(s.ending) && world.finale && typeof s.ending.id === 'string' && world.finale.options.some(o => o.id === s.ending.id)) {
+    out.ending = { id: s.ending.id, late: s.ending.late === true, stars: clamp(s.ending.stars, 1, 3), turn: clamp(s.ending.turn, 0, 1e5) };
+  }
   return out;
 }
 
@@ -196,6 +199,10 @@ export function assertPlausible(world, s) {
   if (s.stats.gold > 50) bad.push('gold');
   if (Math.abs(s.stats.reputation) > 5 * s.turn) bad.push('reputation');
   if (s.rev > s.turn) bad.push('rev');
+  if (s.flags.truth && !world.truth.unlockedBy.every(c => s.clues.includes(c))) bad.push('truth');
+  if (s.flags.warned && !s.clues.includes('c4')) bad.push('warned');
+  if (s.ending && (!s.flags.truth || !s.flags.ended || s.ending.turn > s.turn)) bad.push('ending');
+  if (s.flags.ended && !s.ending) bad.push('ending');
   for (const r of Object.values(s.relationships)) if (Math.abs(r.value) > 30 * s.turn) bad.push('relationship');
   for (const c of s.clues) {
     if (!world.clues[c].requires.every(r => s.clues.includes(r))) { bad.push('clue-order'); break; }

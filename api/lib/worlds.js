@@ -271,6 +271,56 @@ export const WORLDS = {
   },
 };
 
+/**
+ * Endings. Once the truth is known, the player picks how to act on it. Each option is matched by `re`
+ * against the normalised message; `late` (cultivation only) is used when the murder already happened.
+ */
+const FINALES = {
+  h: { options: [
+    { id: 'expose', message: 'Expose Deputy Elder Han before the elders', label: 'Expose Han before the elders', re: /\b(?:expose|accuse|denounce|confront)\b.*\bhan\b|\bhan\b.*\b(?:expose|accuse|denounce|confront)\b/,
+      title: 'The Star Unveiled', lateTitle: 'Justice, Too Late',
+      text: 'You stand before the assembled elders with the silver dust, the cut ledger and the drained channel as proof. Han Zhuo denies everything, until the elders open the sealed jar on the ridge and the star-shard answers your Hollow Star root with a pulse of silver light no one can fake. Han is dragged from the hall, and the civil war never begins.',
+      warnedText: ' Wen Ruo stands beside you, alive, and his testimony seals it.',
+      late: 'The elders listen with grave faces. Wen Ruo cannot be saved, but Han Zhuo is dragged from the hall in chains before the sect splits. The civil war you remember is stopped, at a terrible price.' },
+    { id: 'quiet', message: 'Take the proof to Examiner Gu', label: 'Take the proof to Examiner Gu quietly', re: /\b(?:take|bring|show|give|carry)\b.*\b(?:proof|evidence)\b/,
+      title: 'The Quiet Verdict', lateTitle: 'A Silent Grave',
+      text: 'You lay the evidence before Examiner Gu in private. He has watched that pillar for forty years, and he quietly gathers three honest elders. Han is stripped of his post before he can run, and the star-shard is sealed beneath the plaza for good.',
+      warnedText: ' Wen Ruo, safe in the guesthouse, confirms every detail.',
+      late: 'Gu moves swiftly, but Wen Ruo is already gone. Han is removed without a public trial, and the sect mourns without ever learning why.' },
+  ] },
+  t: { options: [
+    { id: 'confront', message: 'Confront Warden Iri', label: 'Confront Warden Iri', re: /\b(?:confront|accuse|face)\b.*\b(?:iri|warden)\b/, title: 'The Last Rewind',
+      text: 'You tell Warden Iri you know about the ninety-nine attempts. She does not deny it. "I was the first to climb," she says, "and I could not bear to watch humanity fail again." Together you agree that attempt 100 will be the last, and this time you climb as partners.' },
+    { id: 'door', message: 'Open the door marked 0', label: 'Open the door marked 0', re: /\bopen\b.*\bdoor\b|\bdoor\b.*\b(?:0|zero)\b/, title: 'The Door Marked Zero',
+      text: 'You press your palm to the door marked 0. Your counter reads 100, and the door opens onto the room where the loop began. You step through alone, carrying all ninety-nine memories with you.' },
+  ] },
+  n: { options: [
+    { id: 'confront', message: 'Confront Dr. Quill with the recorder', label: 'Confront Dr. Quill with the recorder', re: /\bconfront\b.*\bquill\b|\bquill\b.*\brecorder\b/, title: 'Case Closed',
+      text: 'You set the warm loop recorder on the lobby desk in front of Dr. Quill, next to the elevator logs. She looks at the badge, then at you, and for the first time all night she has nothing to say. The locked room was never locked, and now everyone knows.' },
+    { id: 'police', message: 'Hand the evidence to Officer Pike', label: 'Hand the evidence to Officer Pike', re: /\b(?:hand|give|bring|take|turn)\b.*\b(?:evidence|pike|police)\b/, title: 'By the Book',
+      text: 'You hand the recorder and the logs to Officer Pike and walk him through the timeline. Quill is stopped at the transit gate with her ticket still in her hand. It is a clean arrest, and the case file will hold up.' },
+  ] },
+  v: { options: [
+    { id: 'court', message: 'Present the deeds and ink samples to the court', label: 'Present the deeds to the court', re: /\b(?:present|bring|take)\b.*\b(?:court|deeds|hearing)\b/, title: 'The House Stands',
+      text: 'At the preliminary hearing you lay the pre-signed deeds and the iron-gall ink samples before the judges. The Chancellor’s smile thins, then breaks. The forged contract is struck from the record, and your House keeps its northern lands.' },
+    { id: 'chancellor', message: 'Confront Chancellor Voss privately', label: 'Confront Chancellor Voss privately', re: /\bconfront\b.*\b(?:voss|chancellor)\b/, title: 'A Quiet Bargain',
+      text: 'You meet the Chancellor alone with the deeds in your sleeve. He understands at once what you could do with them. By morning the trust is dissolved, the hearing is withdrawn, and a very polite letter arrives promising never to trouble your House again.' },
+  ] },
+  a: { options: [
+    { id: 'salt', message: 'Re-salt the clean vent grate', label: 'Re-salt the clean vent grate', re: /\bre ?salt\b|\bsalt\b.*\b(?:grate|vent)\b/, title: 'The Shelter Holds',
+      text: 'You climb into the vents with a bag of rock salt and seal the one clean grate. That night the voice tries every name it knows, and none of them gets past the salt. The shelter stays shut, and everyone inside lives to see morning.' },
+    { id: 'escape', message: 'Lead the survivors out through the vent', label: 'Lead the survivors out through the vent', re: /\b(?:lead|take|guide|evacuate)\b.*\b(?:survivors|vent|out)\b/, title: 'Out Before Dawn',
+      text: 'You lead Tomas, Rook and the others through the ventilation corridor in single file, salt in every pocket. The voice calls from the dark, using the names of the dead, but not one of you answers. At the far grate there is grey morning light.' },
+  ] },
+  s: { options: [
+    { id: 'turn', message: 'Change course away from Orion', label: 'Change course away from Orion', re: /\b(?:change|alter|turn|set)\b.*\b(?:course|away)\b|\bcourse\b.*\borion\b/, title: 'A New Heading',
+      text: 'You and Navigator Eun plot a burn that fights the beacon’s pull. The Horizon shudders, strains, and slides out of the loop. Behind you the Orion beacon keeps singing, but your future self’s warning has finally been heard.' },
+    { id: 'beacon', message: 'Destroy the Orion beacon', label: 'Destroy the Orion beacon', re: /\b(?:destroy|disable|shut|detonate|blow)\b.*\bbeacon\b/, title: 'The Silenced Beacon',
+      text: 'You rig a survey probe with the hold’s entire reserve of charges and send it into the beacon. The signal in your own voice cuts off mid-word, and the loop breaks. For the first time, the future is not already written.' },
+  ] },
+};
+for (const id of Object.keys(FINALES)) WORLDS[id].finale = FINALES[id];
+
 export const WORLD_IDS = Object.keys(WORLDS);
 
 export function getWorld(id) {

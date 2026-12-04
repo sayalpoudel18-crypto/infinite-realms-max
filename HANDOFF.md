@@ -90,3 +90,9 @@ BASE=http://localhost:3111 SHOTS=/some/dir node scripts/browser-qa.cjs   # real 
   Preview protection blocks the test tools. Local results (34/34 API tests, 41/41 Chromium checks) apply to byte-identical code but are not Vercel-runtime results.
 - Note: Vercel injects its feedback script on previews; the CSP (`script-src 'self'`) will block it and may log one console CSP error on previews only.
 - Production promotion: NOT done (acceptance incomplete).
+
+## Questner-style update (2026-12-03)
+- Added: endings (2 per campaign, star rating, late ending in the cultivation world), custom adventures (Fantasy/Sci-Fi/Mystery/Horror, deterministic, free, no AI), game browser (search, genre filters, Continue), collapsible "More" tools, ending screen with Play again.
+- Bugs found by playing: finale text was classified UNCLEAR before matching; "Run a … analysis" was read as travel; "Burn the journal…" was read as a clue question. All fixed with tests.
+- Verified locally: `npm test` 61/61, Chromium QA 52/52 (desktop + iPhone 13 emulation). NOT verified: real iPhone Safari, the Vercel Preview (SSO blocks tools), real AI.
+- Other tools (e.g. ChatGPT) editing in parallel: other branches on the remote (deploy-*, main) were not touched. Work through branches and merge by PR to avoid conflicts.

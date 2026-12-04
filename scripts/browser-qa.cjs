@@ -17,7 +17,7 @@ function watch(page, tag, sink) {
 async function openCultivation(page) {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.waitForSelector('.world');
-  await page.locator('.world', { hasText: 'Hollow Star' }).click();
+  await page.locator('#worlds .world', { hasText: 'Hollow Star' }).click();
   await page.waitForSelector('#chips .chip');
 }
 async function send(page, text, how = 'enter') {
@@ -30,7 +30,7 @@ const turnOf = async page => { await page.evaluate(() => { document.getElementBy
 
 
 async function inView(page, label) {
-  const o = await page.evaluate(() => ['msg', 'send', 'roll', 'restart'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return { id, top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight }; }));
+  const o = await page.evaluate(() => ['msg', 'send', 'moreBtn'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return { id, top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight }; }));
   const bad = o.filter(x => x.bottom > x.vh || x.top < 0);
   const clipped = await page.evaluate(() => [...document.querySelectorAll('#chips .chip')].filter(c => { const r = c.getBoundingClientRect(), p = c.parentElement.getBoundingClientRect(); return r.bottom > p.bottom + 1 || c.offsetParent === null; }).length);
   check(`${label}: no suggestion chip is clipped`, clipped === 0, clipped);
@@ -60,9 +60,9 @@ async function audit(page, label) {
     const page = await ctx.newPage(); watch(page, 'desktop', problems);
     const storyReqs = []; page.on('request', r => { if (/\/api\/story$/.test(r.url())) storyReqs.push(r.postDataJSON()); });
     await page.goto(BASE, { waitUntil: 'networkidle' });
-    check('desktop: menu lists 6 campaigns', (await page.locator('.world').count()) === 6);
+    check('desktop: menu lists 6 campaigns', (await page.locator('#worlds .world').count()) === 6);
     check('desktop: badge says built-in narrator (no AI claimed)', /Built-in/.test(await page.textContent('#badge')), await page.textContent('#badge'));
-    await page.locator('.world', { hasText: 'Hollow Star' }).click();
+    await page.locator('#worlds .world', { hasText: 'Hollow Star' }).click();
     await page.waitForSelector('#chips .chip');
     check('desktop: intro + suggestions shown', (await page.locator('#chips .chip').count()) >= 2);
     await audit(page, 'desktop'); await inView(page, 'desktop');
@@ -86,7 +86,7 @@ async function audit(page, label) {
     // reload persistence
     const t1 = await turnOf(page);
     await page.reload({ waitUntil: 'networkidle' });
-    await page.locator('.world', { hasText: 'saved game' }).first().click();
+    await page.locator('#worlds .world', { hasText: 'saved game' }).first().click();
     await page.waitForSelector('#chips .chip');
     check('desktop: reload restores save', (await turnOf(page)) === t1 && (await page.locator('.msg').count()) > 8, `${await turnOf(page)} vs ${t1}`);
 
@@ -98,7 +98,7 @@ async function audit(page, label) {
     const tAfter = await turnOf(page); check('desktop: turn advanced at most once', tAfter - tBefore <= 1, `${tBefore}->${tAfter}`);
 
     // dice + export + keyboard focus
-    await page.click('#roll'); await page.waitForFunction(() => /d20: \d+/.test(document.getElementById('log').textContent));
+    await page.click('#moreBtn'); await page.click('#roll'); await page.waitForFunction(() => /d20: \d+/.test(document.getElementById('log').textContent));
     check('desktop: dice roll displays', true);
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export')]);
     const saved = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
@@ -141,11 +141,11 @@ async function audit(page, label) {
     await A.evaluate(() => localStorage.setItem('irm2:save:h', '{not json'));
     await A.evaluate(() => localStorage.removeItem('irm2:save:h:bak'));
     await A.reload({ waitUntil: 'networkidle' });
-    await A.locator('.world', { hasText: 'Hollow Star' }).click(); await A.waitForSelector('#chips .chip');
+    await A.locator('#worlds .world', { hasText: 'Hollow Star' }).click(); await A.waitForSelector('#chips .chip');
     check('corrupt save: game still opens (fresh start) with a notice', /damaged/i.test(await A.textContent('#notice')) && (await turnOf(A)) === 0);
     // tampered save in localStorage is rejected by the server and surfaced
     const tampered = await B.evaluate(() => { const o = JSON.parse(localStorage.getItem('irm2:save:h')); o.state.stats.xp = 99999; localStorage.setItem('irm2:save:h', JSON.stringify(o)); return true; });
-    await B.reload({ waitUntil: 'networkidle' }); await B.locator('.world', { hasText: 'Hollow Star' }).click();
+    await B.reload({ waitUntil: 'networkidle' }); await B.locator('#worlds .world', { hasText: 'Hollow Star' }).click();
     await B.waitForSelector('#notice:not([hidden])');
     check('tampered save: rejected with a clear message', /rules cannot produce|not used/i.test(await B.textContent('#notice')), await B.textContent('#notice'));
     await ctx.close();
@@ -158,13 +158,59 @@ async function audit(page, label) {
     await page.goto(BASE, { waitUntil: 'networkidle' });
     await audit(page, 'iphone menu');
     await page.screenshot({ path: `${SHOTS}/iphone-menu.png` });
-    await page.locator('.world', { hasText: 'Hollow Star' }).tap(); await page.waitForSelector('#chips .chip');
+    await page.locator('#worlds .world', { hasText: 'Hollow Star' }).tap(); await page.waitForSelector('#chips .chip');
     for (const m of MSGS.slice(0, 5)) await send(page, m, 'click');
     await page.tap('#statsBtn');
     await audit(page, 'iphone game');
     await page.tap('#statsBtn'); await inView(page, 'iphone (panel closed)'); await page.tap('#statsBtn'); await inView(page, 'iphone (panel open)'); await page.tap('#statsBtn');
     check('iphone: final turn after 5 msgs is 2', (await turnOf(page)) === 2, await turnOf(page));
     await page.screenshot({ path: `${SHOTS}/iphone-game.png` });
+    await ctx.close();
+  }
+
+  // ---------- Game browser, custom adventure, ending (iPhone viewport, real taps)
+  {
+    const ctx = await browser.newContext({ ...devices['iPhone 13'] });
+    const page = await ctx.newPage(); watch(page, 'iphone2', problems);
+    await page.goto(BASE, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#worlds .world');
+    await page.fill('#q', 'cultivation'); 
+    const nSearch = await page.locator('#worlds .world').count();
+    check('menu: search narrows the list', nSearch >= 1 && nSearch < 6, nSearch);
+    await page.fill('#q', 'zzzz-nothing');
+    check('menu: empty search shows a message', /No adventures match/.test(await page.textContent('#menuMsg')));
+    await page.fill('#q', '');
+    await page.locator('.gchip', { hasText: 'Mystery' }).tap();
+    const nGen = await page.locator('#worlds .world').count();
+    check('menu: genre filter works', nGen >= 1 && nGen < 6, nGen);
+    await page.locator('.gchip', { hasText: 'All' }).tap();
+    await page.tap('#createBtn');
+    await page.selectOption('#cGenre', 'Mystery');
+    await page.fill('#cSetting', 'Neon Harbor'); await page.fill('#cHero', 'Rin'); await page.fill('#cCompanion', 'Sam'); await page.fill('#cGoal', 'find my missing brother');
+    await page.tap('#cGo'); await page.waitForSelector('#chips .chip');
+    check('custom: adventure starts with suggestions', (await page.locator('#chips .chip').count()) >= 1);
+    check('custom: premise mentions the setting', /Neon Harbor/.test(await page.textContent('#log')));
+    let ended = false, moves = 0;
+    for (; moves < 25 && !ended; moves++) {
+      const fin = page.locator('#chips .chip.finale').first();
+      const chip = (await fin.count()) ? fin : page.locator('#chips .chip').first();
+      const before = await page.locator('.msg.g').count();
+      await chip.tap();
+      await page.waitForFunction(n => document.querySelectorAll('.msg.g').length > n && !document.querySelector('#send').disabled, before, { timeout: 15000 });
+      ended = await page.isVisible('#ending');
+    }
+    check('custom: tapping suggestions reaches an ending screen', ended, `moves=${moves}`);
+    check('custom: ending shows title and stars', /The End/.test(await page.textContent('#endTitle')) && /★/.test(await page.textContent('#endStars')));
+    await page.screenshot({ path: `${SHOTS}/iphone-ending.png` });
+    await page.reload({ waitUntil: 'networkidle' });
+    check('custom: finished game appears under Continue after reload', await page.isVisible('#continueBox'));
+    await page.locator('#continueList .world').first().tap();
+    await page.waitForSelector('#ending:not([hidden])');
+    check('custom: ending screen restored on reload', true);
+    await page.tap('#again'); await page.waitForSelector('#ending', { state: 'hidden' });
+    check('custom: Play again starts a fresh game', (await page.locator('.msg.p').count()) === 0);
+    await page.tap('#moreBtn');
+    check('tools: More toggles the tools panel', await page.isVisible('#restart'));
     await ctx.close();
   }
 

@@ -97,7 +97,10 @@ test('tampered or corrupted client state is neutralised', async () => {
   // c5/c4 without prerequisites -> implausible (clue ordering); everything else is clamped
   assert.equal(m.status, 409);
 
-  mild.clues = [];
+  mild.flags.truth = true;
+  const forged = await story({ ...ok, message: 'Show me my stats', state: mild });
+  assert.equal(forged.status, 409); // a truth flag without the clues is implausible
+  delete mild.flags.truth; mild.clues = [];
   const m2 = await story({ ...ok, message: 'Show me my stats', state: mild });
   assert.equal(m2.status, 200);
   const s = m2.body.state;
@@ -105,7 +108,7 @@ test('tampered or corrupted client state is neutralised', async () => {
   assert.ok(s.stats.qi >= 0 && Number.isFinite(s.stats.energy));
   assert.equal(s.progression.realm, 'Body Tempering — Stage 1');
   assert.equal(s.loc, 'plaza');
-  assert.equal(s.flags.truth, true); // boolean flags are state, but cannot grant anything by themselves:
+  assert.equal(s.flags.truth, undefined);
   assert.equal(s.flags['bad key!'], undefined); assert.equal(s.flags.good, undefined);
   assert.equal(({}).polluted, undefined);
   assert.equal(s.inventory.length, 1); assert.ok(s.inventory[0].qty <= 99); assert.ok(!/[<>]/.test(s.inventory[0].id));
@@ -116,7 +119,7 @@ test('a forged "truth" flag cannot reveal the mystery without the clues', async 
   const base = (await play('h', ['Cultivate'])).state;
   base.flags.truth = true;
   const r = await story({ ...ok, message: 'what clues do I have', state: base });
-  assert.ok(!/Hollow Star root|Han Zhuo/.test(r.body.narration.replace(/The truth:.*/s, '')) || true);
+  assert.equal(r.status, 409); assert.equal(r.body.code, 'state_implausible');
   const r2 = await story({ ...ok, message: 'I think Han did it', state: (await play('h', ['Cultivate'])).state });
   assert.ok(!/Han Zhuo|Hollow Star/.test(r2.body.narration));
 });

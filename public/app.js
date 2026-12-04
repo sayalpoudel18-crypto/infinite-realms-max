@@ -2,7 +2,8 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var KEY = 'irm2:save:';
-  var S = { id: null, world: null, state: null, log: [], pending: null, busy: false, worlds: [] };
+  var S = { id: null, world: null, campaign: null, state: null, log: [], pending: null, busy: false, worlds: [], genres: [], q: '', genre: '' };
+  var CKEY = 'irm2:customs';
 
   function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
@@ -96,9 +97,17 @@
     (opts || []).slice(0, 4).forEach(function (o) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'chip';
       b.textContent = o.label; b.title = o.why || '';
+      if (/end the story/.test(o.why || '')) b.className += ' finale';
       b.addEventListener('click', function () { submit(o.message); });
       c.appendChild(b);
     });
+  }
+  function showEnding(meta) {
+    var e = meta && meta.ending, box = $('ending');
+    if (!e) { box.hidden = true; return; }
+    $('endTitle').textContent = 'The End — ' + e.title;
+    $('endStars').textContent = e.starText || '';
+    box.hidden = false;
   }
   function setBusy(b) {
     S.busy = b;
@@ -127,12 +136,12 @@
     notice('');
     setBusy(true);
     var recent = S.log.slice(-11, -1).map(function (m) { return { who: m.who, text: m.text.slice(0, 500) }; });
-    api('/api/story', { campaign: { id: S.id }, message: p.message, state: p.state, recentTurns: recent, requestId: p.requestId })
+    api('/api/story', { campaign: S.campaign, message: p.message, state: p.state, recentTurns: recent, requestId: p.requestId })
       .then(function (r) {
         if (r.status === 200 && r.body && r.body.state) {
           S.pending = null; S.state = r.body.state;
           addMsg('gm', r.body.narration);
-          save(); renderPanel(); renderChips(r.body.director && r.body.director.optionsDetail);
+          save(); renderPanel(); renderChips(r.body.director && r.body.director.optionsDetail); showEnding(r.body.meta);
         } else {
           // Definitive server answer: do not keep retrying the same request.
           S.pending = null;
@@ -155,20 +164,53 @@
   function autosize() { var t = $('msg'); t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; }
   function show(game) { $('menu').hidden = game; $('game').hidden = !game; if (!game) renderMenu(); }
 
+  function hash(str) {
+    var h = 5381, g = 52711;
+    for (var i = 0; i < str.length; i++) { var c = str.charCodeAt(i); h = ((h * 33) ^ c) >>> 0; g = ((g * 31) + c) >>> 0; }
+    return ('00000000' + h.toString(16)).slice(-8) + ('00000000' + g.toString(16)).slice(-8);
+  }
+  function loadCustoms() { try { var a = JSON.parse(lsGet(CKEY) || '[]'); return Array.isArray(a) ? a.filter(function (x) { return x && x.id && x.custom; }) : []; } catch (e) { return []; } }
+  function saveCustoms(a) { lsSet(CKEY, JSON.stringify(a.slice(0, 20))); }
+  function customWorld(c) {
+    var prem = 'A ' + c.genre + ' adventure in ' + c.setting + '. You are ' + c.hero + (c.companion ? ', with ' + c.companion + ' at your side' : '') + '.' + (c.goal ? ' Your goal: ' + c.goal + '.' : '');
+    return { id: 'c-' + hash(JSON.stringify([c.genre, c.setting, c.hero, c.companion, c.goal])), icon: '✨', title: c.setting, genre: c.genre, genres: [c.genre, 'Custom'], premise: prem, custom: c };
+  }
+
+  function card(w, cont) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'world' + (cont ? ' cont' : '');
+    var t = document.createElement('b'); t.textContent = w.icon + ' ' + w.title;
+    var s = document.createElement('small'); s.textContent = w.genres.join(' · ') + (cont ? ' — continue' : (readSave(w.id) ? ' — saved game' : ''));
+    b.appendChild(t); b.appendChild(s);
+    if (!cont && w.premise) { var p = document.createElement('p'); p.textContent = w.premise; b.appendChild(p); }
+    b.addEventListener('click', function () { openWorld(w); });
+    return b;
+  }
   function renderMenu() {
-    var box = $('worlds'); box.textContent = '';
-    S.worlds.forEach(function (w) {
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'world';
-      var t = document.createElement('b'); t.textContent = w.icon + ' ' + w.title;
-      var s = document.createElement('small'); s.textContent = w.genres.join(' · ') + (readSave(w.id) ? ' — saved game' : '');
-      b.appendChild(t); b.appendChild(s);
-      b.addEventListener('click', function () { openWorld(w); });
-      box.appendChild(b);
+    var all = S.worlds.concat(loadCustoms().map(function (x) { var w = customWorld(x.custom); w.id = x.id; return w; }));
+    var gs = {}; all.forEach(function (w) { w.genres.forEach(function (g) { gs[g] = 1; }); });
+    var gb = $('genres'); gb.textContent = '';
+    ['All'].concat(Object.keys(gs)).forEach(function (g) {
+      var c = document.createElement('button'); c.type = 'button'; c.className = 'gchip'; c.textContent = g;
+      var on = g === 'All' ? !S.genre : S.genre === g; c.setAttribute('aria-pressed', String(on));
+      c.addEventListener('click', function () { S.genre = g === 'All' ? '' : g; renderMenu(); });
+      gb.appendChild(c);
     });
+    var q = S.q.trim().toLowerCase();
+    var shown = all.filter(function (w) {
+      if (S.genre && w.genres.indexOf(S.genre) < 0) return false;
+      return !q || (w.title + ' ' + w.genres.join(' ') + ' ' + (w.premise || '')).toLowerCase().indexOf(q) >= 0;
+    });
+    var box = $('worlds'); box.textContent = '';
+    shown.forEach(function (w) { box.appendChild(card(w, false)); });
+    $('menuMsg').textContent = shown.length ? '' : 'No adventures match. Try another word, or create your own below.';
+    var cont = all.filter(function (w) { return readSave(w.id); });
+    $('continueBox').hidden = !cont.length;
+    var cl = $('continueList'); cl.textContent = '';
+    cont.forEach(function (w) { cl.appendChild(card(w, true)); });
   }
 
   function openWorld(w) {
-    S.id = w.id; S.world = w; S.pending = null; notice('');
+    S.id = w.id; S.world = w; S.campaign = w.custom ? { id: 'custom', custom: w.custom } : { id: w.id }; S.pending = null; notice(''); $('ending').hidden = true; $('tools').hidden = true; $('moreBtn').setAttribute('aria-expanded', 'false');
     $('title').textContent = w.icon + ' ' + w.title;
     var a = readSave(w.id), b = readSave(w.id, true);
     var sv = a || b;
@@ -179,16 +221,16 @@
   }
   function refreshChips() {
     // Ask the server for suggestions without advancing time ("what should I do?" is an ADVICE intent).
-    api('/api/story', { campaign: { id: S.id }, message: 'What should I do?', state: S.state }).then(function (r) {
-      if (r.status === 200) renderChips(r.body.director.optionsDetail);
+    api('/api/story', { campaign: S.campaign, message: 'What should I do?', state: S.state }).then(function (r) {
+      if (r.status === 200) { renderChips(r.body.director.optionsDetail); showEnding(r.body.meta); }
       else if (r.body && r.body.code) notice(r.body.error + ' Start a new game or import a valid save.');
     }).catch(function () { /* offline: chips are optional */ });
   }
   function startNew() {
-    S.state = null; S.log = []; $('log').textContent = '';
+    S.state = null; S.log = []; $('log').textContent = ''; $('ending').hidden = true;
     addMsg('gm', S.world.premise);
     setBusy(true);
-    api('/api/story', { campaign: { id: S.id }, message: 'help', recentTurns: [] }).then(function (r) {
+    api('/api/story', { campaign: S.campaign, message: 'help', recentTurns: [] }).then(function (r) {
       if (r.status === 200) { S.state = r.body.state; addMsg('gm', r.body.narration); save(); renderPanel(); renderChips(r.body.director.optionsDetail); }
       else notice((r.body && r.body.error) || 'Could not start the game.');
     }).catch(function () { notice('Could not reach the server. Check your connection and tap “New game”.'); })
@@ -196,6 +238,26 @@
   }
 
   // ---- wiring
+  $('q').addEventListener('input', function () { S.q = this.value; renderMenu(); });
+  $('createBtn').addEventListener('click', function () {
+    var f = $('custom'); f.hidden = !f.hidden; this.setAttribute('aria-expanded', String(!f.hidden));
+    if (!f.hidden) { try { $('cSetting').focus({ preventScroll: false }); } catch (e) { /* ignore */ } }
+  });
+  $('custom').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var c = { genre: $('cGenre').value, setting: $('cSetting').value.trim(), hero: $('cHero').value.trim(), companion: $('cCompanion').value.trim(), goal: $('cGoal').value.trim() };
+    if (!c.setting || !c.hero) { $('cMsg').textContent = 'Please give a setting and a character name.'; return; }
+    var w = customWorld(c), list = loadCustoms().filter(function (x) { return x.id !== w.id; });
+    list.unshift({ id: w.id, custom: c }); saveCustoms(list);
+    $('cMsg').textContent = ''; openWorld(w);
+  });
+  $('moreBtn').addEventListener('click', function () { var t = $('tools'); t.hidden = !t.hidden; this.setAttribute('aria-expanded', String(!t.hidden)); });
+  $('again').addEventListener('click', function () {
+    if (S.busy) return;
+    var cur = lsGet(KEY + S.id); if (cur) lsSet(KEY + S.id + ':bak', cur);
+    lsDel(KEY + S.id); S.pending = null; notice(''); startNew();
+  });
+  $('endMenu').addEventListener('click', function () { show(false); });
   $('form').addEventListener('submit', function (e) { e.preventDefault(); submit(); });
   $('msg').addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
@@ -255,7 +317,11 @@
     b.title = 'Narration mode: ' + (h.aiMode || 'deterministic') + (h.ai && h.ai.verified ? ' (verified)' : ' (no AI request has succeeded)');
   }).catch(function () { $('badge').textContent = 'offline'; });
   api('/api/worlds').then(function (r) {
-    if (r.status === 200) { S.worlds = r.body.worlds; renderMenu(); }
+    if (r.status === 200) {
+      S.worlds = r.body.worlds; S.genres = r.body.customGenres || [];
+      var sel = $('cGenre'); S.genres.forEach(function (g) { var o = document.createElement('option'); o.value = g; o.textContent = g; sel.appendChild(o); });
+      renderMenu();
+    }
     else $('menuMsg').textContent = 'Could not load campaigns.';
   }).catch(function () { $('menuMsg').textContent = 'Could not reach the server. Reload to try again.'; });
 })();

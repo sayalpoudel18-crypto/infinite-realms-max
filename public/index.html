@@ -15,9 +15,27 @@
   </header>
 
   <section id="menu" aria-labelledby="menuTitle">
-    <h2 id="menuTitle">Choose a campaign</h2>
+    <h2 id="menuTitle">Choose your adventure</h2>
+    <div id="continueBox" hidden>
+      <h3>Continue</h3>
+      <div id="continueList" class="worlds"></div>
+    </div>
+    <label for="q" class="sr">Search adventures</label>
+    <input id="q" type="search" placeholder="Search adventures…" autocomplete="off" enterkeyhint="search">
+    <div id="genres" class="genres" role="group" aria-label="Filter by genre"></div>
     <div id="worlds" class="worlds"></div>
-    <p id="resume" class="muted" hidden></p>
+    <div class="create">
+      <button id="createBtn" class="btn primary" type="button" aria-expanded="false" aria-controls="custom">✨ Create your own adventure</button>
+      <form id="custom" hidden autocomplete="off">
+        <label>Genre <select id="cGenre"></select></label>
+        <label>Setting <input id="cSetting" maxlength="60" placeholder="e.g. Neon Harbor, a drowned city…" required></label>
+        <label>Your character <input id="cHero" maxlength="40" placeholder="e.g. Rin" required></label>
+        <label>Companion (optional) <input id="cCompanion" maxlength="40" placeholder="e.g. Sam"></label>
+        <label>Your goal (optional) <input id="cGoal" maxlength="120" placeholder="e.g. find my missing brother"></label>
+        <button class="btn primary" id="cGo" type="submit">Begin adventure</button>
+        <p id="cMsg" class="muted" role="status"></p>
+      </form>
+    </div>
     <p id="menuMsg" class="muted" role="status"></p>
   </section>
 
@@ -30,13 +48,19 @@
     <aside id="panel" hidden></aside>
     <div id="log" role="log" aria-live="polite" aria-label="Story"></div>
     <div id="notice" class="notice" role="status" hidden></div>
+    <div id="ending" class="ending" hidden>
+      <div class="endT" id="endTitle"></div>
+      <div class="endS" id="endStars"></div>
+      <div class="endBtns"><button id="again" class="btn primary" type="button">Play again</button><button id="endMenu" class="btn" type="button">Choose another adventure</button></div>
+    </div>
     <div id="chips" class="chips" aria-label="Suggested actions"></div>
     <form id="form" autocomplete="off">
       <label for="msg" class="sr">What do you do?</label>
       <textarea id="msg" rows="1" maxlength="2000" placeholder="Type anything: an action, a question, or ‘help’" enterkeyhint="send"></textarea>
       <button id="send" class="btn primary" type="submit">Send</button>
     </form>
-    <div class="tools">
+    <button id="moreBtn" class="btn more" type="button" aria-expanded="false" aria-controls="tools">⋯ More</button>
+    <div class="tools" id="tools" hidden>
       <button id="roll" class="btn">🎲 d20</button>
       <button id="export" class="btn">Export save</button>
       <button id="import" class="btn">Import save</button>

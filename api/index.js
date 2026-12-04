@@ -2,7 +2,8 @@ import crypto from 'node:crypto';
 import { ApiError, isObj, txt } from './lib/util.js';
 import { WORLDS, getWorld, publicWorld } from './lib/worlds.js';
 import { newState, loadState, exportState, integrityMode, vaultMode } from './lib/state.js';
-import { handle as run, suggest } from './lib/engine.js';
+import { handle as run, suggest, endingInfo } from './lib/engine.js';
+import { buildCustomWorld, CUSTOM_GENRES } from './lib/custom.js';
 import { aiStatus, narrate } from './lib/ai.js';
 
 export const VERSION = '0.10.0-intent-layer';
@@ -40,7 +41,8 @@ async function story(req, res) {
   const b = parseBody(req);
   if (JSON.stringify(b).length > MAX_BODY) throw new ApiError(413, 'too_large', 'Request too large');
 
-  const world = getWorld(isObj(b.campaign) ? b.campaign.id : undefined);
+  const camp = isObj(b.campaign) ? b.campaign : {};
+  const world = camp.id === 'custom' ? buildCustomWorld(camp.custom) : getWorld(camp.id);
   if (!world) throw new ApiError(400, 'unknown_campaign', 'Unknown campaign.');
   if (typeof b.message !== 'string') throw new ApiError(400, 'invalid_message', 'Message must be a string.');
   if (b.message.length > MAX_MESSAGE) throw new ApiError(413, 'message_too_long', `Message is longer than ${MAX_MESSAGE} characters.`);
@@ -63,7 +65,7 @@ async function story(req, res) {
       director: { intent: r.intent.type, tension: s.story.tension, recommendedNext: opts[0].message, options: opts.map(o => o.message), optionsDetail: opts },
       audit: { score: 100, issues: [] },
       check: r.check,
-      meta: { intent: { type: r.intent.type, topic: r.intent.topic || null }, advanced: r.advanced, turn: s.turn, ...extra },
+      meta: { intent: { type: r.intent.type, topic: r.intent.topic || null }, advanced: r.advanced, turn: s.turn, ended: !!s.ending, ending: endingInfo(world, s.ending), campaign: { id: world.id, title: world.title, icon: world.icon }, ...extra },
     });
   };
 
@@ -112,7 +114,7 @@ export default async function handler(req, res) {
     }
     if (route === 'worlds') {
       if (req.method !== 'GET') { res.setHeader('Allow', 'GET'); throw new ApiError(405, 'method_not_allowed', 'Method not allowed'); }
-      return json(res, 200, { worlds: Object.values(WORLDS).map(publicWorld) });
+      return json(res, 200, { worlds: Object.values(WORLDS).map(publicWorld), customGenres: CUSTOM_GENRES });
     }
     if (route === 'story') return await story(req, res);
     if (route === 'roll') return roll(req, res);

@@ -52,8 +52,8 @@ const CULT = /^(?:cultivate|cultivation|meditate|train|practice|practise|absorb|
 const REST = /^(?:rest|sleep|recover|nap|heal|relax|camp|recuperate|recharge|take a (?:rest|break|nap))\b/;
 const WAIT = /^(?:wait|stay|linger|pass (?:the )?time|hold (?:still|position)|stand by)\b/;
 const FIGHT = /^(?:attack|fight|strike|punch|slash|shoot|stab|kick|hit|cast|duel|kill|ambush|assault|smash|blast|charge|tackle)\b/;
-const TRAVEL = /^(?:go|travel|walk|head|leave|enter|move|run|return|visit|proceed|climb|descend|sneak|hurry|rush|set off|make my way)\b/;
-const INVEST = /^(?:find|investigate|inspect|search|examine|look|observe|check|test|analy[sz]e|probe|scan|read|decipher|figure|learn|discover|uncover|explore|scout|survey|trace|identify|detect|sense|scrutini[sz]e|study|watch|listen|smell|touch|dig|review|compare|peer|peek)\b/;
+const TRAVEL = /^(?:run (?:to|towards?|back|away|home|up|down|out|into|inside|outside)|go|travel|walk|head|leave|enter|move|return|visit|proceed|climb|descend|sneak|hurry|rush|set off|make my way)\b/;
+const INVEST = /^(?:run (?:an? |the |a full )?(?:\w+ )?(?:analysis|scan|test|check|diagnostic|sweep|trace)|find|investigate|inspect|search|examine|look|observe|check|test|analy[sz]e|probe|scan|read|decipher|figure|learn|discover|uncover|explore|scout|survey|trace|identify|detect|sense|scrutini[sz]e|study|watch|listen|smell|touch|dig|review|compare|peer|peek)\b/;
 const OTHER = /^(?:take|grab|pick|use|equip|drink|eat|open|buy|sell|steal|give|offer|show|throw|push|pull|hide|jump|dance|sing|bow|wave|follow|carry|drop|light|burn|break|build|craft|write|draw|pray|wear|wield|lift|lock|unlock|close|knock|call|ring|press|turn|swim|fly|summon|scream|yell|laugh|cry|kneel|lean|sit|stand|stretch|bargain|trade|pay|bribe|disguise|swap|set|put|place|hold|catch|chase|escape|flee|avoid|block|dodge|defend|protect|help|save|rescue|signal)\b/;
 const DIALOGUE = /^(?:say|tell|ask|talk|speak|greet|reply|answer|shout|whisper|chat|converse|thank|apologi[sz]e|introduce|confront|question|interrogate|persuade|convince|negotiate|plead|beg|warn|inform|salute)\b/;
 
@@ -87,7 +87,7 @@ function infoTopic(s) {
   if (/\b(?:quest log|my quests?|current quest|current objective|objectives?|my mission|what is my (?:quest|mission|task))\b/.test(s)) return 'quests';
   if (/\b(?:where am i|current location|my location|what is this place|where is this|what place is this)\b/.test(s)) return 'location';
   if (/\b(?:my realm|my cultivation|cultivation (?:realm|level|stage)|what (?:level|realm|stage) am i|my (?:level|stage|rank))\b/.test(s)) return 'realm';
-  if (/\b(?:my clues?|clue (?:log|list|journal)|what (?:clues|evidence) (?:do i have|have i)|what (?:do|have) (?:i|we) (?:know|learned|learnt|found|discovered|uncovered)|what do we know|case (?:notes|file|board)|journal)\b/.test(s)) return 'clues';
+  if (/\b(?:my clues?|clue (?:log|list|journal)|what (?:clues|evidence) (?:do i have|have i)|what (?:do|have) (?:i|we) (?:know|learned|learnt|found|discovered|uncovered)|what do we know|case (?:notes|file|board))\b|^(?:open |check |read |show )?(?:my |the )?journal\??$/.test(s)) return 'clues';
   if (/\b(?:who is (?:here|around|nearby|present|there)|who (?:else )?is (?:here|nearby)|who can i talk to|people (?:here|nearby))\b/.test(s)) return 'npcs';
   if (/\b(?:what (?:day|time) is it|how many (?:days|turns)|how long (?:until|till|before)|when does)\b/.test(s)) return 'time';
   return null;
