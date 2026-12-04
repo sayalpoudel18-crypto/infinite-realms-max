@@ -17,6 +17,11 @@ let browse = false;
 let savedOnly = false;
 let creatorOpen = false;
 let restoreOpen = false;
+let rootsOpen = false;
+const rootVariants = [
+  {...worlds[0],id:'h-dual',title:'Path of the Twin Current',icon:'🌊',premise:'Fire and Water · Normal Grade. Learn why two elements woke together.'},
+  {...worlds[0],id:'h-fire',title:'Path of the Sunheart',icon:'🔥',premise:'Fire · High Grade. Start with more Qi and learn to control it.'},
+];
 const notesKey = id => 'irm-v1-notes-' + id;
 const readDevice = (key, fallback = '') => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
 const hasSave = id => Boolean(openWorlds.get(id)?.data || readDevice(keyName(id)));
@@ -74,7 +79,7 @@ const shortChoices = {
 };
 const choiceLabel = text => shortChoices[text] || text;
 function publicWorldId(id) {
-  return /^(?:[htnvas]|p(?:[1-9]|1[0-4]))$/.test(id) ? id : '';
+  return /^(?:[htnvas]|h-dual|h-fire|p(?:[1-9]|1[0-4]))$/.test(id) ? id : '';
 }
 function publicWorldLink(id) {
   const world = publicWorldId(id);
@@ -102,7 +107,7 @@ try {
     /^run-[a-f0-9]{32}$/.test(w?.id ?? '') && typeof w.serverId === 'string' &&
     typeof w.title === 'string' && Array.isArray(w.genres)).slice(0, 32);
 } catch {}
-const allWorlds = () => [...worlds, ...(catalog?.worlds ?? []), ...customDrafts, ...expandedCopies, ...copies];
+const allWorlds = () => [...worlds, ...(catalog?.worlds ?? []), ...customDrafts, ...expandedCopies, ...rootVariants, ...copies];
 
 function downloadBackup(text) {
   const url = URL.createObjectURL(new Blob([text], {type:'application/json'}));
@@ -149,11 +154,11 @@ function launchSeparately(game, type) {
     storageWarning('This browser already has 32 separate runs. Your current campaign was not changed.');
     return;
   }
-  const fire = type === 'fire';
+  const fire = type === 'fire' || type === 'dual';
+  const variant = type === 'dual' ? rootVariants[0] : rootVariants[1];
   const next = {
-    ...source, id, serverId: fire ? 'h-fire' : (source.serverId ?? source.id),
-    title: fire ? 'Path of the Sunheart' : source.title.replace(/ \(new run\)$/, '') + ' (new run)',
-    ...(fire ? {premise: 'A red-gold flame bends inward during your examination. Find out why Lin is so quiet.', icon: '🔥'} : {}),
+    ...(fire ? variant : source), id, serverId: fire ? variant.id : (source.serverId ?? source.id),
+    title: fire ? variant.title : source.title.replace(/ \(new run\)$/, '') + ' (new run)',
   };
   try { localStorage.setItem(restartKey, JSON.stringify([next, ...copies])); }
   catch { storageWarning('The separate save could not be registered. Your current campaign was not changed.'); return; }
@@ -185,12 +190,12 @@ try {
   storageWarning('The previous device save could not be read. Its original data is still stored under ir-v09.');
 }
 
-async function api(path, body) {
+async function api(path, body, method = body ? 'POST' : 'GET') {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15_000);
   try {
     const response = await fetch(path, {
-      method: body ? 'POST' : 'GET', headers: {'Content-Type': 'application/json'},
+      method, headers: {'Content-Type': 'application/json'},
       body: body ? JSON.stringify(body) : undefined, signal: controller.signal,
     });
     const result = await response.json();
@@ -219,7 +224,12 @@ function home() {
   $('app').innerHTML = `<div class="shell"><section class="hero"><span class="eyebrow">The adventure library</span><h1>${savedOnly ? 'Your games' : 'Select a game'}</h1>
     <p>${savedOnly ? 'Return to a story where you left off on this device.' : 'Pick a story. Tap a choice or type what you want to do. No sign-in needed.'}</p>
     <div class="discover-actions"><button class="btn" id="open-library">Search & discover</button><button class="btn" id="saved-view" aria-pressed="${savedOnly}">${myGames}</button>
-    <button class="btn" id="show-restore" aria-expanded="${restoreOpen}">Restore save</button><button class="btn pri" id="show-creator" aria-expanded="${creatorOpen}">New game</button></div></section>
+    <button class="btn" id="show-restore" aria-expanded="${restoreOpen}">Restore save</button><button class="btn" id="show-roots" aria-expanded="${rootsOpen}">Choose a spirit root</button><button class="btn pri" id="show-creator" aria-expanded="${creatorOpen}">New game</button></div></section>
+    ${rootsOpen ? `<section class="panel discovery" id="root-options"><h2>Choose your cultivation path</h2>
+      <p class="muted">Each path has its own save. Your other games stay where they are.</p>
+      <button class="btn pri" type="button" data-root="h-dual">Fire and Water · Normal Grade</button>
+      <button class="btn" type="button" data-root="h-fire">Fire · High Grade</button>
+      <button class="btn" type="button" data-root="h">Mystery root</button></section>` : ''}
     ${restoreOpen ? `<section class="panel discovery"><form id="restore-campaign">
       <h2>Restore an encrypted save</h2><p class="muted">Choose your backup and enter the passphrase you set when you made it. Your existing games are kept.</p>
       <label>Save backup file <input type="file" name="backup" accept=".json,application/json" required></label>
@@ -245,7 +255,7 @@ function home() {
     const query = ($('filter')?.value || '').trim().toLowerCase();
     const genre = $('genre-filter')?.value;
     const sort = $('adventure-sort')?.value;
-    const additional = [...expandedCopies.filter(w => hasSave(w.id)), ...copies];
+    const additional = [...expandedCopies.filter(w => hasSave(w.id)), ...rootVariants.filter(w=>hasSave(w.id)), ...copies];
     const all = [...worlds, ...(catalog?.worlds ?? []), ...customDrafts, ...additional];
     const entries = savedOnly ? all.filter(w => hasSave(w.id)) : browse ? all : [...worlds, ...additional];
     const bookmarks = deck('bookmarks'), pins = deck('pins');
@@ -271,6 +281,12 @@ function home() {
     $('genre-filter').onchange = list;
     $('adventure-sort').onchange = list;
   }
+  $('show-roots').onclick = () => {
+    rootsOpen = !rootsOpen;
+    home();
+    ($('root-options')?.querySelector('button') ?? $('show-roots')).focus();
+  };
+  for (const button of document.querySelectorAll('[data-root]')) button.onclick = () => play(button.dataset.root);
   $('show-restore').onclick = () => {
     restoreOpen = !restoreOpen;
     if (restoreOpen) creatorOpen = false;
@@ -377,7 +393,11 @@ async function play(id) {
       }
     }
     const {status, result} = await api('/api/campaign', {world: w.serverId ?? id, key: game.key, custom: w.custom});
-    if (status !== 200) throw Error(result.error);
+    if (status !== 200) {
+      if (status === 410 && result.deleted) { game.deleted = true; game.data = null; remember(game,null); }
+      throw Error(result.error);
+    }
+    game.deleted = false;
     game.data = result;
     if (game.pending) await submit(game, game.pending);
   } catch (error) {
@@ -419,9 +439,13 @@ function render() {
   const message = error ? `<div class="error" role="alert">${esc(error)}</div>` : '';
   if (!data) {
     $('app').innerHTML = `<div class="shell"><h1>${esc(w.title)}</h1>${message}${busy ? '<p role="status">Opening campaign…</p>' :
-      '<button id="reload" class="btn">Retry loading</button>'}${archive(w.id)}</div>`;
+      (game.deleted ? '<button id="start-after-delete" class="btn">Start a fresh playthrough</button>' : '<button id="reload" class="btn">Retry loading</button>')}${archive(w.id)}</div>`;
     bindArchive(w.id);
     if ($('reload')) $('reload').onclick = () => play(w.id);
+    if ($('start-after-delete')) $('start-after-delete').onclick = () => {
+      try { localStorage.removeItem(keyName(w.id)); } catch { storageWarning('Could not clear the old key on this device.'); return; }
+      game.key = null; game.deleted = false; play(w.id);
+    };
     return;
   }
   const {state: s, turns, director} = data;
@@ -433,7 +457,7 @@ function render() {
     <div class="story-title"><b>${esc(w.title)}</b><div class="sub">${esc(w.genre)} · ${esc(s.location)} · Turn ${s.turn}</div></div>
     <button type="button" class="btn menu-toggle" id="game-menu" aria-expanded="${game.menuOpen ? 'true' : 'false'}" aria-controls="game-tools">Game menu</button></div>
     <div id="feed" class="feed" role="log">${turns.map(t => `<div class="turn ${t.who === 'gm' ? 'gm' : 'you'}"><div class="who">${t.who === 'gm' ? 'Game Master' : 'You'}</div>${fmt(t.text)}</div>`).join('')}</div>
-    ${data.launch && ['fire','restart'].includes(data.launch) ? `<div class="sug"><button type="button" class="btn pri" id="start-separate" ${busy || pending ? 'disabled' : ''}>${data.launch === 'fire' ? 'Start a separate fire-root run' : 'Start a separate run'}</button></div>` : ''}
+    ${data.launch && ['fire','dual','restart'].includes(data.launch) ? `<div class="sug"><button type="button" class="btn pri" id="start-separate" ${busy || pending ? 'disabled' : ''}>${data.launch === 'dual' ? 'Start a separate Fire and Water run' : data.launch === 'fire' ? 'Start a separate fire-root run' : 'Start a separate run'}</button></div>` : ''}
     <div class="sug">${director.options.map(x => `<button class="pick" ${busy || pending ? 'disabled' : ''} data-v="${esc(x)}" aria-label="${esc(x)}">${esc(choiceLabel(x))}</button>`).join('')}</div>
     <div class="composer">${message}<textarea id="msg" aria-label="Your message" ${game.loading ? 'disabled' : ''} maxlength="2500" placeholder="What do you do or say?">${esc(game.draft)}</textarea>
     <div class="cbar"><button class="btn quick" data-v="Show me my stats" ${busy || pending ? 'disabled' : ''}>Stats</button>
@@ -443,11 +467,22 @@ function render() {
     </section><aside id="game-tools" class="side game-tools${game.menuOpen ? ' menu-open' : ''}"><div class="tools-heading"><h2>Game menu</h2><button class="btn close-menu" type="button" id="close-menu">Close</button></div>
     <details class="panel" data-panel="character"${game.panels?.character ? ' open' : ''}><summary>Character</summary>
     ${Object.entries({Realm: s.progression.realm, HP: a.hp + '/' + a.hpMax, Energy: a.energy + '/' + a.energyMax,
-      Qi: a.qi + '/' + a.qiMax, XP: a.xp}).map(([label, value]) => `<div class="kv"><span>${label}</span><b>${esc(value)}</b></div>`).join('')}
-    </details><details class="panel" data-panel="story"${game.panels?.story ? ' open' : ''}><summary>Story & objective</summary>
+      Qi: a.qi + '/' + a.qiMax, XP: a.xp, ...(s.spiritRoot ? {Root: s.spiritRoot.confirmed ? s.spiritRoot.elements.join(' and ') + ' · ' + s.spiritRoot.grade + ' Grade' : 'Not confirmed'} : {})}).map(([label, value]) => `<div class="kv"><span>${label}</span><b>${esc(value)}</b></div>`).join('')}
+    </details>${s.cultivation ? `<details class="panel" data-panel="cultivation"${game.panels?.cultivation ? ' open' : ''}><summary>Realm and techniques</summary>
+      <p>Level ${esc(s.cultivation.level)} · Power ${esc(s.cultivation.power)}${s.cultivation.shield ? ' · Shield ready' : ''}</p>
+      <p class="muted">${s.cultivation.next ? 'Next: '+esc(s.cultivation.next.realm)+'. Reach '+esc(s.cultivation.next.qiNeeded)+' Qi and '+esc(s.cultivation.next.xpNeeded)+' total XP, then cultivate.' : 'Highest playable stage reached.'}</p>
+      ${s.cultivation.techniques.map(t=>`<div class="technique"><b>${esc(t.name)}</b><p>${esc(t.description)}</p>
+        ${t.unlocked ? `<button class="btn technique-action" data-tech="${esc(t.name)}" ${busy || pending ? 'disabled' : ''}>Use ${esc(t.name)}</button> <span class="muted">${esc(t.qi)} Qi · ${esc(t.energy)} energy</span>` : '<span class="muted">Unlocks at '+esc(t.opensAt)+'</span>'}</div>`).join('')}
+    </details>` : ''}
+    <details class="panel" data-panel="story"${game.panels?.story ? ' open' : ''}><summary>Story & objective</summary>
       <p class="muted">${esc(w.premise)}</p><p>${esc(s.quests.find(q => q.status === 'active')?.description || (s.ending ? 'Ending: ' + s.ending.title : 'Available chapter complete.'))}</p>
     </details><details class="panel" data-panel="journal"${game.panels?.journal ? ' open' : ''}><summary>Journal</summary>
       <p class="muted">Evidence discovered in this campaign.</p>${evidence.length ? '<ol class="journal">' + evidence.map(c => '<li>' + esc(c) + '</li>').join('') + '</ol>' : '<p>No evidence yet.</p>'}
+    </details><details class="panel" data-panel="memory"${game.panels?.memory ? ' open' : ''}><summary>Character memory</summary>
+      <p class="muted">Characters remember the details you tell them. Other characters don’t automatically know.</p>
+      ${Object.entries(s.characterMemory?.facts ?? {}).map(([name,facts]) => '<h3>'+esc(name.replace(/^actor:/,''))+'</h3><ul class="journal">'+
+        Object.entries(facts).map(([key,value])=>'<li>'+esc(key)+': '+esc(value)+'</li>').join('')+'</ul>').join('') ||
+      '<p>Try “Tell Lin my name is Arin” or “Ask Lin what my name is”.</p>'}
     </details><details class="panel" data-panel="timeline"${game.panels?.timeline ? ' open' : ''}><summary>Story timeline</summary>
       <p class="muted">Recent events that changed your story.</p>${s.memory.length ? '<ol class="journal">' + [...s.memory].reverse().slice(0,12).map(m => '<li><b>Turn ' + esc(m.turn) + '</b> · ' + fmt(m.text) + '</li>').join('') + '</ol>' : '<p>Your story has just started.</p>'}
     </details>${share ? `<details class="panel" data-panel="share"${game.panels?.share ? ' open' : ''}><summary>Share this adventure</summary>
@@ -466,6 +501,11 @@ function render() {
       <form id="make-backup"><p class="muted">This encrypted file lets you reopen this campaign on a compatible preview or another device. Keep the file and passphrase private. It does not include your local notes.</p>
       <label for="backup-passphrase">New backup passphrase</label><input id="backup-passphrase" type="password" name="passphrase" minlength="10" maxlength="128" autocomplete="new-password" required>
       <button type="submit" class="btn">Download encrypted backup</button><p role="status" id="backup-status"></p></form>
+    </details>
+    <details class="panel" data-panel="delete"${game.panels?.delete ? ' open' : ''}><summary>Delete this playthrough</summary>
+      <form id="delete-playthrough"><p class="muted">Permanently delete this story, its memories and any backups that point to it. Other saves stay. To confirm, type DELETE.</p>
+      <label for="confirm-delete">Type DELETE to confirm</label><input id="confirm-delete" name="confirmation" type="text" autocomplete="off" required>
+      <button type="submit" class="btn" ${busy || pending ? 'disabled' : ''}>Delete playthrough</button><p id="delete-status" role="status"></p></form>
     </details>
     ${/^[tnvas]$/.test(w.id) && !s.storyModel ? '<div class="panel"><p class="muted">This is your original campaign. Its progress will be kept.</p><button id="expanded" class="btn">Play expanded story separately</button></div>' : ''}
     ${archive(w.id)}</aside></div>`;
@@ -489,6 +529,32 @@ function render() {
     catch { storageWarning('Private notes could not be saved on this device.'); }
   };
   $('story-export').onclick = () => downloadStory(game);
+  $('delete-playthrough').onsubmit = async event => {
+    event.preventDefault();
+    const form=event.currentTarget,button=form.querySelector('button'),status=$('delete-status');
+    const confirmation=form.elements.confirmation.value.trim();
+    if (confirmation !== 'DELETE') { status.textContent='Type DELETE exactly. Nothing was deleted.'; return; }
+    if (game.busy || game.pending) { status.textContent='Wait for the current turn to finish.'; return; }
+    game.busy=true; button.disabled=true; status.textContent='Deleting this playthrough…';
+    try {
+      const {status:code,result}=await api('/api/campaign',{world:w.serverId??w.id,key:game.key,custom:w.custom,revision:game.data.revision,confirmation},'DELETE');
+      if (code!==200 || !result.deleted) throw Error(result.error || 'Deletion could not be confirmed.');
+      openWorlds.delete(w.id);
+      if (copies.some(copy=>copy.id===w.id)) copies=copies.filter(copy=>copy.id!==w.id);
+      let localFailure=false;
+      try {
+        localStorage.removeItem(keyName(w.id)); localStorage.removeItem(notesKey(w.id));
+        localStorage.setItem(restartKey,JSON.stringify(copies));
+        sessionStorage.removeItem(pendingName(w.id));
+        localStorage.setItem('irm-pins',JSON.stringify(deck('pins').filter(x=>x!==w.id)));
+      } catch { localFailure=true; }
+      if (current===game) {
+        goToWorlds();
+        storageWarning(localFailure ? 'Server playthrough deleted. This browser could not clear all local notes or links.' : 'Playthrough deleted. Pick the world again to start at the beginning.');
+      }
+    } catch (error) { status.textContent=error.message || 'Deletion could not be confirmed.'; }
+    finally { game.busy=false; button.disabled=false; }
+  };
   $('make-backup').onsubmit = async event => {
     event.preventDefault();
     const form = event.currentTarget, button = form.querySelector('button'), status = $('backup-status');
@@ -542,6 +608,10 @@ function render() {
     game.draft = $('msg').value = button.dataset.v;
     $('msg').focus();
   };
+  for (const button of document.querySelectorAll('.technique-action')) button.onclick = () => {
+    if (game.menuOpen) openGameMenu(false);
+    send(game, 'Use ' + button.dataset.tech);
+  };
   for (const button of document.querySelectorAll('.quick')) button.onclick = () => send(game, button.dataset.v);
 }
 
@@ -562,6 +632,13 @@ async function submit(game, request) {
       game.data = result;
       if (game.draft === request.message) game.draft = '';
       remember(game, null);
+      return;
+    }
+    if (status === 410 && result.deleted) {
+      game.deleted = true;
+      game.data = null;
+      game.error = result.error;
+      remember(game,null);
       return;
     }
     if (status === 409 || status === 400 || status === 413) {

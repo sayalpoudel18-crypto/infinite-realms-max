@@ -1,5 +1,6 @@
 import {randomInt} from 'node:crypto';
 import {chapterSuggestions, resolveChapterTwo} from './chapter-two.js';
+import {rootHeading} from './spirit-roots.js';
 
 const keeper = 'Wen Ruo';
 const contacts = {
@@ -62,9 +63,22 @@ const fireScene = {
   truth: 'Sunheart root. Ren plans the murder beneath the plaza to open the sealed chamber.',
   reply: '“A bright flame would be easy to name,” Lin says. “A fire that turns inward is rarer. Let me see what happens to the prism.”',
 };
-const sceneFor = world => world.variant === 'fire' ? fireScene : scenes[world.id];
-const rootLabel = world => world.variant === 'fire' ? 'Sunheart' : 'Hollow Star';
+const dualScene = {
+  ...scenes.h,
+  evidence: [
+    'Steam beads across the black pillar. Two veins light up at once, red then blue, and a star-shaped fracture appears between them. Lin reaches for the spirit-jade prism.',
+    'The prism holds a bead of water on one face and a tiny flame on the other. Both stay steady. Lin points you to folio seven in the Sect Archive.',
+    'Folio seven records the Twin Current as a Normal Grade Fire and Water root. Its last keeper was charged with watching a sealed chamber under the plaza.',
+  ],
+  truth: 'Twin Current root. Ren plans the murder beneath the plaza to open the sealed chamber.',
+  reply: '“Two elements, both steady,” Lin says. “That makes you unusual, not untested. Let’s see what happens in the prism.”',
+};
+const sceneFor = world => world.variant === 'dual' ? dualScene : world.variant === 'fire' ? fireScene : scenes[world.id];
+const rootLabel = world => world.variant === 'dual' ? 'Twin Current' : world.variant === 'fire' ? 'Sunheart' : 'Hollow Star';
 const rootReading = (world, count) => {
+  if (world.variant === 'dual') return count >= 3
+    ? 'Your spirit root is the **Twin Current root**. Fire and Water are both confirmed at Normal Grade. Folio seven links your root to the sealed chamber below.'
+    : 'You have a **Twin Current** root with Fire and Water, at Normal Grade. The examination will show why both elements appeared at once.';
   if (world.variant === 'fire') return [
     'This is the fire-root path, but Lin has not finished the examination. Inspect the pillar to see how your Qi reacts.',
     'The pillar showed a fire affinity, but the diagnostic is incomplete. Let Lin compare it with the spirit-jade prism.',
@@ -79,6 +93,12 @@ const rootReading = (world, count) => {
   ][Math.min(count, 3)];
 };
 const linExplain = (world, count) => {
+  if (world.variant === 'dual') return [
+    'Lin wipes steam from the testing stone. “Fire and Water. Normal Grade. The strange part is that neither one pushed the other out.”',
+    '“Watch the prism,” Lin says. “Most roots push one element out. Yours holds two at once. Ready to see if that happens twice?”',
+    'Lin tilts the prism. “See the flame and the water? Both stay. That’s the Twin Current. Check folio seven to see who had it before you.”',
+    'Lin closes the book. “The last Twin Current keeper guarded the chamber under the plaza. That could explain why the testing pillar reacted to you.”',
+  ][Math.min(count,3)];
   if (world.variant === 'fire') return [
     'Lin studies the pillar. “It shouldn’t feel warm. Let’s see what your Qi does before we name it.”',
     'Lin shields the flame from the line. “Fire, yes. But it’s folding inward. A second test should tell me if that’s you or the stone.”',
@@ -97,7 +117,7 @@ export function newCampaign(world, now = new Date().toISOString()) {
   const scene = sceneFor(world);
   return {
     state: {
-      ...(world.variant === 'fire' ? {rootPath: 'fire'} : {}),
+      ...(['fire','dual'].includes(world.variant) ? {rootPath: world.variant} : {}),
       turn: 0, location: world.setting,
       stats: {hp: 100, hpMax: 100, energy: 100, energyMax: 100, qi: world.variant === 'fire' ? 92 : world.id === 'h' ? 80 : 20, qiMax: 100, xp: 0, gold: 50, reputation: 0},
       progression: {realm: world.id === 'h' ? 'Body Tempering — Stage 1' : 'Level 1', level: 1, stage: 1},
@@ -187,6 +207,8 @@ export function resolve(world, session, intent) {
   const act = (narration, check) => ({narration, resolved: true, check});
 
   if (type === 'restart') {
+    const dual = world.id === 'h' && /\bfire\b/.test(text) && /\bwater\b/.test(text);
+    if (dual) return {narration:'You can start a separate **Twin Current** run: Fire and Water, Normal Grade. Your current story stays saved.',resolved:false,launch:'dual'};
     const fire = world.id === 'h' && /\b(?:fire|flame|sunheart)\b/.test(text);
     return {narration: fire
       ? 'We can start a separate story with a rare fire spirit root. The **Sunheart path** starts with more Qi, but you still learn to control it. Use **Start a separate fire-root run** below. This campaign stays saved.'
@@ -209,7 +231,7 @@ export function resolve(world, session, intent) {
     const repeated = state.conversation?.lastExplanation === clues.length;
     state.conversation = {...state.conversation, person: scene.npc, lastExplanation: clues.length};
     if (clues.length === 1) state.conversation.offer = 'prism';
-    if (repeated && clues.length === 2 && world.variant !== 'fire') {
+    if (repeated && clues.length === 2 && !world.variant) {
       return say('Lin closes his fingers over the prism. “Think of it this way: an empty root would leave the light alone. Yours pulls it in. That is the difference. Let’s see what folio seven says before we name it.”');
     }
     return say(linExplain(world, clues.length) + (clues.length === 1 ? ' He waits for your answer. You can say “yes” or “not now”.' : ''));
@@ -230,16 +252,16 @@ export function resolve(world, session, intent) {
     if (/\b(?:what (?:clues|evidence) (?:do i have|have i found)|show (?:me )?(?:my )?(?:clues|evidence)|what (?:do we know|have we learned)|clue log)\b/.test(text)) {
       return say(clues.length ? '**Evidence you have found**\n\n' + clues.map((clue, i) => (i + 1) + '. ' + clue).join('\n') : 'You have not collected any evidence yet.');
     }
-    if (world.id === 'h' && /\b(?:spirit roots?|my roots?|root type)\b/.test(text)) {
+    if (world.id === 'h' && /\b(?:spirit roots?|my roots?|root type|my (?:root )?elements?|my (?:root )?grade)\b/.test(text)) {
       state.conversation = {...state.conversation, person: scene.npc};
-      return say(rootReading(world, clues.length));
+      return say(rootHeading(world,state) + '\n\n' + rootReading(world, clues.length));
     }
     if (/^who\b/.test(text) && npcNamed(text)) {
       state.conversation = {...state.conversation, person: scene.npc};
       return say(scene.npc + ' is at ' + world.setting + '. ' + primary.intro);
     }
     if (/\b(?:why|explain|mean|meaning)\b/.test(text) && /\b(?:that|this|it|pillar|prism|root|dark|light)\b/.test(text)) {
-      if (world.variant === 'fire') return say(rootReading(world, clues.length));
+      if (world.variant === 'fire' || world.variant === 'dual') return say(rootHeading(world,state) + '\n\n' + rootReading(world, clues.length));
       if (world.id === 'h') return say(clues.length >= 3 ? 'The Hollow Star root absorbs ambient Qi. That explains why both the pillar and prism went dark. Folio seven links its last bearer to the chamber beneath the plaza.' : clues.length >= 2 ? 'Both the pillar and prism absorbed light around your Qi. That is evidence of an unusual root, not proof that you have no root. Folio seven in the Sect Archive is the next source to check.' : 'The examination has not established what your root is yet. Inspect the pillar and let Lin compare it with the prism.');
       return say(clues.at(-1) || objective());
     }
@@ -290,16 +312,23 @@ export function resolve(world, session, intent) {
     if (/^(?:greet|hello|wave|introduce)\b/.test(text)) return say(primary.approach + ' ' + primary.greeting);
     if (world.id === 'h' && clues.length === 1 && /\b(?:it|that|roots?|prism|test|evidence)\b/.test(text)) {
       state.conversation.offer = 'prism';
-      return act('You step beside Lin and point to the dark pillar. He cups the prism in his palm so the disciples in line cannot see it. “They’re waiting to hear me call you rootless. I’d rather make them wait than make that mistake. Just a thread of Qi, if you’re willing.” He waits for your agreement. You can say “yes”, inspect the prism yourself, or ask another question.');
+      return act((world.variant === 'dual' ? 'Lin turns the prism toward you. “One side for each element. Let a thread of Qi through when you’re ready.”' :
+        'You step beside Lin and point to the dark pillar. He cups the prism in his palm so the disciples in line cannot see it. “They’re waiting to hear me call you rootless. I’d rather make them wait than make that mistake. Just a thread of Qi, if you’re willing.”') +
+        ' He waits for your agreement. You can say “yes”, inspect the prism yourself, or ask another question.');
     }
     if (world.id === 'h' && followup(state)?.status === 'completed') return say('Lin confirms the chamber remains guarded and Ren is in custody. “Wen left a sealed letter for you. I didn’t open it.”');
     if (/\b(?:worried|afraid|concern|dark|why)\b/.test(text) && world.id === 'h' && clues.length < 4) {
       state.relationships[0].trust = Math.min(5, state.relationships[0].trust + 1);
       return act(clues.length >= 3 ? 'Lin lowers his voice. “Your root is real. What worries me now is the chamber mentioned in that folio. Look for signs that someone has disturbed its seal.”' : 'Lin turns the prism in his hand. “I am concerned because the pillar should reveal an element, not swallow the light. I will not declare your roots empty on one strange result. Compare the tests, then check the archive.”');
     }
+    if (world.id === 'h' && clues.length >= 4 && /^(?:ask|question|talk|speak)\b/.test(text) &&
+        /\b(?:murder|ren|order|evidence|proof)\b/.test(text)) {
+      return say('Lin offers his hand. “That order could stop the murder. Show it to me when you want me to act. Until then, I’m listening.”');
+    }
     state.npcKnowledge[scene.npc] = [...new Set([...state.npcKnowledge[scene.npc], ...clues.map((_, index) => index + 1)])];
     state.relationships[0].trust = Math.min(5, state.relationships[0].trust + 1);
-    if (world.id === 'h' && clues.length >= 4 && /\b(?:murder|order|ren|report|warn|evidence|proof|signed|tell.*(?:it|that)|show.*(?:it|that))\b/.test(text)) {
+    if (world.id === 'h' && clues.length >= 4 && !/\?|\b(?:if|maybe|could|would)\b/.test(text) &&
+        /\b(?:tell|report|warn|show|present|give|hand|inform)\b.*\b(?:murder|order|ren|evidence|proof|signed|it|that)\b/.test(text)) {
       const quest = followup(state);
       quest.status = 'completed';
       quest.description = 'You brought Ren’s signed order to Lin. The sect secured the chamber and detained Ren before the planned murder.';
@@ -394,6 +423,10 @@ export function resolve(world, session, intent) {
     if (total >= dc) {
       a.xp += 2;
       return act(`You read the ${scene.threat}'s opening and land a clean hit. You gain 2 XP.`, {total, dc});
+    }
+    if (state.trainingShield) {
+      state.trainingShield = false;
+      return act('Your shield catches the training effigy’s strike. You take no damage.', {total, dc});
     }
     a.hp = Math.max(0, a.hp - 6);
     return act(`The ${scene.threat} catches you off balance. You lose 6 HP.`, {total, dc});

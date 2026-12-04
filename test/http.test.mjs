@@ -217,6 +217,11 @@ test('cultivation chapter follows the chamber lead, prevents the murder and rewa
   assert.match(last.narration, /Go to Azure Sect/);
   assert.equal(last.state.turn, clueTurn);
   await send('Go to the Testing Plaza');
+  const beforeQuestion=last.state.turn;
+  await send('Ask Lin how to prevent the murder');
+  assert.match(last.narration,/Show it to me when you want me to act/);
+  assert.equal(last.state.turn,beforeQuestion);
+  assert.equal(last.state.quests[1].status,'active');
   await send('Tell Examiner Lin about the murder plan');
   assert.equal(last.state.quests[1].status, 'completed');
   assert.equal(last.state.stats.xp, 3);
@@ -597,4 +602,127 @@ test('portable restore checks existing storage without creating a replacement sa
   assert.equal(restored.status,200);
   assert.equal(restored.data.state.turn,1);
   assert.match(restored.data.turns.at(-1).text,/star-shaped fracture/);
+});
+
+test('Fire and Water is a real Normal Grade path; root questions and typos do not spend turns', async () => {
+  const keyValue=key(), identity={world:'h-dual',key:keyValue};
+  const started=await post('/api/campaign',identity);
+  assert.deepEqual(started.data.state.spiritRoot,{elements:['Fire','Water'],grade:'Normal',name:'Twin Current',confirmed:true});
+  for(const [i,message] of ["What's my sprit root", 'my spirit root?', 'What is my spirit toot?', 'What are my elements?'].entries()) {
+    const r=await post('/api/story',{...identity,revision:i,requestId:requestId(),message});
+    assert.equal(r.status,200);
+    assert.match(r.data.narration,/Fire and Water · Normal Grade/);
+    assert.equal(r.data.state.turn,0);
+  }
+  const r=await post('/api/story',{...identity,revision:4,requestId:requestId(),message:'Inspect the pillar'});
+  assert.match(r.data.narration,/Steam beads/);
+  assert.equal(r.data.state.turn,1);
+  assert.equal((await open(keyValue)).data.state.spiritRoot.confirmed,false);
+});
+
+test('characters remember what they heard, not facts you told somebody else', async () => {
+  const campaign=key();
+  let data=(await open(campaign)).data;
+  const s = async message => {
+    const r=await story(campaign,data.revision,message);
+    assert.equal(r.status,200,message);
+    return data=r.data;
+  };
+  await s('Tell Lin my name is Arin');
+  assert.match(data.narration,/call you that/);
+  assert.equal(data.state.turn,0);
+  await s('Tell Lin my goal is to protect my sister');
+  await s('Ask Lin what my name is');
+  assert.match(data.narration,/Arin/);
+  await s('Ask him what I told him');
+  assert.match(data.narration,/protect my sister/);
+  for(let i=0;i<23;i++) await s('Show me my stats');
+  data=(await open(campaign)).data;
+  assert.equal(data.turns.length,40);
+  await s('Greet Examiner Lin');
+  assert.match(data.narration,/Good to see you again, Arin/);
+  await s('Ask Lin if my name is Gareth?');
+  assert.equal(data.state.characterMemory.facts['actor:Examiner Lin'].name,'Arin');
+  assert.equal(data.state.turn,0);
+  await s('Inspect the pillar');
+  await s('Inspect the prism');
+  await s('Go to Sect Archive');
+  const before=data.state.turn;
+  await s('Ask Wen what my name is');
+  assert.match(data.narration,/haven’t told me your name/);
+  assert.doesNotMatch(data.narration,/Arin/);
+  assert.equal(data.state.turn,before);
+  await s('Tell Wen my name is Renna');
+  assert.equal(data.state.characterMemory.facts['actor:Wen Ruo'].name,'Renna');
+  assert.equal(data.state.characterMemory.facts['actor:Examiner Lin'].name,'Arin');
+});
+
+test('confirmed deletion is revision-checked, removes receipts and memory, and refuses stale backups', async () => {
+  const keyValue=key(), identity={world:'h',key:keyValue};
+  const created=await open(keyValue);
+  const idempotency=requestId();
+  assert.equal(created.status,200);
+  await story(keyValue,0,'Tell Lin my name is Arin',{requestId:idempotency});
+  const erase=async (revision,confirmation) => {
+    const r=await fetch(base+'/api/campaign',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({...identity,revision,confirmation})});
+    return {status:r.status,data:await r.json()};
+  };
+  assert.equal((await erase(1,'no')).status,400);
+  assert.equal((await erase(0,'DELETE')).status,409);
+  assert.equal((await open(keyValue)).data.state.characterMemory.facts['actor:Examiner Lin'].name,'Arin');
+  const deleted=await erase(1,'DELETE');
+  assert.equal(deleted.status,200);
+  assert.equal(deleted.data.deleted,true);
+  assert.equal((await erase(1,'DELETE')).status,200);
+  assert.equal((await post('/api/campaign',{...identity,resumeOnly:true})).status,410);
+  assert.equal((await open(keyValue)).status,410);
+  assert.equal((await story(keyValue,0,'Tell Lin my name is Arin',{requestId:idempotency})).status,410);
+  const id=createHash('sha256').update('h:'+keyValue).digest('hex');
+  const db=new DatabaseSync(join(dir,'campaigns.sqlite'));
+  assert.equal(db.prepare('SELECT length(record) AS n FROM campaigns WHERE id = ?').get(id).n,0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM receipts WHERE id = ?').get(id).n,0);
+  db.close();
+  const fresh=await open(key());
+  assert.equal(fresh.data.state.turn,0);
+  assert.equal(fresh.data.state.characterMemory,undefined);
+});
+
+test('techniques have real costs and locked or informational requests do not tick', async () => {
+  const identity={world:'h-dual',key:key()};
+  let current=(await post('/api/campaign',identity)).data;
+  const apply=async message=>{
+    const r=await post('/api/story',{...identity,revision:current.revision,requestId:requestId(),message});
+    assert.equal(r.status,200,message);
+    return current=r.data;
+  };
+  const before=current.state.stats;
+  await apply('What’s my power level?');
+  assert.match(current.narration,/Level 1 · Power 10/);
+  await apply('Can I use Ember Thread?');
+  assert.match(current.narration,/Ember Thread.*12 Qi/s);
+  await apply('Use Steam Spiral');
+  assert.match(current.narration,/unlocks at Qi Condensation/);
+  assert.equal(current.state.turn,0);
+  assert.deepEqual(current.state.stats,before);
+  await apply('I use Ember Thread');
+  assert.equal(current.state.turn,1);
+  assert.equal(current.state.stats.qi,before.qi-12);
+  assert.equal(current.state.stats.energy,before.energy-2);
+  assert.equal(current.state.stats.xp,before.xp+2);
+  await apply('Use Stillwater Veil');
+  assert.equal(current.state.cultivation.shield,true);
+  assert.equal(current.state.stats.qi,before.qi-22);
+  const shieldTurn=current.state.turn;
+  await apply('Use Stillwater Veil');
+  assert.equal(current.state.turn,shieldTurn);
+  assert.deepEqual((await post('/api/campaign',identity)).data.state,current.state);
+  const {resolveCultivation}=await import('../api/lib/cultivation.js');
+  const s={clues:[],rootPath:'dual',location:'Azure Sect — Testing Plaza',progression:{realm:'Qi Condensation — Stage 1',level:4},
+    stats:{qi:50,qiMax:100,energy:70,xp:12}};
+  const dual={id:'h',setting:'Azure Sect — Testing Plaza'};
+  const training=resolveCultivation(dual,s,{text:'use steam spiral',type:'unclear'});
+  assert.equal(training.resolved,true);
+  assert.equal(s.stats.xp,15);
+  assert.equal(s.stats.qi,28);
+  assert.equal(s.trainingShield,true);
 });

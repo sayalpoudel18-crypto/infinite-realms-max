@@ -21,12 +21,32 @@ const lookup = db.prepare('SELECT receipt FROM receipts WHERE id = ? AND request
 const create = db.prepare('INSERT OR IGNORE INTO campaigns VALUES (?, 0, ?)');
 const update = db.prepare('UPDATE campaigns SET revision = revision + 1, record = ? WHERE id = ? AND revision = ?');
 const remember = db.prepare('INSERT INTO receipts VALUES (?, ?, ?)');
+const getRevision = db.prepare('SELECT revision FROM campaigns WHERE id = ?');
+const tombstone = db.prepare("UPDATE campaigns SET revision = -1, record = '' WHERE id = ?");
+const clearReceipts = db.prepare('DELETE FROM receipts WHERE id = ?');
 
 const store = {
   read(id, request = 'load') {
-    const row = db.prepare(`SELECT campaigns.record, receipts.receipt FROM campaigns
+    const row = db.prepare(`SELECT campaigns.record, campaigns.revision, receipts.receipt FROM campaigns
       LEFT JOIN receipts ON receipts.id = campaigns.id AND receipts.request = ? WHERE campaigns.id = ?`).get(request, id);
-    return row ?? {};
+    return row?.revision === -1 ? {deleted:true} : row ?? {};
+  },
+  erase(id, revision) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const current = getRevision.get(id)?.revision;
+      let result = current === -1 ? 1 : current === undefined ? -1 : 0;
+      if (current === revision) {
+        tombstone.run(id);
+        clearReceipts.run(id);
+        result = 1;
+      }
+      db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
   },
   commit(id, revision, request, record, receipt) {
     db.exec('BEGIN IMMEDIATE');

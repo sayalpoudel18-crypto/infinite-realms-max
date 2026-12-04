@@ -1,12 +1,12 @@
 const investigation = /^(?:try to )?(?:find out|investigate|inspect|search|study|examine|look|observe|check|compare|review|listen|read|scan|trace|test)\b/;
-const dialogue = /^(?:try to )?(?:hello|hi|hey|greetings|say|ask|tell|talk|speak|reply|answer|question|greet|whisper|thank|warn|inform|introduce|wave)\b/;
+const dialogue = /^(?:try to )?(?:hello|hi|hey|greetings|say|ask|tell|talk|speak|show|present|give|hand|reply|answer|question|greet|whisper|thank|warn|inform|introduce|wave)\b/;
 
 export function interpret(message) {
   const whole = message.normalize('NFKC').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').toLowerCase().trim();
   // Process one command at a time; leave quoted in-character speech intact.
   const pieces = /"/.test(whole) ? [whole] : whole.split(/\s*;\s*|\s+and then\s+/, 2);
   const [text, deferred] = pieces;
-  let m = text.replace(/\b(?:spirit|sprite)[ -]+(?:toots?|rooots?|rot(?:s)?|root(?:s)?)\b/g, 'spirit root').replace(/^(?:please[, ]+|i (?:want to |will |would like to )?|let's )+/, '');
+  let m = text.replace(/\b(?:spirit|sprit|sprite|spirrit)[ -]+(?:toots?|rooots?|rot(?:s)?|root(?:s)?)\b/g, 'spirit root').replace(/^(?:please[, ]+|i (?:want to |will |would like to )?|let's )+/, '');
   m = m.replace(/^(?:quietly|carefully|slowly|gently)\s+/, '');
   const is = (type, action) => ({type, action, text: m, deferred: Boolean(deferred)});
   if (/^(?:(?:can|could|would) (?:i|you|we)\s+)?(?:(?:reset|restart)(?: (?:my |the |this )?(?:game|campaign|story|adventure|playthrough)\b|[.!? ]*$)|start over\b|start (?:a )?(?:new|fresh) (?:game|campaign|playthrough)\b)/.test(m) && !/\b(?:don't|do not|never|without)\b/.test(m)) return is('restart');
@@ -18,8 +18,9 @@ export function interpret(message) {
   if (/^(?:where (?:can|could) i go|what now|what would you do|what can i do)\b/.test(m)) return is('advice');
   if (/\b(?:only if|unless|if i|if we|maybe i should)\b/.test(text) && !dialogue.test(m)) return is('question');
   if (/^(?:follow|go|walk|head|approach)\s+.+\s+(?:and|to)\s+(?:ask|talk|speak|tell)\b/.test(m)) return is('dialogue');
-  if (dialogue.test(m)) return is('dialogue');
+  if (/^(?:my )?(?:spirit root|root grade|root elements?)[.!? ]*$/.test(m)) return is('question');
   if (/^(?:show (?:me )?(?:my )?(?:clues|evidence)|clue log)\b/.test(m)) return is('question');
+  if (dialogue.test(m)) return is('dialogue');
   if (text.includes('?') || /^(?:who|what|where|when|why|how|can|could|would|should|is|are|do|does|did|if|suppose|imagine|hypothetically)\b/.test(text)) return is('question');
   if (/^(?:try to )?(?:cultivate|meditate|train|practice cultivation)\b/.test(m)) return is('action', 'train');
   if (/^(?:rest|sleep|recover|take a break)\b/.test(m)) return is('action', 'rest');

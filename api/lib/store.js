@@ -27,11 +27,22 @@ export function vault(key) {
 
 // Compare and update campaign state and its retry receipt in one atomic command.
 const commitScript = `
+if redis.call('HGET', KEYS[1], 'deleted') then return 0 end
 local existing = redis.call('HGET', KEYS[1], ARGV[3])
 if existing then return 0 end
 local revision = redis.call('HGET', KEYS[1], 'revision') or '-1'
 if revision ~= ARGV[1] then return 0 end
 redis.call('HSET', KEYS[1], 'revision', ARGV[2], 'record', ARGV[4], ARGV[3], ARGV[5])
+return 1
+`;
+
+const eraseScript = `
+if redis.call('HGET', KEYS[1], 'deleted') then return 1 end
+local revision = redis.call('HGET', KEYS[1], 'revision')
+if not revision then return -1 end
+if revision ~= ARGV[1] then return 0 end
+redis.call('DEL', KEYS[1])
+redis.call('HSET', KEYS[1], 'deleted', '1')
 return 1
 `;
 
@@ -50,8 +61,11 @@ export function redisStore(url, token) {
   const key = id => 'irm:v1:' + id;
   return {
     async read(id, request = 'load') {
-      const [record, receipt] = await run(['HMGET', key(id), 'record', 'request:' + request]);
-      return {record, receipt};
+      const [record, receipt, deleted] = await run(['HMGET', key(id), 'record', 'request:' + request, 'deleted']);
+      return {record, receipt, ...((deleted === '1' || deleted === 1) ? {deleted:true} : {})};
+    },
+    async erase(id, revision) {
+      return await run(['EVAL', eraseScript, '1', key(id), String(revision)]);
     },
     async commit(id, revision, request, record, receipt) {
       return await run(['EVAL', commitScript, '1', key(id), String(revision), String(revision + 1),

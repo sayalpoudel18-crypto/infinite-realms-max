@@ -7,6 +7,9 @@ import {worlds} from '../public/worlds.js';
 import {byPreset, CUSTOM_GENRES, buildCustomWorld, publicAdventure} from './lib/custom.js';
 import {startAdventure, adventureOptions, resolveAdventure} from './lib/adventure.js';
 import {authored} from './lib/authored.js';
+import {rootProfile} from './lib/spirit-roots.js';
+import {rememberOrRecall} from './lib/character-memory.js';
+import {cultivationProfile,resolveCultivation} from './lib/cultivation.js';
 import {HTML} from './lib/ui.js';
 
 const maxBody = 16_384;
@@ -48,15 +51,20 @@ function view(world, session) {
   const story = state.storyModel === 'authored-v1' ? authored[world.id] : world;
   const options = story.custom || story.authored ? adventureOptions(story, state) : suggestions(story, state);
   const label = story.authored ? story.locations[state.location].name : state.location;
-  return {state: {...state, location: label}, revision, turns, director: {options, recommendedNext: options[0]}};
+  const root=rootProfile(story,state);
+  return {state: {...state, location: label, ...(root ? {spiritRoot:root,cultivation:cultivationProfile(story,state)} : {})}, revision, turns, director: {options, recommendedNext: options[0]}};
 
 }
 
 async function campaign(res, body, store, encryption) {
+  if (typeof body.world !== 'string') return json(res,400,{error:'Invalid campaign request'});
   let world;
   if (typeof body.world === 'string' && /^c-[a-f0-9]{32}$/.test(body.world) && body.custom) {
     const generated = buildCustomWorld(body.custom);
     if (generated.id === body.world) world = generated;
+  } else if (body.world === 'h-dual') {
+    world = {...worlds.find(w => w.id === 'h'), variant:'dual', title:'Path of the Twin Current',
+      premise:'You return seven years into the past. Your spirit root is Fire and Water, Normal Grade. When both elements awaken at once, steam rolls across the testing pillar. Lin reaches for a prism. You have three days to change what happens here.'};
   } else if (body.world === 'h-fire') {
     world = {...worlds.find(w => w.id === 'h'), variant: 'fire', title: 'Path of the Sunheart',
       premise: 'You return seven years into the past as an Outer Sect disciple. A red-gold flame bends inward around your hand during the spirit-root examination. Examiner Lin goes quiet. You remember that a murder three days from now once split the sect.'};
@@ -65,18 +73,29 @@ async function campaign(res, body, store, encryption) {
     world = worlds.find(w => w.id === publicId) ?? (Object.hasOwn(byPreset, body.world) ? byPreset[body.world] : undefined);
   }
   const {key} = body;
-  if (!world || !validKey(key) || !['open', 'story'].includes(body.operation)) {
+  if (!world || !validKey(key) || !['open', 'story','delete'].includes(body.operation)) {
     return json(res, 400, {error: 'Invalid campaign request'});
   }
-  const fullCopy = body.world === world.id + '-full' || world.variant === 'fire';
+  const fullCopy = body.world === world.id + '-full' || ['fire','dual'].includes(world.variant);
   const id = digest((fullCopy ? body.world : world.id) + ':' + key);
   const opening = body.operation === 'open';
   const {message, revision, requestId} = body;
+  if (body.operation === 'delete') {
+    if (body.confirmation !== 'DELETE' || !Number.isSafeInteger(revision) || revision < 0) {
+      return json(res,400,{error:'Type DELETE and confirm this playthrough first.'});
+    }
+    const erased = await store.erase(id,revision);
+    if (erased === 1) return json(res,200,{deleted:true});
+    if (erased === -1) return json(res,404,{error:'This campaign was not found.'});
+    return json(res,409,{error:'This campaign changed in another tab. Reload it before deciding to delete.'});
+  }
+  const deletedCampaign = () => json(res,410,{error:'This playthrough was deleted. Start a fresh playthrough to continue.',deleted:true});
   if (!opening && (!validRequest(requestId) || !Number.isSafeInteger(revision) || revision < 0 ||
       typeof message !== 'string' || !message.trim() || message.length > 2500)) {
     return json(res, 400, {error: 'Invalid story request'});
   }
   const loaded = await store.read(id, opening ? 'create' : requestId);
+  if (loaded.deleted) return deletedCampaign();
   let session;
   if (loaded.record) {
     session = encryption.open(id, loaded.record);
@@ -85,6 +104,7 @@ async function campaign(res, body, store, encryption) {
     session = {...(authoredWorld ? startAdventure(authoredWorld) : world.custom ? startAdventure(world) : newCampaign(world)), revision: 0};
     if (!await store.commit(id, -1, 'create', encryption.seal(id, session), '{}')) {
       const winner = await store.read(id);
+      if (winner.deleted) return deletedCampaign();
       if (!winner.record) throw Error('Campaign creation failed');
       session = encryption.open(id, winner.record);
     }
@@ -110,14 +130,15 @@ async function campaign(res, body, store, encryption) {
   const intent = interpret(message);
   const story = session.state.storyModel === 'authored-v1' ? authored[world.id] : world;
   const recap = /^(?:recap(?: (?:the|my) story)?|summarize (?:my|the) (?:story|adventure)|what (?:has happened|happened) so far)[.!? ]*$/.test(intent.text);
-  const result = recap ? {narration: session.state.memory.length
+  const memoryReply = recap ? null : rememberOrRecall(story, session.state, intent, message);
+  const result = memoryReply || (recap ? null : resolveCultivation(story,session.state,intent)) || (recap ? {narration: session.state.memory.length
       ? '**Story so far**\n\n' + session.state.memory.slice(-6).map(m => '• Turn ' + m.turn + ': ' + m.text).join('\n')
       : 'Your story has just started. ' + world.premise,
     resolved: false} : story.custom || story.authored
     ? intent.type === 'restart'
       ? {narration: 'You can start separately without erasing this story. Use **Start a separate run** below.', resolved: false, launch: 'restart'}
       : resolveAdventure(story, session, intent)
-    : resolve(story, session, intent);
+    : resolve(story, session, intent));
   if (intent.deferred) result.narration += '\n\nI handled the first part. Send the next action separately.';
   const {state} = session;
   if (result.resolved) {
@@ -132,6 +153,7 @@ async function campaign(res, body, store, encryption) {
     return json(res, 200, {...view(world, session), ...response});
   }
   const winner = await store.read(id, requestId);
+  if (winner.deleted) return deletedCampaign();
   const current = encryption.open(id, winner.record);
   return winner.receipt ? duplicate(current, winner.receipt) : conflict(current);
 }
@@ -157,7 +179,7 @@ export function createHandler({store, key} = {}) {
     const vaultKey = key ?? process.env.IR_VAULT_KEY ?? process.env.IR_GM_KEY;
     if (route === 'home' || route === 'health') {
       if (req.method !== 'GET') return json(res, 405, {error: 'Method not allowed'});
-      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.12', ai: narrationMode,
+      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.13', ai: narrationMode,
         storageConfigured: Boolean(store || (redisUrl?.startsWith('https://') && redisToken && validKey(vaultKey?.toLowerCase())))});
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'");
@@ -167,13 +189,13 @@ export function createHandler({store, key} = {}) {
       return json(res, 200, {genres: CUSTOM_GENRES, worlds: Object.values(byPreset).map(publicAdventure)});
     }
     if (!['story', 'campaign', 'roll', 'adventures'].includes(route)) return json(res, 404, {error: 'Unknown route'});
-    if (req.method !== 'POST') return json(res, 405, {error: 'Method not allowed'});
+    if (req.method !== 'POST' && !(route === 'campaign' && req.method === 'DELETE')) return json(res, 405, {error: 'Method not allowed'});
     try {
       const body = await readBody(req);
       if (route === 'roll') return roll(res, body);
       if (route === 'adventures') return json(res, 200, publicAdventure(buildCustomWorld(body)));
       if ('state' in body || 'campaign' in body || 'recentTurns' in body) return json(res, 400, {error: 'Campaign state is managed by the server'});
-      return await campaign(res, {...body, operation: route === 'story' ? 'story' : 'open'},
+      return await campaign(res, {...body, operation: req.method === 'DELETE' ? 'delete' : route === 'story' ? 'story' : 'open'},
         store ?? redisStore(redisUrl, redisToken),
         vault(vaultKey));
     } catch (error) {

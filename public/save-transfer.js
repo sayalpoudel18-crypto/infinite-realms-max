@@ -5,7 +5,7 @@ const decoder = new TextDecoder('utf-8', {fatal: true});
 const aad = utf8.encode(type + ':v' + version);
 const to64 = bytes => btoa(String.fromCharCode(...bytes));
 const from64 = str => Uint8Array.from(atob(str), c => c.charCodeAt(0));
-const gameId = /^(?:[htnvas]|[tnvas]-full|h-fire|p(?:[1-9]|1[0-4])|c-[a-f0-9]{32})$/;
+const gameId = /^(?:[htnvas]|[tnvas]-full|h-fire|h-dual|p(?:[1-9]|1[0-4])|c-[a-f0-9]{32})$/;
 const capability = /^[a-f0-9]{64}$/;
 export const backupLimit = 20_000;
 
