@@ -10,6 +10,7 @@ import {authored} from '../lib/authored.js';
 import {rootProfile} from '../lib/spirit-roots.js';
 import {rememberOrRecall} from '../lib/character-memory.js';
 import {cultivationProfile,resolveCultivation} from '../lib/cultivation.js';
+import {resolveRootLead} from '../lib/chapter-two.js';
 import {HTML} from '../lib/ui.js';
 
 const maxBody = 16_384;
@@ -134,7 +135,7 @@ async function campaign(res, body, store, encryption) {
   const story = session.state.storyModel === 'authored-v1' ? authored[world.id] : world;
   const recap = /^(?:recap(?: (?:the|my) story)?|summarize (?:my|the) (?:story|adventure)|what (?:has happened|happened) so far)[.!? ]*$/.test(intent.text);
   const memoryReply = recap ? null : rememberOrRecall(story, session.state, intent, message);
-  const result = memoryReply || (recap ? null : resolveCultivation(story,session.state,intent)) || (recap ? {narration: session.state.memory.length
+  const result = memoryReply || (recap ? null : (resolveRootLead(story,session.state,intent) || resolveCultivation(story,session.state,intent))) || (recap ? {narration: session.state.memory.length
       ? '**Story so far**\n\n' + session.state.memory.slice(-6).map(m => '• Turn ' + m.turn + ': ' + m.text).join('\n')
       : 'Your story has just started. ' + world.premise,
     resolved: false} : story.custom || story.authored
@@ -182,7 +183,7 @@ export function createHandler({store, key} = {}) {
     const vaultKey = key ?? process.env.IR_VAULT_KEY ?? process.env.IR_GM_KEY;
     if (route === 'home' || route === 'health') {
       if (req.method !== 'GET') return json(res, 405, {error: 'Method not allowed'});
-      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.13', ai: narrationMode,
+      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.14', ai: narrationMode,
         storageConfigured: Boolean(store || (redisUrl?.startsWith('https://') && redisToken && validKey(vaultKey?.toLowerCase())))});
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'");

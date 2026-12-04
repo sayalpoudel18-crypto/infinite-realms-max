@@ -776,3 +776,63 @@ test('Wood healing and practice mastery are real and resource-bounded', async ()
   assert.equal(resolveCultivation(world,state,{text:'use vital bloom',type:'unclear'}).resolved,false);
   assert.deepEqual(state.stats,before);
 });
+
+test('all four cultivation paths uncover distinct, optional evidence and honor actual choices', async () => {
+  const setup=['Inspect the pillar','Inspect the prism','Go to Sect Archive','Read folio seven','Go to the Testing Plaza',
+    'Enter the Sealed Chamber','Inspect the chamber seal','Go to the Testing Plaza','Tell Examiner Lin about the murder plan'];
+  const paths=[
+    ['h-fire','Sect Archive','Ember Thread','wax seal',12,/stamped twice/],
+    ['h-wood','Sect Archive','Vital Bloom','pulp scrap',9,/Paper fibers/],
+    ['h-dual','Bell Tower','Stillwater Veil','bell mark',10,/chalk mark/],
+    ['h','Bell Tower','Hollow Draw','silent knot',0,/Qi imprint/],
+  ];
+  for (const [world,where,skill,target,qi,proof] of paths) {
+    const identity={world,key:key()};
+    let current=(await post('/api/campaign',identity)).data;
+    const send=async message=>{
+      const result=await post('/api/story',{...identity,revision:current.revision,requestId:requestId(),message});
+      assert.equal(result.status,200,message);
+      return current=result.data;
+    };
+    const command='Use '+skill+' on the '+target;
+    await send(command);
+    assert.equal(current.state.turn,0);
+    for (const message of setup) await send(message);
+    if (world==='h') {
+      for(let i=0; current.state.progression.level<2 && i<15;i++) await send(i%3===2?'Rest':'Cultivate');
+      assert.ok(current.state.progression.level>=2);
+    }
+    await send('Rest');
+    await send('Cultivate');
+    await send('Read Wen Ruo’s sealed letter');
+    assert.ok(current.state.chapterTwo);
+    await send(command);
+    assert.match(current.narration,new RegExp('That clue is at the '+where));
+    await send('Go to '+where);
+    assert.ok(current.director.options.includes(command),JSON.stringify(current.director));
+    if (current.state.stats.qi<qi) { await send('Use Still Breath'); await send('Use Still Breath'); }
+    const {turn,stats}=current.state;
+    await send(command+'?');
+    assert.equal(current.state.turn,turn);
+    assert.equal(current.state.stats.qi,stats.qi);
+    assert.equal(current.state.chapterTwo.evidence.rootLead,undefined);
+    await send(command);
+    assert.equal(current.state.turn,turn+1,world+": "+current.narration);
+    assert.equal(current.state.stats.qi,stats.qi-qi);
+    assert.match(current.state.chapterTwo.evidence.rootLead,proof);
+    assert.equal(current.state.techniqueMastery[skill],1);
+    await send(command);
+    assert.equal(current.state.turn,turn+1,world+": "+current.narration);
+    assert.equal(current.state.stats.xp,stats.xp+1);
+    await send('Go to Sect Archive');
+    await send('Compare the night ledger');
+    await send('Go to Rain Court');
+    await send('Make a deal with Sui to open the south gate');
+    assert.equal(current.state.chapterTwo.ending,null,'a magic clue is not a signed order');
+    await send('Publish the evidence in Rain Court');
+    assert.match(current.narration,/technique’s finding/);
+    const restored=(await post('/api/campaign',identity)).data;
+    assert.match(restored.state.chapterTwo.evidence.rootLead,proof);
+    assert.equal(restored.state.chapterTwo.ending.title,'A Bell for Everyone');
+  }
+});
