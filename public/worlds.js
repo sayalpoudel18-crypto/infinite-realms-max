@@ -7,7 +7,7 @@ export const worlds = [
     genres: ["Cultivation","Regression","Academy","Mystery"],
     setting: "Azure Sect — Testing Plaza",
     playerName: "Sayal",
-    premise: "You return seven years into the past as an Outer Sect disciple. During your spirit-root examination, the ancient testing pillar goes completely dark—and you remember that a murder three days from now once triggered the sect civil war.",
+    premise: "Your friend Jae died at the third bell. Seven years later, you wake up on the day of your spirit-root exam, with Jae beside you and three nights to change what happens.",
     rules: "Power must be earned. Fixed mystery truth. NPCs know only what they learn.",
   },
   {

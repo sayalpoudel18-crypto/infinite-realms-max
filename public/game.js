@@ -65,6 +65,8 @@ function cover(w) {
 const shortChoices = {
   'Investigate my spirit roots': 'Test my spirit root',
   'Ask Examiner Lin about the evidence': 'Ask Lin',
+  'Warn Jae about the third bell': 'Warn Jae',
+  'Ask Jae to check the watch roster': 'Check Jae’s roster',
   'Ask Examiner Lin why the test matters': 'Ask Lin why',
   'Read Wen Ruo’s sealed letter': 'Read the letter',
   'Read folio seven': 'Read folio seven',
@@ -452,7 +454,7 @@ function render() {
   }
   const {state: s, turns, director} = data;
   const a = s.stats;
-  const evidence = [...s.clues, ...Object.values(s.chapterTwo?.evidence ?? {})];
+  const evidence = [...s.clues, ...Object.values(s.chapterTwo?.evidence ?? {}), ...(s.chapterThree?.record ? [s.chapterThree.record] : [])];
   const share = publicWorldLink(w.serverId ?? w.id);
   $('app').innerHTML = `<div class="game"><section class="story"><div class="head">
     <button id="back" class="btn" aria-label="Back to worlds">←</button>

@@ -894,3 +894,50 @@ test('Chapter III preserves the previous decision and offers six persistent path
     assert.equal(restored.state.chapterThree.ending.title,title);
   }
 });
+
+test('the rewritten opener gives saved choices, real follow-through, and honest clue actions', async () => {
+  for (const [path,command,ending,chapterTwo] of [
+    ['warning','I warn Jae that he dies in three nights',/spare watch token/,/volunteered to stand/],
+    ['roster','Ask Jae to check the watch roster',/grounds to order an audit/,/confirming Lin’s audit/],
+  ]) {
+    const campaign=key();
+    let current=(await open(campaign)).data;
+    const send=async message=>{
+      const r=await story(campaign,current.revision,message);
+      assert.equal(r.status,200,message);
+      return current=r.data;
+    };
+    assert.match(current.turns[0].text,/stealing the last sweet bun.*grave.*third bell/s);
+    assert.ok(current.director.options.includes('Warn Jae about the third bell'));
+    await send('Look around');
+    await send('What do I remember in the future?');
+    assert.match(current.narration,/not the same as having proof/);
+    await send('Would it help to warn Jae about the third bell?');
+    assert.equal(current.state.turn,0);
+    assert.equal(current.state.openingChoice,undefined);
+    await send(command);
+    assert.equal(current.state.turn,1);
+    assert.equal(current.state.openingChoice,path);
+    current=(await open(campaign)).data;
+    await send('Ask Jae about the roster');
+    assert.equal(current.state.turn,1);
+    assert.equal(current.state.openingChoice,path);
+    await send('Inspect the prism');
+    assert.equal(current.state.clues.length,0);
+    await send('Inspect the pillar');
+    await send('Inspect the pillar');
+    assert.equal(current.state.clues.length,1);
+    await send('Inspect the prism');
+    await send('Inspect the prism');
+    assert.equal(current.state.clues.length,2);
+    for (const msg of ['Go to Sect Archive','Read folio seven','Go to Testing Plaza','Enter the Sealed Chamber',
+      'Inspect the chamber seal','Go to Testing Plaza','Tell Lin about the murder plan']) await send(msg);
+    assert.match(current.narration,ending);
+    assert.equal(current.state.quests.find(q=>q.title==='The chamber beneath the plaza').status,'completed');
+    if (path==='warning') assert.ok(current.state.inventory.some(x=>x.name==='Jae’s watch token'));
+    else assert.ok(current.state.npcKnowledge['Examiner Lin'].includes('ordered-roster-audit'));
+    await send('Read Wen Ruo’s sealed letter');
+    assert.match(current.narration,chapterTwo);
+    assert.equal((await open(campaign)).data.state.openingChoice,path);
+  }
+});
