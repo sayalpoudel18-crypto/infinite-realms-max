@@ -49,3 +49,5 @@ body{background:#10100f;color:var(--t);font-family:var(--serif)}
 .game-tools #confirm-delete{display:block;width:100%;min-height:44px;margin:5px 0 8px;padding:7px 9px;color:var(--t);background:#1d1c18;border:1px solid var(--l);border-radius:8px;font:16px var(--sans)}#root-options .btn{margin:4px 4px 4px 0}#delete-status{color:#f3c498}
 
 .technique{border-top:1px solid var(--l);padding:9px 0}.technique p{margin:4px 0 7px}
+
+.pending-preview{margin:0 0 6px;overflow-wrap:anywhere}.rejected-draft:not(:empty){margin-top:6px}@media(max-width:600px){.composer .cbar{grid-template-columns:repeat(4,minmax(0,1fr))}}

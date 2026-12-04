@@ -436,6 +436,46 @@ function bindArchive(world) {
   };
 }
 
+// Keep the real textarea mounted through turn updates. Recreating it closes the
+// mobile keyboard and can discard Safari's in-progress edit or selection.
+const composerOwners = new WeakMap();
+const compositionBound = new WeakSet();
+function paintStory(game, markup) {
+  const app = $('app');
+  const composer = app.querySelector('.composer');
+  if (!composer || composerOwners.get(composer) !== game) {
+    app.innerHTML = markup;
+    composerOwners.set(app.querySelector('.composer'), game);
+    return;
+  }
+  const fresh = document.createElement('template');
+  fresh.innerHTML = markup;
+  const next = fresh.content.querySelector('.composer');
+  const story = composer.parentElement;
+  while (story.firstElementChild !== composer) story.firstElementChild.remove();
+  for (const part of [...next.parentElement.children]) {
+    if (part === next) break;
+    composer.before(part);
+  }
+  // Refresh status and buttons, but leave Safari's actual input element alone.
+  const field = composer.querySelector('textarea');
+  const replacement = next.querySelector('textarea');
+  field.disabled = replacement.disabled;
+  composer.querySelector('.composer-status').replaceWith(next.querySelector('.composer-status'));
+  composer.querySelector('.cbar').replaceWith(next.querySelector('.cbar'));
+  composer.querySelector('.rejected-draft').replaceWith(next.querySelector('.rejected-draft'));
+  app.querySelector('.game-tools').replaceWith(fresh.content.querySelector('.game-tools'));
+}
+function composerField(game) {
+  const field = $('msg');
+  return field && composerOwners.get(field.closest('.composer')) === game ? field : null;
+}
+function setDraft(game, value) {
+  game.draft = value;
+  const field = composerField(game);
+  if (field && field.value !== value) field.value = value;
+}
+
 function render() {
   const game = current;
   if (!game) return;
@@ -448,7 +488,7 @@ function render() {
     if ($('reload')) $('reload').onclick = () => play(w.id);
     if ($('start-after-delete')) $('start-after-delete').onclick = () => {
       try { localStorage.removeItem(keyName(w.id)); } catch { storageWarning('Could not clear the old key on this device.'); return; }
-      game.key = null; game.deleted = false; play(w.id);
+      game.key = null; game.deleted = false; game.draft = ''; game.rejected = []; play(w.id);
     };
     return;
   }
@@ -456,17 +496,19 @@ function render() {
   const a = s.stats;
   const evidence = [...s.clues, ...Object.values(s.chapterTwo?.evidence ?? {}), ...(s.chapterThree?.record ? [s.chapterThree.record] : [])];
   const share = publicWorldLink(w.serverId ?? w.id);
-  $('app').innerHTML = `<div class="game"><section class="story"><div class="head">
+  paintStory(game, `<div class="game"><section class="story"><div class="head">
     <button id="back" class="btn" aria-label="Back to worlds">←</button>
     <div class="story-title"><b>${esc(w.title)}</b><div class="sub">${esc(w.genre)} · ${esc(s.location)} · Turn ${s.turn}</div></div>
     <button type="button" class="btn menu-toggle" id="game-menu" aria-expanded="${game.menuOpen ? 'true' : 'false'}" aria-controls="game-tools">Game menu</button></div>
     <div id="feed" class="feed" role="log">${turns.map(t => `<div class="turn ${t.who === 'gm' ? 'gm' : 'you'}"><div class="who">${t.who === 'gm' ? 'Game Master' : 'You'}</div>${fmt(t.text)}</div>`).join('')}</div>
     ${data.launch && ['fire','dual','wood','restart'].includes(data.launch) ? `<div class="sug"><button type="button" class="btn pri" id="start-separate" ${busy || pending ? 'disabled' : ''}>${data.launch === 'wood' ? 'Start a separate Wood-root run' : data.launch === 'dual' ? 'Start a separate Fire and Water run' : data.launch === 'fire' ? 'Start a separate fire-root run' : 'Start a separate run'}</button></div>` : ''}
     <div class="sug">${director.options.map(x => `<button class="pick" ${busy || pending ? 'disabled' : ''} data-v="${esc(x)}" aria-label="${esc(x)}">${esc(choiceLabel(x))}</button>`).join('')}</div>
-    <div class="composer">${message}<textarea id="msg" aria-label="Your message" ${game.loading ? 'disabled' : ''} maxlength="2500" placeholder="What do you do or say?">${esc(game.draft)}</textarea>
+    <div class="composer"><div class="composer-status">${message}${pending ? '<p class="muted pending-preview">Waiting for confirmation: '+esc(pending.message.slice(0,120))+(pending.message.length>120?'…':'')+'</p>' : ''}</div><textarea id="msg" aria-label="Your message" ${game.loading ? 'disabled' : ''} maxlength="2500" placeholder="What do you do or say?" autocomplete="off">${esc(game.draft)}</textarea>
     <div class="cbar"><button class="btn quick" data-v="Show me my stats" ${busy || pending ? 'disabled' : ''}>Stats</button>
     <button class="btn quick" data-v="What should I do next?" ${busy || pending ? 'disabled' : ''}>Advice</button>
-    <button id="send" class="btn pri send" ${busy ? 'disabled' : ''}>${busy ? 'Working…' : pending ? 'Retry send' : 'Send'}</button></div></div>
+    <button type="button" id="clear-msg" class="btn clear-msg" aria-label="Clear message">Clear</button>
+    <button id="send" class="btn pri send" ${busy ? 'disabled' : ''}>${busy ? 'Working…' : pending ? 'Retry send' : 'Send'}</button></div>
+    <div class="rejected-draft">${game.rejected?.length ? '<button type="button" id="restore-draft" class="btn">Restore unsent text ('+game.rejected.length+')</button>' : ''}</div></div>
     <div class="composer-hint">Enter to send · Shift + Enter for a new line</div>
     </section><aside id="game-tools" class="side game-tools${game.menuOpen ? ' menu-open' : ''}"><div class="tools-heading"><h2>Game menu</h2><button class="btn close-menu" type="button" id="close-menu">Close</button></div>
     <details class="panel" data-panel="character"${game.panels?.character ? ' open' : ''}><summary>Character</summary>
@@ -514,7 +556,7 @@ function render() {
       <button type="submit" class="btn" ${busy || pending ? 'disabled' : ''}>Delete playthrough</button><p id="delete-status" role="status"></p></form>
     </details>
     ${/^[tnvas]$/.test(w.id) && !s.storyModel ? '<div class="panel"><p class="muted">This is your original campaign. Its progress will be kept.</p><button id="expanded" class="btn">Play expanded story separately</button></div>' : ''}
-    ${archive(w.id)}</aside></div>`;
+    ${archive(w.id)}</aside></div>`);
   bindArchive(w.id);
   $('back').onclick = goToWorlds;
   if ($('start-separate')) $('start-separate').onclick = () => launchSeparately(game, data.launch);
@@ -596,10 +638,28 @@ function render() {
   }
   if ($('expanded')) $('expanded').onclick = () => play(w.id + '-full');
   $('feed').scrollTop = $('feed').scrollHeight;
-  $('msg').oninput = event => { game.draft = event.target.value; };
+  const field = $('msg');
+  field.oninput = event => { game.draft = event.target.value; };
+  if (!compositionBound.has(field)) {
+    field.addEventListener('compositionstart', () => { game.composing = true; });
+    field.addEventListener('compositionend', () => { game.composing = false; game.draft = field.value; });
+    field.addEventListener('blur', () => { game.composing = false; });
+    compositionBound.add(field);
+  }
   $('send').onclick = () => send(game);
-  $('msg').onkeydown = event => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+  $('clear-msg').onclick = () => { setDraft(game, ''); field.focus(); };
+  if ($('restore-draft')) $('restore-draft').onclick = () => {
+    if (field.value.trim()) {
+      game.error = 'Clear or send your current draft before restoring unsent text.';
+    } else {
+      setDraft(game, game.rejected.shift());
+      game.error = '';
+    }
+    render();
+    field.focus();
+  };
+  field.onkeydown = event => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && !game.composing && event.keyCode !== 229) {
       event.preventDefault();
       send(game);
     }
@@ -611,7 +671,7 @@ function render() {
   };
   for (const button of document.querySelectorAll('.pick')) button.onclick = () => {
     if ($('choice-mode').value === 'tap') return send(game, button.dataset.v);
-    game.draft = $('msg').value = button.dataset.v;
+    setDraft(game, button.dataset.v);
     $('msg').focus();
   };
   for (const button of document.querySelectorAll('.technique-action')) button.onclick = () => {
@@ -636,7 +696,6 @@ async function submit(game, request) {
     const {status, result} = await api('/api/story', {...request, custom: game.w.custom});
     if (status === 200) {
       game.data = result;
-      if (game.draft === request.message) game.draft = '';
       remember(game, null);
       return;
     }
@@ -649,7 +708,11 @@ async function submit(game, request) {
     }
     if (status === 409 || status === 400 || status === 413) {
       if (result.state) game.data = result;
-      game.draft ||= request.message;
+      if (request.fromComposer !== false) {
+        const currentDraft = composerField(game)?.value ?? game.draft;
+        if (!currentDraft && !game.composing) setDraft(game, request.message);
+        else if (currentDraft !== request.message) (game.rejected ??= []).push(request.message);
+      }
       remember(game, null);
     }
     game.error = result.error;
@@ -660,10 +723,16 @@ async function submit(game, request) {
 
 async function send(game, quickMessage) {
   if (game.busy) return;
-  const message = (quickMessage || game.draft).trim();
-  if (!game.pending && !message) return;
-  if (!game.pending) remember(game, {world: game.w.serverId ?? game.w.id, key: game.key, message,
-    revision: game.data.revision, requestId: hex(16)});
+  if (!game.pending) {
+    const fromComposer = quickMessage === undefined;
+    if (fromComposer && game.composing) return;
+    const message = (fromComposer ? (composerField(game)?.value ?? game.draft) : quickMessage).trim();
+    if (!message) return;
+    remember(game, {world: game.w.serverId ?? game.w.id, key: game.key, message, fromComposer,
+      revision: game.data.revision, requestId: hex(16)});
+    // Only consume the draft the player actually sent, including its whitespace.
+    if (fromComposer) setDraft(game, '');
+  }
   game.busy = true;
   game.error = '';
   render();
