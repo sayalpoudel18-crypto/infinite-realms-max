@@ -941,3 +941,40 @@ test('the rewritten opener gives saved choices, real follow-through, and honest 
     assert.equal((await open(campaign)).data.state.openingChoice,path);
   }
 });
+
+test('Jae can choose to testify after you share the order, including through reload', async () => {
+  for (const share of [true, false]) {
+    const campaign=key();
+    let current=(await open(campaign)).data;
+    const send=async text=>{
+      const r=await story(campaign,current.revision,text);
+      assert.equal(r.status,200,text);
+      return current=r.data;
+    };
+    await send('Show Jae the signed order');
+    assert.match(current.narration,/haven’t found that order/);
+    assert.equal(current.state.turn,0);
+    for (const text of ['Warn Jae about the third bell','Inspect the pillar','Inspect the prism',
+      'Go to Sect Archive','Read folio seven','Go to Testing Plaza','Enter the Sealed Chamber',
+      'Inspect the chamber seal','Go to Testing Plaza']) await send(text);
+    assert.ok(current.director.options.includes('Show Jae the signed order'));
+    const turn=current.state.turn;
+    await send('What if I show Jae the signed order?');
+    assert.equal(current.state.turn,turn);
+    assert.ok(!current.state.npcKnowledge['Guard Jae'].includes('named-roster-witness'));
+    if (share) {
+      await send('I quietly show Jae the signed order');
+      assert.match(current.narration,/I was hoping you were wrong.*watched Ren’s clerk/s);
+      assert.equal(current.state.turn,turn+1);
+      current=(await open(campaign)).data;
+      await send('Show Jae the signed order');
+      assert.match(current.narration,/I’ll tell Lin myself/);
+      assert.equal(current.state.turn,turn+1);
+    }
+    await send('Tell Lin about the plan to murder Jae');
+    assert.equal(current.state.quests.find(q=>q.title==='The chamber beneath the plaza').status,'completed');
+    assert.equal(current.narration.includes('Put that in the record'),share);
+    await send('Read Wen Ruo’s sealed letter');
+    assert.equal(current.narration.includes('learn to spell it instead'),share);
+  }
+});

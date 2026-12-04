@@ -34,11 +34,19 @@ with sync_playwright() as pw:
     send('Inspect the pillar')
     assert len(send('Inspect the pillar')['state']['clues'])==1
     for line in ['Inspect the prism','Go to Sect Archive','Read folio seven','Go to Testing Plaza',
-                 'Enter the Sealed Chamber','Inspect the chamber seal','Go to Testing Plaza','Tell Lin about the murder plan']:
+                 'Enter the Sealed Chamber','Inspect the chamber seal','Go to Testing Plaza']:
         last=send(line)
+    assert send('Would Jae want to see the signed order?')['state']['npcKnowledge']['Guard Jae']==['third-bell-warning']
+    send('Show Jae the signed order',True)
+    expect(gm).to_contain_text('Jae offers to go with you')
+    page.reload()
+    expect(gm).to_contain_text('Jae offers to go with you')
+    last=send('Tell Lin about the plan to murder Jae')
+    expect(gm).to_contain_text('Put that in the record')
     assert 'Jae’s watch token' in [i['name'] for i in last['state']['inventory']]
     send('Read Wen Ruo’s sealed letter')
     expect(gm).to_contain_text('volunteered to stand')
+    expect(gm).to_contain_text('learn to spell it instead')
     assert not errors,errors
     device.close()
     browser.close()
