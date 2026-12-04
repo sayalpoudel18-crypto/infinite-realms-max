@@ -836,3 +836,61 @@ test('all four cultivation paths uncover distinct, optional evidence and honor a
     assert.equal(restored.state.chapterTwo.ending.title,'A Bell for Everyone');
   }
 });
+
+test('Chapter III preserves the previous decision and offers six persistent paths', async () => {
+  const setup=['Inspect the pillar','Inspect the prism','Go to Sect Archive','Read folio seven','Go to the Testing Plaza',
+    'Enter the Sealed Chamber','Inspect the chamber seal','Go to the Testing Plaza','Tell Examiner Lin about the murder plan',
+    'Read Wen Ruo’s sealed letter','Go to Sect Archive','Compare the night ledger','Go to Bell Tower','Ask Mei about the bell order'];
+  const routes=[
+    ['public','Go to Rain Court','Publish the evidence in Rain Court','Lantern Steps','Wen','Ask Wen for the missing names',/Three accounts/],
+    ['inquiry','Go to Testing Plaza','Give Lin the evidence for a private inquiry','Seal Room','Lin','Check Lin’s second seal',/second seal matches/],
+    ['bargain','Go to Rain Court','Make a deal with Sui to open the south gate','Wayside Shelter','Mei','Ask Mei for the gate tally',/second keeper never signed in/],
+  ];
+  for(const [path,travel,endTwo,place,npc,lead,proof] of routes) for(const postPublic of [true,false]) {
+    const campaign=key();
+    let current=(await open(campaign)).data;
+    const send=async msg=>{
+      const r=await story(campaign,current.revision,msg);
+      assert.equal(r.status,200,msg); return current=r.data;
+    };
+    for(const msg of [...setup,travel,endTwo]) await send(msg);
+    assert.equal(current.state.chapterTwo.ending.id,path);
+    assert.ok(current.director.options.includes('Continue to Chapter III'));
+    current=(await open(campaign)).data;
+    await send('Continue to Chapter III');
+    assert.equal(current.state.location,place);
+    assert.match(current.narration,/The Names We Keep/);
+    assert.ok(current.director.options.includes(lead));
+    const t=current.state.turn;
+    await send('Go to the South Gate');
+    await send('Post the shared record');
+    await send(lead+'?');
+    assert.equal(current.state.turn,t);
+    assert.equal(current.state.chapterThree.record,null);
+    await send('Tell '+npc+' my name is Arin');
+    assert.match(current.narration,/Arin.*remember/);
+    await send(lead);
+    assert.match(current.state.chapterThree.record,proof);
+    const xp=current.state.stats.xp;
+    await send(lead);
+    assert.equal(current.state.stats.xp,xp);
+    await send('Go to the South Gate');
+    const before=current.state.turn;
+    await send('Post the shared record?');
+    assert.equal(current.state.turn,before);
+    assert.equal(current.state.chapterThree.ending,null);
+    const factions=Object.fromEntries(current.state.factions.map(f=>[f.name,f.standing]));
+    await send(postPublic?'Post the shared record':'Seal the shared record');
+    const title=postPublic?'On the Public Board':'Under Two Keys';
+    assert.equal(current.state.chapterThree.ending.title,title);
+    assert.equal(current.state.stats.xp,xp+4);
+    assert.equal(current.state.factions.find(f=>f.name==='Outer Disciples').standing,factions['Outer Disciples']+(postPublic?2:-1));
+    assert.equal(current.state.factions.find(f=>f.name==='Inner Council').standing,factions['Inner Council']+(postPublic?-1:2));
+    await send(postPublic?'Seal the shared record':'Post the shared record');
+    assert.equal(current.state.turn,before+1);
+    const restored=(await open(campaign)).data;
+    assert.equal(restored.state.chapterTwo.ending.id,path);
+    assert.match(restored.state.chapterThree.record,proof);
+    assert.equal(restored.state.chapterThree.ending.title,title);
+  }
+});
