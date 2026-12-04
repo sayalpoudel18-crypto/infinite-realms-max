@@ -47,6 +47,7 @@ with sync_playwright() as pw:
     expect(gm).to_contain_text('chalk mark for holding the bell')
     page.reload()
     button('Continue Path of the Twin Current').click()
+    expect(gm).to_contain_text('chalk mark for holding the bell')
     say('Review the chapter evidence')
     expect(gm).to_contain_text('chalk mark for holding the bell')
     say('Go to the Sect Archive')
