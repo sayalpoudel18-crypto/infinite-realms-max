@@ -51,12 +51,54 @@ const scenes = {
   },
 };
 
+const fireScene = {
+  ...scenes.h,
+  evidence: [
+    'The testing pillar turns black at the edges, then a red-gold flame folds inward across the star-shaped fracture. Lin moves the next disciple back and reaches for a spirit-jade prism.',
+    'The prism holds steady for three breaths. On the fourth, a red-gold flame warms the jade from within. Lin points you to folio seven in the Sect Archive.',
+    'Folio seven calls it the Sunheart root, a rare fire affinity. It stores heat instead of throwing it off. Its last bearer kept watch over a sealed chamber beneath the plaza.',
+  ],
+  truth: 'Sunheart root. Ren plans the murder beneath the plaza to open the sealed chamber.',
+  reply: '“A bright flame would be easy to name,” Lin says. “A fire that turns inward is rarer. Let me see what happens to the prism.”',
+};
+const sceneFor = world => world.variant === 'fire' ? fireScene : scenes[world.id];
+const rootLabel = world => world.variant === 'fire' ? 'Sunheart' : 'Hollow Star';
+const rootReading = (world, count) => {
+  if (world.variant === 'fire') return [
+    'This is the fire-root path, but Lin has not finished the examination. Inspect the pillar to see how your Qi reacts.',
+    'The pillar showed a fire affinity, but the diagnostic is incomplete. Let Lin compare it with the spirit-jade prism.',
+    'Your Qi heats the prism from inside instead of producing an ordinary flame. Lin points you to folio seven for the name.',
+    'Folio seven calls it the **Sunheart root**. It stores heat and can release it in bursts once you learn to control it.',
+  ][Math.min(count, 3)];
+  return [
+    'Your spirit root has not been identified yet. The pillar went dark during the examination. Start by inspecting it with Examiner Lin.',
+    'Your root is unusual, but the first test cannot identify it. The pillar absorbed your Qi instead of showing an element. Lin is beside you with a spirit-jade prism for a second test. You can ask him about it or inspect the prism.',
+    'Your root absorbs light and Qi, but its name is not confirmed yet. Lin found a matching description in folio seven at the Sect Archive. Read that entry to identify it.',
+    'Your spirit root is the **Hollow Star root**. Folio seven confirms it absorbs ambient Qi, which explains the dark pillar and prism.',
+  ][Math.min(count, 3)];
+};
+const linExplain = (world, count) => {
+  if (world.variant === 'fire') return [
+    'Lin studies the pillar. “It shouldn’t feel warm. Let’s see what your Qi does before we name it.”',
+    'Lin shields the flame from the line. “Fire, yes. But it’s folding inward. A second test should tell me if that’s you or the stone.”',
+    'Lin holds the prism between you. “The jade is hot inside and cool where I touch it. Your root is storing the heat. Folio seven records something like this.”',
+    'Lin taps the folio. “Sunheart. You hold heat instead of losing it. Training is how you learn to let it out without losing control.”',
+  ][Math.min(count, 3)];
+  return [
+    'Lin crouches beside the pillar. “A healthy pillar shows an element. This one went dark. Let’s inspect it before we call you rootless.”',
+    'Lin turns the prism so you can see its untouched edge. “The pillar didn’t ignore your Qi. It swallowed it. That tells me something happened, but not what kind of root you have. We can test the prism next, if you want.”',
+    'Lin tilts the jade. “Two instruments drew in light. That’s not proof that you have no root. It means your Qi is doing something the tests weren’t built to measure. Folio seven is the closest record I know.”',
+    'Lin taps the margin. “Hollow Star. Instead of reflecting an element, you pull in ambient Qi. That’s why both tests went dark. The last person with this root kept watch under this plaza.”',
+  ][Math.min(count, 3)];
+};
+
 export function newCampaign(world, now = new Date().toISOString()) {
-  const scene = scenes[world.id];
+  const scene = sceneFor(world);
   return {
     state: {
+      ...(world.variant === 'fire' ? {rootPath: 'fire'} : {}),
       turn: 0, location: world.setting,
-      stats: {hp: 100, hpMax: 100, energy: 100, energyMax: 100, qi: world.id === 'h' ? 80 : 20, qiMax: 100, xp: 0, gold: 50, reputation: 0},
+      stats: {hp: 100, hpMax: 100, energy: 100, energyMax: 100, qi: world.variant === 'fire' ? 92 : world.id === 'h' ? 80 : 20, qiMax: 100, xp: 0, gold: 50, reputation: 0},
       progression: {realm: world.id === 'h' ? 'Body Tempering — Stage 1' : 'Level 1', level: 1, stage: 1},
       inventory: [], relationships: [{name: scene.npc, trust: 0}], factions: [{name: scene.faction, standing: 0}],
       quests: [{title: 'Opening thread', description: world.premise, status: 'active'}],
@@ -79,7 +121,7 @@ function unlockChamber(world, state) {
 }
 
 export function suggestions(world, state) {
-  const scene = scenes[world.id];
+  const scene = sceneFor(world);
   const choices = [];
   if (world.id === 'h' && state.clues.length >= 3) {
     const quest = followup(state);
@@ -115,7 +157,7 @@ function statReport(state, text) {
 export function resolve(world, session, intent) {
   const {state, hidden} = session;
   let {text, type, action} = intent;
-  const scene = scenes[world.id];
+  const scene = sceneFor(world);
   const {stats: a, progression: p, clues} = state;
   const recentConversation = session.turns.slice(-8).map(t => t.text.toLowerCase()).join(' ');
   const atArchive = world.id === 'h' && state.location === scene.site;
@@ -123,8 +165,15 @@ export function resolve(world, session, intent) {
   const primary = contacts[world.id];
   const npcNamed = value => scene.npc.toLowerCase().split(' ').some(name => new RegExp('\\b' + name + '\\b').test(value));
   const pronoun = /\b(?:him|her|them)\b/.test(text);
-  const keeperTarget = world.id === 'h' && (namedKeeper || (pronoun && state.conversation?.person === keeper && !npcNamed(text)));
-  if (type === 'dialogue' && pronoun && !keeperTarget && (npcNamed(recentConversation) || state.conversation?.person === scene.npc)) text += ' ' + scene.npc.toLowerCase();
+  const plainFollowUp = /^(?:(?:try to )?ask(?: (?:again|about))?|tell me|can you explain) (?:what|why|how|whether|it\b|that\b|this\b|about it\b|about that\b)/.test(text) ||
+    /^ask about (?:the |my )?(?:prism|pillar|roots?|evidence|folio|test|clue)\b/.test(text);
+  const contextual = (plainFollowUp || pronoun) && !npcNamed(text) && !namedKeeper;
+  const keeperTarget = world.id === 'h' && (namedKeeper || (contextual && atArchive));
+  const questionWords = /\b(?:what(?:'s| is| does| did| happened)|why|how|explain|tell me more|mean(?:s|ing)?|happening|going on|make of)\b/;
+  const followUp = type === 'dialogue' && world.id === 'h' && (questionWords.test(text) || (clues.length >= 2 && plainFollowUp)) &&
+    (npcNamed(text) || keeperTarget || contextual) && !/^(?:go|walk|head|approach|follow)\b/.test(text) &&
+    !/\b(?:murder|order|ren|report|warn|kill|danger|worried|afraid|concern)\b/.test(text);
+  if (type === 'dialogue' && contextual && !keeperTarget && (state.location === world.setting || npcNamed(recentConversation) || state.conversation?.person === scene.npc)) text += ' ' + scene.npc.toLowerCase();
   // Resolve short replies only against a concrete offer made by the GM.
   const pending = state.conversation?.offer;
   if (type === 'unclear' && /^(?:yes|yes please|okay|ok|do it|go ahead|sure)[.! ]*$/.test(text) && pending === 'prism') {
@@ -136,6 +185,30 @@ export function resolve(world, session, intent) {
   const say = narration => ({narration, resolved: false});
   const act = (narration, check) => ({narration, resolved: true, check});
 
+  if (type === 'restart') {
+    const fire = world.id === 'h' && /\b(?:fire|flame|sunheart)\b/.test(text);
+    return {narration: fire
+      ? 'We can start a separate story with a rare fire spirit root. The **Sunheart path** starts with more Qi, but you still learn to control it. Use **Start a separate fire-root run** below. This campaign stays saved.'
+      : 'We can start the story again without erasing this campaign. Use **Start a separate run** below. Your current story stays in Your games.',
+      resolved: false, launch: fire ? 'fire' : 'restart'};
+  }
+  if (pending === 'prism' && /^(?:no(?: thanks| thank you| not yet)?|not now|wait|hold on|i(?:'d| would) rather wait)[.! ,]*$/.test(text)) {
+    delete state.conversation.offer;
+    return say('Lin lowers the prism. “Then we wait. You don’t owe this crowd a performance.” No Qi is spent.');
+  }
+  if (followUp && keeperTarget && atArchive) {
+    return say(clues.length >= 3 ? 'Wen Ruo leaves a finger between the pages. “' + rootLabel(world) + ' is what the folio calls it. The last bearer kept watch in the chamber beneath the plaza.”' :
+      'Wen Ruo turns the folio toward you. “Lin can tell you what he saw. This is where we find out whether it’s happened before. Folio seven.”');
+  }
+  if (followUp && !keeperTarget && state.location === world.setting) {
+    const repeated = state.conversation?.lastExplanation === clues.length;
+    state.conversation = {...state.conversation, person: scene.npc, lastExplanation: clues.length};
+    if (clues.length === 1) state.conversation.offer = 'prism';
+    if (repeated && clues.length === 2 && world.variant !== 'fire') {
+      return say('Lin closes his fingers over the prism. “Think of it this way: an empty root would leave the light alone. Yours pulls it in. That is the difference. Let’s see what folio seven says before we name it.”');
+    }
+    return say(linExplain(world, clues.length) + (clues.length === 1 ? ' He waits for your answer. You can say “yes” or “not now”.' : ''));
+  }
   if (type === 'stats') return say(statReport(state, text));
   if (type === 'advice') return say('**Choices you can act on**\n\n' + choices());
   if (type === 'meta') return say('**GM guidance**\n\n' + objective() + '\n\nFor the next scene, try: ' + suggestions(world, state)[0] + '.');
@@ -154,13 +227,14 @@ export function resolve(world, session, intent) {
     }
     if (world.id === 'h' && /\b(?:spirit roots?|my roots?|root type)\b/.test(text)) {
       state.conversation = {...state.conversation, person: scene.npc};
-      return say(clues.length >= 3 ? 'Your spirit root is the **Hollow Star root**. Folio seven confirms it absorbs ambient Qi, which explains the dark pillar and prism.' : clues.length >= 2 ? 'Your root absorbs light and Qi, but its name is not confirmed yet. Lin found a matching description in folio seven at the Sect Archive. Read that entry to identify it.' : clues.length === 1 ? 'Your root is unusual, but the first test cannot identify it. The pillar absorbed your Qi instead of showing an element. Lin is beside you with a spirit-jade prism for a second test. You can ask him about it or inspect the prism.' : 'Your spirit root has not been identified yet. The pillar went dark during the examination. Start by inspecting it with Examiner Lin.');
+      return say(rootReading(world, clues.length));
     }
     if (/^who\b/.test(text) && npcNamed(text)) {
       state.conversation = {...state.conversation, person: scene.npc};
       return say(scene.npc + ' is at ' + world.setting + '. ' + primary.intro);
     }
     if (/\b(?:why|explain|mean|meaning)\b/.test(text) && /\b(?:that|this|it|pillar|prism|root|dark|light)\b/.test(text)) {
+      if (world.variant === 'fire') return say(rootReading(world, clues.length));
       if (world.id === 'h') return say(clues.length >= 3 ? 'The Hollow Star root absorbs ambient Qi. That explains why both the pillar and prism went dark. Folio seven links its last bearer to the chamber beneath the plaza.' : clues.length >= 2 ? 'Both the pillar and prism absorbed light around your Qi. That is evidence of an unusual root, not proof that you have no root. Folio seven in the Sect Archive is the next source to check.' : 'The examination has not established what your root is yet. Inspect the pillar and let Lin compare it with the prism.');
       return say(clues.at(-1) || objective());
     }
@@ -184,7 +258,7 @@ export function resolve(world, session, intent) {
       }
       if (/\b(?:folio|ledger|roots?|read|archive|it|that)\b/.test(text)) {
         return say(clues.length >= 3
-          ? 'Wen Ruo closes folio seven. “Yes, it says Hollow Star. I can tell you what a book says. I can’t tell you who you owe for being born with it.”'
+          ? 'Wen Ruo closes folio seven. “Yes, it says ' + rootLabel(world) + '. I can tell you what a book says. I can’t tell you who you owe for being born with it.”'
           : 'Wen Ruo holds out two fingers. “Folio seven. Two hands when you turn the pages. That book is older than everyone who has ever told me to hurry.”');
       }
       return say('Wen Ruo finishes the line in his register. “I keep the archive. If you want gossip, try someone who doesn’t make people sign for it.”');

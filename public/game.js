@@ -67,7 +67,36 @@ try {
 } catch {}
 const expandedCopies = worlds.filter(w => /^[tnvas]$/.test(w.id)).map(w =>
   ({...w, id: w.id + '-full', title: w.title + ' (expanded)'}));
-const allWorlds = () => [...worlds, ...(catalog?.worlds ?? []), ...customDrafts, ...expandedCopies];
+let copies = [];
+const restartKey = 'irm-v1-extra-runs';
+try {
+  const saved = JSON.parse(readDevice(restartKey, '[]'));
+  if (Array.isArray(saved)) copies = saved.filter(w =>
+    /^run-[a-f0-9]{32}$/.test(w?.id ?? '') && typeof w.serverId === 'string' &&
+    typeof w.title === 'string' && Array.isArray(w.genres)).slice(0, 32);
+} catch {}
+const allWorlds = () => [...worlds, ...(catalog?.worlds ?? []), ...customDrafts, ...expandedCopies, ...copies];
+
+function launchSeparately(game, type) {
+  const source = game.w;
+  const id = 'run-' + hex(16);
+  const worldsAvailable = copies.length < 32;
+  if (!worldsAvailable) {
+    storageWarning('This browser already has 32 separate runs. Your current campaign was not changed.');
+    return;
+  }
+  const fire = type === 'fire';
+  const next = {
+    ...source, id, serverId: fire ? 'h-fire' : (source.serverId ?? source.id),
+    title: fire ? 'Path of the Sunheart' : source.title.replace(/ \(new run\)$/, '') + ' (new run)',
+    ...(fire ? {premise: 'A red-gold flame bends inward during your examination. Find out why Lin is so quiet.', icon: '🔥'} : {}),
+  };
+  try { localStorage.setItem(restartKey, JSON.stringify([next, ...copies])); }
+  catch { storageWarning('The separate save could not be registered. Your current campaign was not changed.'); return; }
+  copies = [next, ...copies];
+  play(id);
+}
+
 
 async function loadCatalog() {
   if (catalog) return;
@@ -147,9 +176,9 @@ function home() {
     const query = ($('filter')?.value || '').trim().toLowerCase();
     const genre = $('genre-filter')?.value;
     const sort = $('adventure-sort')?.value;
-    const copies = expandedCopies.filter(w => hasSave(w.id));
-    const all = [...worlds, ...(catalog?.worlds ?? []), ...customDrafts, ...copies];
-    const entries = savedOnly ? all.filter(w => hasSave(w.id)) : browse ? all : [...worlds, ...copies];
+    const additional = [...expandedCopies.filter(w => hasSave(w.id)), ...copies];
+    const all = [...worlds, ...(catalog?.worlds ?? []), ...customDrafts, ...additional];
+    const entries = savedOnly ? all.filter(w => hasSave(w.id)) : browse ? all : [...worlds, ...additional];
     const bookmarks = deck('bookmarks'), pins = deck('pins');
     const matches = entries.filter(w => (sort !== 'bookmarks' || bookmarks.includes(w.id)) && (!genre || w.genres.includes(genre)) &&
       `${w.title} ${w.genre} ${w.premise}`.toLowerCase().includes(query));
@@ -240,6 +269,7 @@ async function play(id) {
   current = game;
   if (game.busy) return render();
   game.busy = true;
+  game.loading = true;
   game.error = '';
   render();
   try {
@@ -253,7 +283,7 @@ async function play(id) {
         storageWarning('The pending request could not be recovered from this tab.');
       }
     }
-    const {status, result} = await api('/api/campaign', {world: id, key: game.key, custom: w.custom});
+    const {status, result} = await api('/api/campaign', {world: w.serverId ?? id, key: game.key, custom: w.custom});
     if (status !== 200) throw Error(result.error);
     game.data = result;
     if (game.pending) await submit(game, game.pending);
@@ -261,6 +291,7 @@ async function play(id) {
     game.error = error.message || 'Could not load the campaign.';
   } finally {
     game.busy = false;
+    game.loading = false;
     if (current === game) render();
   }
 }
@@ -307,8 +338,9 @@ function render() {
     <div class="story-title"><b>${esc(w.title)}</b><div class="sub">${esc(w.genre)} · ${esc(s.location)} · Turn ${s.turn}</div></div>
     <button type="button" class="btn menu-toggle" id="game-menu" aria-expanded="${game.menuOpen ? 'true' : 'false'}" aria-controls="game-tools">Game menu</button></div>
     <div id="feed" class="feed" role="log">${turns.map(t => `<div class="turn ${t.who === 'gm' ? 'gm' : 'you'}"><div class="who">${t.who === 'gm' ? 'Game Master' : 'You'}</div>${fmt(t.text)}</div>`).join('')}</div>
+    ${data.launch && ['fire','restart'].includes(data.launch) ? `<div class="sug"><button type="button" class="btn pri" id="start-separate" ${busy || pending ? 'disabled' : ''}>${data.launch === 'fire' ? 'Start a separate fire-root run' : 'Start a separate run'}</button></div>` : ''}
     <div class="sug">${director.options.map(x => `<button class="pick" ${busy || pending ? 'disabled' : ''} data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-    <div class="composer">${message}<textarea id="msg" aria-label="Your message" maxlength="2500" placeholder="Describe an action or ask a question…">${esc(game.draft)}</textarea>
+    <div class="composer">${message}<textarea id="msg" aria-label="Your message" ${game.loading ? 'disabled' : ''} maxlength="2500" placeholder="Describe an action or ask a question…">${esc(game.draft)}</textarea>
     <div class="cbar"><button class="btn quick" data-v="Show me my stats" ${busy || pending ? 'disabled' : ''}>Stats</button>
     <button class="btn quick" data-v="What should I do next?" ${busy || pending ? 'disabled' : ''}>Advice</button>
     <button id="send" class="btn pri send" ${busy ? 'disabled' : ''}>${busy ? 'Working…' : pending ? 'Retry send' : 'Send'}</button></div></div>
@@ -333,6 +365,7 @@ function render() {
     ${archive(w.id)}</aside></div>`;
   bindArchive(w.id);
   $('back').onclick = home;
+  if ($('start-separate')) $('start-separate').onclick = () => launchSeparately(game, data.launch);
   const openGameMenu = open => {
     game.menuOpen = open;
     $('game-tools').classList.toggle('menu-open', open);
@@ -411,7 +444,7 @@ async function send(game, quickMessage) {
   if (game.busy) return;
   const message = (quickMessage || game.draft).trim();
   if (!game.pending && !message) return;
-  if (!game.pending) remember(game, {world: game.w.id, key: game.key, message,
+  if (!game.pending) remember(game, {world: game.w.serverId ?? game.w.id, key: game.key, message,
     revision: game.data.revision, requestId: hex(16)});
   game.busy = true;
   game.error = '';

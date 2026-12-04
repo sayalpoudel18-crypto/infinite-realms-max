@@ -6,9 +6,10 @@ export function interpret(message) {
   // Process one command at a time; leave quoted in-character speech intact.
   const pieces = /"/.test(whole) ? [whole] : whole.split(/\s*;\s*|\s+and then\s+/, 2);
   const [text, deferred] = pieces;
-  let m = text.replace(/^(?:please[, ]+|i (?:want to |will |would like to )?|let's )+/, '');
+  let m = text.replace(/\b(?:spirit|sprite)[ -]+(?:toots?|rooots?|rot(?:s)?|root(?:s)?)\b/g, 'spirit root').replace(/^(?:please[, ]+|i (?:want to |will |would like to )?|let's )+/, '');
   m = m.replace(/^(?:quietly|carefully|slowly|gently)\s+/, '');
   const is = (type, action) => ({type, action, text: m, deferred: Boolean(deferred)});
+  if (/^(?:(?:can|could|would) (?:i|you|we)\s+)?(?:(?:reset|restart)(?: (?:my |the |this )?(?:game|campaign|story|adventure|playthrough)\b|[.!? ]*$)|start over\b|start (?:a )?(?:new|fresh) (?:game|campaign|playthrough)\b)/.test(m) && !/\b(?:don't|do not|never|without)\b/.test(m)) return is('restart');
   if (/^(?:story direction|gm guidance|out of character|ooc|meta)\b/.test(text)) return is('meta');
   if (/\b(?:confused|lost on what|don'?t understand|what(?:'s| is) going on|what am i supposed to do|explain (?:the situation|my objective))\b|^(?:help|i(?:'m| am) lost)[.! ]*$/.test(text)) return is('help');
   if (/\b(?:don'?t|do not|not going to|won't|never|instead of)\b/.test(text)) return is(text.includes('?') ? 'question' : 'unclear');

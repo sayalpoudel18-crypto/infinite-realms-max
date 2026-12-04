@@ -33,3 +33,8 @@ The new story model is selected only on creation and stored inside the existing 
 
 ## v0.9.9: Questner-inspired reading and discovery
 The original Infinite Realms interface now uses a dark reading layout, gold accents, original illustrated covers, search, genre and sort, per-device saved games, bookmarks and pins, and a collapsible mobile Game Menu. The menu includes character, objective, discovered clues, private local notes, text size/font options, and recent story export. The renderer and save protocol are unchanged. No Questner assets, account, ratings, API, or paid narration were copied or connected.
+
+## v0.9.10: natural follow-ups and separate playthroughs
+The reported iPhone transcript is now an automated regression. The narrator normalizes common spirit-root typos, uses the active scene to answer short follow-ups, describes what the player knows before revealing hidden lore, and can clarify the same clue in different words. Clarification does not spend time. Lin waits for explicit consent before the prism test.
+
+Restart commands are non-destructive. They offer a button to create a separate save only after the player clicks. The Fire/Sunheart route has its own opening, clues, and starting Qi. Existing playthroughs remain under Your games on the same hostname. No paid narration or changes to production.

@@ -185,6 +185,37 @@ def exercise(browser, device):
     fresh.reload()
     fresh.get_by_role("button", name="Continue The Hundredth Floor", exact=True).click()
     expect(fresh.locator(".gm").last).to_contain_text("The Door Marked Zero")
+    third = browser.new_context(**device)
+    trial = third.new_page()
+    trial.goto(BASE)
+    trial.get_by_role("button", name="Play Path of the Hollow Star", exact=True).click()
+    for text, expected in [
+        ("Investigate my spirit roots", "star-shaped fracture"),
+        ("What is my spirit toot", "first test cannot identify"),
+        ("Ask lin for what’s happening", "pillar didn’t ignore your Qi"),
+        ("Reset the game and give me a super powerful fire sprite root", "Sunheart path"),
+    ]:
+        trial.get_by_role("textbox", name="Your message").fill(text)
+        trial.get_by_role("button", name="Send", exact=True).click()
+        expect(trial.locator(".gm").last).to_contain_text(expected)
+    expect(trial.locator(".sub")).to_contain_text("Turn 1")
+    trial.get_by_role("button", name="Start a separate fire-root run", exact=True).click()
+    expect(trial.locator(".gm").last).to_contain_text("red-gold flame")
+    expect(trial.locator(".sub")).to_contain_text("Turn 0")
+    trial.get_by_role("button", name="Worlds", exact=True).click()
+    trial.get_by_role("button", name="Continue Path of the Hollow Star", exact=True).click()
+    expect(trial.locator(".sub")).to_contain_text("Turn 1")
+    expect(trial.get_by_role("button", name="Send", exact=True)).to_be_enabled()
+    for text, expected in [
+        ("Investigate my spirit roots", "Dark-silver motes"),
+        ("Ask what it means", "Two instruments drew in light"),
+        ("Ask what it means", "an empty root would leave the light alone"),
+    ]:
+        trial.get_by_role("textbox", name="Your message").fill(text)
+        trial.get_by_role("button", name="Send", exact=True).click()
+        expect(trial.locator(".gm").last).to_contain_text(expected)
+    expect(trial.locator(".sub")).to_contain_text("Turn 2")
+    third.close()
     scene.close()
 
 

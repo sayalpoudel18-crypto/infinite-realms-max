@@ -475,3 +475,51 @@ test('legacy built-in campaign and a separate expanded save coexist', async () =
   assert.equal(expanded.data.state.clues.length, 0);
   assert.equal((await open(campaign, 'n')).data.state.clues.length, 1);
 });
+
+test('reported iPhone transcript stays in scene, reads spirit-root typos, and offers safe restart', async () => {
+  const campaign = key(); await open(campaign);
+  const steps = [
+    ['Investigate my spirit roots', /star-shaped fracture/, 1],
+    ['What is my spirit toot', /first test cannot identify/, 1],
+    ['Ask lin for what’s happening', /The pillar didn’t ignore your Qi/, 1],
+    ['Reset the game and give me a super powerful fire sprite root', /Sunheart path.*campaign stays saved/s, 1],
+    ['Investigate my spirit roots', /Dark-silver motes/, 2],
+    ['Ask what it means', /Two instruments drew in light.*Folio seven/s, 2],
+    ['Ask what it means', /an empty root would leave the light alone/, 2],
+    ['Ask about the prism', /folio seven/i, 2],
+  ];
+  for (const [revision, [message, expected, turn]] of steps.entries()) {
+    const {status, data} = await story(campaign, revision, message);
+    assert.equal(status, 200, message);
+    assert.match(data.narration, expected);
+    assert.equal(data.state.turn, turn, message);
+    assert.equal(data.launch, revision === 3 ? 'fire' : undefined);
+    assert.doesNotMatch(data.narration, /Who would you like to speak to/);
+    if (revision > 0) assert.equal((await open(campaign)).data.state.turn, turn);
+  }
+});
+
+test('a declined test never executes, and a separate fire-root campaign has its own plot and save', async () => {
+  const campaign = key(); await open(campaign);
+  await story(campaign, 0, 'Investigate my spirit roots');
+  const proposal = await story(campaign, 1, 'Ask what it means');
+  assert.equal(proposal.data.state.conversation.offer, 'prism');
+  const decline = await story(campaign, 2, 'No thanks');
+  assert.equal(decline.data.state.conversation.offer, undefined);
+  assert.equal((await story(campaign, 3, 'yes')).data.state.clues.length, 1);
+  assert.equal((await story(campaign, 4, 'Restart the game')).data.launch, 'restart');
+  const fire = await open(campaign, 'h-fire');
+  assert.equal(fire.status, 200);
+  assert.equal(fire.data.state.rootPath, 'fire');
+  assert.equal(fire.data.state.stats.qi, 92);
+  assert.match(fire.data.turns[0].text, /red-gold flame/);
+  const sendFire = (revision, message) => post('/api/story', {world: 'h-fire', key: campaign, requestId: requestId(), revision, message});
+  for (const [revision, message] of ['Investigate my spirit roots', 'Inspect the prism', 'Go to Sect Archive', 'Read folio seven'].entries()) {
+    const r = await sendFire(revision, message);
+    assert.equal(r.status, 200, message);
+    assert.equal(r.data.state.turn, revision + 1, message);
+  }
+  assert.match((await sendFire(4, 'What is my spirit root?')).data.narration, /Sunheart root/);
+  assert.equal((await open(campaign, 'h-fire')).data.state.clues.length, 3);
+  assert.equal((await open(campaign)).data.state.clues.length, 1);
+});
