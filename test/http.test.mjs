@@ -273,3 +273,110 @@ test('reported roots conversation flows through pronouns, persisted offer and co
     assert.deepEqual(reopened.state, response.data.state);
   }
 });
+
+test('combined engine handles compound commands without silently acting twice', async () => {
+  const campaign = key(); await open(campaign);
+  const first = await story(campaign, 0, 'Show my stats; Cultivate');
+  assert.equal(first.data.state.turn, 0);
+  assert.match(first.data.narration, /Send the next action separately/);
+  const second = await story(campaign, 1, 'Cultivate and then rest');
+  assert.equal(second.data.state.turn, 1);
+  assert.equal(second.data.state.stats.energy, 96);
+  const spoken = await story(campaign, 2, 'Tell Lin “The light faded; then I heard a sound.”');
+  assert.doesNotMatch(spoken.data.narration, /Send the next action separately/);
+});
+
+test('Lin remembers vulnerability and distinct voices do not invent clues', async () => {
+  const campaign = key(); await open(campaign);
+  const steps = [
+    ['Who is here?', 0, /dislikes pronouncing/],
+    ['I tell Lin I am scared', 1, /still remember every laugh/],
+    ['I tell Lin I am scared', 1, /I heard you the first time/],
+    ['Inspect the pillar', 2, /star-shaped fracture/],
+    ['Ask him about the prism', 3, /rather make them wait/],
+    ['yes', 4, /Dark-silver motes/],
+    ['Show my clues', 4, /Evidence you have found.*Dark-silver motes/s],
+    ['Go to Sect Archive', 5, /arrive/],
+    ['Ask Wen Ruo about folio seven', 5, /Two hands when you turn the pages/],
+    ['Ask him about it', 5, /Two hands when you turn the pages/],
+  ];
+  for (const [revision, [message, turn, line]] of steps.entries()) {
+    const result = await story(campaign, revision, message);
+    assert.equal(result.status, 200);
+    assert.equal(result.data.state.turn, turn, message);
+    assert.match(result.data.narration, line);
+  }
+  const {state} = (await open(campaign)).data;
+  assert.deepEqual(state.npcKnowledge['Examiner Lin'], ['trusted', 1, 2]);
+  assert.equal(state.relationships[0].trust, 1);
+  assert.equal(state.clues.length, 2);
+});
+
+test('warning Wen changes the ending but only giving Lin evidence completes the quest', async () => {
+  const campaign = key(); await open(campaign);
+  const messages = ['Inspect the pillar', 'Inspect the prism', 'Go to the Sect Archive', 'Read folio seven',
+    'Go to the Testing Plaza', 'Enter the Sealed Chamber', 'Inspect the chamber seal',
+    'Go to the Testing Plaza', 'Ask Lin how he is doing',
+    'Go to the Sect Archive', 'Warn Wen Ruo about the signed order', 'Warn Wen Ruo again',
+    'Go to the Testing Plaza', 'Tell Lin about the signed order'];
+  let prior;
+  for (const [revision, message] of messages.entries()) {
+    const {data, status} = await story(campaign, revision, message);
+    assert.equal(status, 200, message);
+    if (revision > 5 && revision < messages.length - 1) assert.equal(data.state.quests[1].status, 'active');
+    if (revision === 8 || revision === 11) assert.equal(data.state.turn, prior.state.turn);
+    if (revision === 10) assert.deepEqual(data.state.npcKnowledge['Wen Ruo'], ['warned']);
+    prior = data;
+  }
+  assert.equal(prior.state.quests[1].status, 'completed');
+  assert.equal(prior.state.stats.xp, 3);
+  assert.match(prior.narration, /Wen Ruo is already waiting/);
+});
+
+test('all 14 imported adventures can reach their endings without client-side state', async () => {
+  const catalog = await (await fetch(base + '/api/adventures')).json();
+  assert.equal(catalog.worlds.length, 14);
+  assert.equal(catalog.genres.length, 10);
+  assert.equal('truth' in catalog.worlds[0], false);
+  for (const adventure of catalog.worlds) {
+    const keyValue = key();
+    const identity = {world: adventure.id, key: keyValue};
+    const initial = (await post('/api/campaign', identity)).data;
+    let current = initial;
+    assert.equal(current.state.turn, 0, adventure.title);
+    for (let i = 0; i < 10 && !current.state.ending; i++) {
+      const message = current.director.options[i === 9 ? 1 : 0];
+      const result = await post('/api/story', {...identity, requestId: requestId(), revision: current.revision, message});
+      assert.equal(result.status, 200, message);
+      assert.ok(result.data.state.turn > current.state.turn, adventure.title + ': ' + message + ': ' + result.data.narration);
+      current = result.data;
+    }
+    assert.ok(current.state.ending, adventure.title);
+    assert.equal(current.state.clues.length, 4);
+    assert.equal(current.state.quests[0].status, 'completed');
+    assert.deepEqual((await post('/api/campaign', identity)).data.state, current.state);
+  }
+});
+
+test('custom adventure binds details to the save, keeps truth private, and supports alternate ending', async () => {
+  const custom = {genre: 'Fantasy', setting: 'Paper Moon', hero: 'Kai', companion: 'Tess', goal: 'solve the missing ledger'};
+  const bad = await post('/api/adventures', {...custom, hero: {}});
+  assert.equal(bad.status, 400);
+  const preview = await post('/api/adventures', custom);
+  assert.equal(preview.status, 200);
+  assert.match(preview.data.id, /^c-[a-f0-9]{32}$/);
+  assert.doesNotMatch(JSON.stringify(preview.data), /"truth"|"clues"/);
+  const identity = {world: preview.data.id, key: key(), custom};
+  const openAdventure = async () => (await post('/api/campaign', identity)).data;
+  let current = await openAdventure();
+  assert.match(current.turns[0].text, /Paper Moon.*Kai.*Tess/);
+  assert.equal((await post('/api/campaign', {...identity, custom: {...custom, hero: 'Different'}})).status, 400);
+  for (let i = 0; i < 10 && !current.state.ending; i++) {
+    const message = current.state.clues.length === 4 ? current.director.options[1] : current.director.options[0];
+    const result = await post('/api/story', {...identity, requestId: requestId(), revision: current.revision, message});
+    assert.equal(result.status, 200, message);
+    current = result.data;
+  }
+  assert.equal(current.state.ending.title, 'Justice by the Book');
+  assert.equal((await openAdventure()).state.ending.title, 'Justice by the Book');
+});

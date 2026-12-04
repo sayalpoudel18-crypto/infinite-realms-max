@@ -10,6 +10,24 @@ const pendingName = id => 'irm-v1-pending-' + id;
 const openWorlds = new Map();
 let current;
 let legacy;
+let catalog;
+let catalogError = '';
+let browse = false;
+let customDrafts = [];
+try {
+  const stored = JSON.parse(localStorage.getItem('irm-v1-customs') || '[]');
+  if (Array.isArray(stored)) customDrafts = stored.filter(x => /^c-[a-f0-9]{32}$/.test(x?.id ?? '') && Array.isArray(x.genres) && x.custom && typeof x.title === 'string').slice(0, 24);
+} catch {}
+const allWorlds = () => [...worlds, ...(catalog?.worlds ?? []), ...customDrafts];
+
+async function loadCatalog() {
+  if (catalog) return;
+  try {
+    const {status, result} = await api('/api/adventures');
+    if (status !== 200 || !Array.isArray(result.worlds)) throw Error('Could not load the adventure library.');
+    catalog = result;
+  } catch { catalogError = 'Could not load the adventure library. Try opening it again.'; }
+}
 
 function storageWarning(message) {
   $('storage-status').hidden = false;
@@ -42,15 +60,60 @@ async function api(path, body) {
 
 function home() {
   current = null;
+  const card = w => {
+    let saved = openWorlds.has(w.id);
+    try { saved ||= Boolean(localStorage.getItem(keyName(w.id))); } catch {}
+    return `<article class="card"><div style="font-size:32px">${esc(w.icon)}</div>
+        <span class="tag">${esc(w.genres.slice(0, 3).join(' · '))}</span><h3>${esc(w.title)}</h3><p>${esc(w.premise)}</p>
+        <button class="btn pri play" data-id="${esc(w.id)}" aria-label="${saved ? 'Continue' : 'Play'} ${esc(w.title)}">${saved ? 'Continue' : 'Play'}</button></article>`;
+  };
   $('app').innerHTML = `<div class="shell"><section class="hero"><h1>Infinite Realms Max</h1>
-    <p>Choose a world, then describe what you want to do or ask.</p></section><div class="grid">${worlds.map(w => {
-      let saved = openWorlds.has(w.id);
-      try { saved ||= Boolean(localStorage.getItem(keyName(w.id))); } catch {}
-      return `<article class="card"><div style="font-size:32px">${w.icon}</div>
-        <span class="tag">${w.genres.slice(0, 3).join(' · ')}</span><h3>${w.title}</h3><p>${w.premise}</p>
-        <button class="btn pri play" data-id="${w.id}" aria-label="${saved ? 'Continue' : 'Play'} ${w.title}">${saved ? 'Continue' : 'Play'}</button></article>`;
-    }).join('')}</div></div>`;
-  for (const button of document.querySelectorAll('.play')) button.onclick = () => play(button.dataset.id);
+    <p>Choose a world, then describe what you want to do or ask.</p>
+    <button class="btn" id="browse" aria-expanded="${browse}">${browse ? 'Show original worlds' : 'Browse and create adventures'}</button></section>
+    ${browse ? `<section class="panel discovery"><h2>Adventure library</h2><label>Search <input id="filter" type="search" placeholder="Title or genre"></label>
+    <form id="create-adventure"><h3>Create a custom adventure</h3>
+    <label>Genre <select name="genre" required>${(catalog?.genres || []).map(g => `<option>${esc(g)}</option>`).join('')}</select></label>
+    <label>Setting <input name="setting" minlength="2" maxlength="60" required></label>
+    <label>Hero <input name="hero" maxlength="30" required></label>
+    <label>Companion (optional) <input name="companion" maxlength="30"></label>
+    <label>Goal (optional) <input name="goal" maxlength="120"></label>
+    <button class="btn pri" type="submit" ${catalog ? '' : 'disabled'}>Create adventure</button>
+    <p id="create-status" role="status">${esc(catalogError)}</p></form></section>` : ''}
+    <div class="grid" id="world-list"></div></div>`;
+  const list = () => {
+    const query = ($('filter')?.value || '').trim().toLowerCase();
+    const entries = browse ? allWorlds() : worlds;
+    const matches = entries.filter(w => `${w.title} ${w.genre} ${w.premise}`.toLowerCase().includes(query));
+    $('world-list').innerHTML = matches.length ? matches.map(card).join('') : '<p>No adventures match that search.</p>';
+    for (const button of document.querySelectorAll('.play')) button.onclick = () => play(button.dataset.id);
+  };
+  list();
+  if ($('filter')) $('filter').oninput = list;
+  $('browse').onclick = async () => {
+    browse = !browse;
+    if (browse) { catalogError = ''; await loadCatalog(); }
+    home();
+    $('browse').focus();
+  };
+  if ($('create-adventure')) $('create-adventure').onsubmit = async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button');
+    button.disabled = true;
+    const statusBox = $('create-status');
+    statusBox.textContent = 'Creating your adventure…';
+    try {
+      const custom = Object.fromEntries(new FormData(form));
+      const {status, result} = await api('/api/adventures', custom);
+      if (status !== 200) throw Error(result.error);
+      const drafts = [{...result, custom}, ...customDrafts.filter(w => w.id !== result.id)].slice(0, 24);
+      localStorage.setItem('irm-v1-customs', JSON.stringify(drafts));
+      customDrafts = drafts;
+      await play(result.id);
+    } catch (error) {
+      statusBox.textContent = error.message || 'Could not create that adventure.';
+    } finally { button.disabled = false; }
+  };
 }
 
 async function readKey(id) {
@@ -66,7 +129,8 @@ async function readKey(id) {
 }
 
 async function play(id) {
-  const w = worlds.find(w => w.id === id);
+  const w = allWorlds().find(w => w.id === id);
+  if (!w) return;
   let game = openWorlds.get(id);
   if (!game) {
     game = {w, draft: ''};
@@ -88,7 +152,7 @@ async function play(id) {
         storageWarning('The pending request could not be recovered from this tab.');
       }
     }
-    const {status, result} = await api('/api/campaign', {world: id, key: game.key});
+    const {status, result} = await api('/api/campaign', {world: id, key: game.key, custom: w.custom});
     if (status !== 200) throw Error(result.error);
     game.data = result;
     if (game.pending) await submit(game, game.pending);
@@ -181,7 +245,7 @@ function remember(game, request) {
 
 async function submit(game, request) {
   try {
-    const {status, result} = await api('/api/story', request);
+    const {status, result} = await api('/api/story', {...request, custom: game.w.custom});
     if (status === 200) {
       game.data = result;
       if (game.draft === request.message) game.draft = '';

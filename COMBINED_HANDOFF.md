@@ -1,0 +1,19 @@
+# Infinite Realms Max v0.9.6: combined dialogue preview
+
+Baseline: v0.9.5 at c05fb8d (existing Redis saves, deterministic game state and the Lin/prism/chamber path).
+Claude reference: repair/intent-layer-20261201 (962b4ee; handoff d47d7fb), plus the newer game discovery, templates, and endings work in c714f51.
+The engines diverged at v0.9.1. Their cultivation routes have different culprits, NPC names, locations and state contracts. This is a selective port, not a merge of competing state engines. It does not introduce a save migration or switch to Claude's optional gateway.
+
+**Combined changes**
+- Add Claude's archive keeper and warning idea as an optional route in the existing story. Wen Ruo remembers the warning and appears in the ending if warned. Ren remains the culprit in this continuity.
+- Port one-action-at-a-time handling and read-only evidence and nearby NPC reports.
+- Give all six opening contacts distinct entrances and speech; Lin now remembers personal disclosures and responds to player consent. Casual chat no longer hands over the evidence for the player.
+- Keep Enter-to-send, existing local/Redis persistence, bounded transcripts and request idempotency from v0.9.5.
+- Port the 14 curated presets, 10 total genres, customizable setup, search, and two possible finales per template. Newly created worlds use the existing authoritative save service, not Claude’s older browser-authoritative save format.
+- No paid model calls or changes to production settings.
+
+**How to verify**
+- `npm run build && npm test`
+- `npm start`, then `python test/browser.py` with Playwright Chromium and WebKit installed.
+- Try the Hollow Star opening: investigate your roots, ask Lin about the prism, tell him you're scared, say yes, go to the archive and talk to Wen Ruo. Later, after finding the signed order, warning Wen is optional; show Lin the order to close out the chapter.
+- No live Claude session was inspected. If Claude has a newer branch, compare its commits against this branch and coordinate changes before editing the same files.

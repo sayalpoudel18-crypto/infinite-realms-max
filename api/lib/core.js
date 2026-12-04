@@ -1,5 +1,15 @@
 import {randomInt} from 'node:crypto';
 
+const keeper = 'Wen Ruo';
+const contacts = {
+  h: {intro: 'Lin oversees your spirit-root examination. He dislikes pronouncing a verdict in front of a crowd.', approach: 'Lin sweeps the fallen grit into his sleeve before he answers.', greeting: '“Good. Someone in this plaza knows how to lower their voice.”'},
+  t: {intro: 'Ara guides new arrivals and keeps count of everyone who makes it back through the gate.', approach: 'Ara makes a tiny tally on the back of her glove.', greeting: '“One more name. Try not to make me cross it out.”'},
+  n: {intro: 'Vale runs the night desk and remembers more than he writes in the guest log.', approach: 'Vale puts the guest ledger away without taking his eyes off you.', greeting: '“If this is about the service bell, keep your voice down.”'},
+  v: {intro: 'Ilya witnessed the signing. Her reputation depends on knowing which version of the contract is real.', approach: 'Ilya squares the edge of her blotter before looking up.', greeting: '“In this court, even a greeting can become part of the record.”'},
+  a: {intro: 'Noor commands the shelter watch and refuses to open the gate on a voice alone.', approach: 'Noor raises one finger until the radio falls silent.', greeting: '“I can hear you. So can whatever is outside.”'},
+  s: {intro: 'Sato maintains the Horizon relay. She trusts a repeatable reading more than anyone’s first impression.', approach: 'Sato sets a chipped mug on a stack of test readouts.', greeting: '“Tell me what you saw, not what you think the machine meant.”'},
+};
+
 const scenes = {
   h: {
     npc: 'Examiner Lin', site: 'Sect Archive', faction: 'Azure Sect', threat: 'training effigy',
@@ -74,13 +84,15 @@ export function suggestions(world, state) {
   if (world.id === 'h' && state.clues.length >= 3) {
     const quest = followup(state);
     if (quest?.status === 'completed') return [state.location === world.setting ? 'Ask Examiner Lin about the evidence' : 'Go to ' + world.setting, 'Cultivate', 'Rest'];
-    if (state.clues.length >= 4) return [state.location === world.setting ? 'Tell Examiner Lin about the murder plan' : 'Go to ' + world.setting, 'Show my quests', 'Rest'];
+    if (state.clues.length >= 4) return [state.location === world.setting ? 'Tell Examiner Lin about the murder plan' : 'Go to ' + world.setting,
+      state.location === scene.site ? 'Warn Wen Ruo about the signed order' : 'Go to ' + scene.site, 'Show my quests'];
     return [state.location === chamber ? 'Inspect the chamber seal' : state.location === world.setting ? 'Enter the Sealed Chamber' : 'Go to ' + world.setting, 'Show my quests', 'Cultivate'];
   }
   if (world.id === 'h' && state.conversation?.offer === 'prism' && state.clues.length === 1) return ['Inspect the prism', 'Ask Examiner Lin why the test matters', 'Show me my stats'];
   if (state.clues.length === 2 && state.location !== scene.site) choices.push('Go to ' + scene.site);
   else if (state.clues.length < 3) choices.push(world.id === 'h' ? (state.clues.length === 2 ? 'Read folio seven' : 'Investigate my spirit roots') : 'Inspect the evidence');
   choices.push(state.location === world.setting ? 'Ask ' + scene.npc + ' about the evidence' : 'Go to ' + world.setting);
+  if (world.id === 'h' && state.location === scene.site) choices.push('Ask Wen Ruo about folio seven');
   choices.push(world.id === 'h' && state.stats.energy >= 4 ? 'Cultivate' : 'Rest');
   return choices;
 }
@@ -106,8 +118,13 @@ export function resolve(world, session, intent) {
   const scene = scenes[world.id];
   const {stats: a, progression: p, clues} = state;
   const recentConversation = session.turns.slice(-8).map(t => t.text.toLowerCase()).join(' ');
+  const atArchive = world.id === 'h' && state.location === scene.site;
+  const namedKeeper = /\b(?:wen(?: ruo)?|records? keeper|archivist)\b/.test(text);
+  const primary = contacts[world.id];
   const npcNamed = value => scene.npc.toLowerCase().split(' ').some(name => new RegExp('\\b' + name + '\\b').test(value));
-  if (type === 'dialogue' && /\b(?:him|her|them)\b/.test(text) && (npcNamed(recentConversation) || state.conversation?.person === scene.npc)) text += ' ' + scene.npc.toLowerCase();
+  const pronoun = /\b(?:him|her|them)\b/.test(text);
+  const keeperTarget = world.id === 'h' && (namedKeeper || (pronoun && state.conversation?.person === keeper && !npcNamed(text)));
+  if (type === 'dialogue' && pronoun && !keeperTarget && (npcNamed(recentConversation) || state.conversation?.person === scene.npc)) text += ' ' + scene.npc.toLowerCase();
   // Resolve short replies only against a concrete offer made by the GM.
   const pending = state.conversation?.offer;
   if (type === 'unclear' && /^(?:yes|yes please|okay|ok|do it|go ahead|sure)[.! ]*$/.test(text) && pending === 'prism') {
@@ -125,11 +142,24 @@ export function resolve(world, session, intent) {
   if (type === 'help') return say(`You're at **${state.location}**. ${objective()}\n\nOne step you can take now: ${suggestions(world, state)[0]}.`);
   if (type === 'unclear') return say('What would you like to try or ask? If you have a specific action in mind, name what you want to affect.\n\n' + choices());
   if (type === 'question') {
+    if (/^(?:who (?:is )?(?:here|around|nearby)|who (?:else )?can i (?:talk|speak) to|who can i speak to)\b/.test(text)) {
+      return say(atArchive ? 'Wen Ruo, the records keeper, is at the desk.' : state.location === world.setting ? scene.npc + ' is here. ' + primary.intro : 'No one is here to speak with.');
+    }
+    if (world.id === 'h' && namedKeeper && /^(?:who|where)\b/.test(text)) {
+      if (clues.length < 2) return say('You have not met a records keeper yet. Lin is here at the examination.');
+      return say('Wen Ruo keeps the Sect Archive. He treats every borrowed folio as a debt someone has to repay.');
+    }
+    if (/\b(?:what (?:clues|evidence) (?:do i have|have i found)|show (?:me )?(?:my )?(?:clues|evidence)|what (?:do we know|have we learned)|clue log)\b/.test(text)) {
+      return say(clues.length ? '**Evidence you have found**\n\n' + clues.map((clue, i) => (i + 1) + '. ' + clue).join('\n') : 'You have not collected any evidence yet.');
+    }
     if (world.id === 'h' && /\b(?:spirit roots?|my roots?|root type)\b/.test(text)) {
       state.conversation = {...state.conversation, person: scene.npc};
       return say(clues.length >= 3 ? 'Your spirit root is the **Hollow Star root**. Folio seven confirms it absorbs ambient Qi, which explains the dark pillar and prism.' : clues.length >= 2 ? 'Your root absorbs light and Qi, but its name is not confirmed yet. Lin found a matching description in folio seven at the Sect Archive. Read that entry to identify it.' : clues.length === 1 ? 'Your root is unusual, but the first test cannot identify it. The pillar absorbed your Qi instead of showing an element. Lin is beside you with a spirit-jade prism for a second test. You can ask him about it or inspect the prism.' : 'Your spirit root has not been identified yet. The pillar went dark during the examination. Start by inspecting it with Examiner Lin.');
     }
-    if (/^who\b/.test(text) && scene.npc.toLowerCase().split(' ').some(name => text.includes(name))) return say(`${scene.npc} is your contact in ${scene.faction}, at ${world.setting}. ${world.id === 'h' ? 'Lin oversees your spirit-root examination and is helping you understand why the pillar went dark.' : 'They can help you interpret the evidence in your opening investigation.'}`);
+    if (/^who\b/.test(text) && npcNamed(text)) {
+      state.conversation = {...state.conversation, person: scene.npc};
+      return say(scene.npc + ' is at ' + world.setting + '. ' + primary.intro);
+    }
     if (/\b(?:why|explain|mean|meaning)\b/.test(text) && /\b(?:that|this|it|pillar|prism|root|dark|light)\b/.test(text)) {
       if (world.id === 'h') return say(clues.length >= 3 ? 'The Hollow Star root absorbs ambient Qi. That explains why both the pillar and prism went dark. Folio seven links its last bearer to the chamber beneath the plaza.' : clues.length >= 2 ? 'Both the pillar and prism absorbed light around your Qi. That is evidence of an unusual root, not proof that you have no root. Folio seven in the Sect Archive is the next source to check.' : 'The examination has not established what your root is yet. Inspect the pillar and let Lin compare it with the prism.');
       return say(clues.at(-1) || objective());
@@ -141,6 +171,24 @@ export function resolve(world, session, intent) {
     return say('I do not have an established answer to that yet. What you know so far: ' + (clues.at(-1) || objective()) + '\n\nYou can ask about ' + scene.npc + ', your evidence, your location, or training.');
   }
   if (type === 'dialogue') {
+    if (keeperTarget) {
+      if (clues.length < 2) return say('You have not met a records keeper yet. Lin is here at the examination.');
+      if (!atArchive) return say('Wen Ruo is at the Sect Archive.');
+      state.conversation = {...state.conversation, person: keeper};
+      const notes = state.npcKnowledge[keeper] ?? [];
+      if (/\b(?:warn|danger|protect|murder|order|ren)\b/.test(text)) {
+        if (clues.length < 4) return say('Wen Ruo keeps his finger on the line he was reading. “I hear you. But tell me first what you actually found.”');
+        if (notes.includes('warned')) return say('Wen Ruo slips the key from his desk into a pocket. “I remember. The night shift can find me at the guard post.”');
+        state.npcKnowledge[keeper] = [...notes, 'warned'];
+        return act('Wen Ruo reads the order twice. Then he locks the ledger and pockets the key. “For what it’s worth, I believe you. I’ll take the night register to the guard post. Bring that paper to Lin yourself.”');
+      }
+      if (/\b(?:folio|ledger|roots?|read|archive|it|that)\b/.test(text)) {
+        return say(clues.length >= 3
+          ? 'Wen Ruo closes folio seven. “Yes, it says Hollow Star. I can tell you what a book says. I can’t tell you who you owe for being born with it.”'
+          : 'Wen Ruo holds out two fingers. “Folio seven. Two hands when you turn the pages. That book is older than everyone who has ever told me to hurry.”');
+      }
+      return say('Wen Ruo finishes the line in his register. “I keep the archive. If you want gossip, try someone who doesn’t make people sign for it.”');
+    }
     const approaching = /^(?:go|walk|head|approach|follow)\b/.test(text);
     if (state.location !== world.setting) {
       if (approaching && npcNamed(text)) state.location = world.setting;
@@ -151,28 +199,40 @@ export function resolve(world, session, intent) {
       return say('Who would you like to speak to? ' + scene.npc + ' is here.');
     }
     state.conversation = {...state.conversation, person: scene.npc};
+    if (world.id === 'h' && /\b(?:afraid|frightened|scared|nervous|trust|keep.*secret|between us|thank)\b/.test(text)) {
+      const notes = state.npcKnowledge[scene.npc];
+      if (!notes.includes('trusted') && clues.length < 4) {
+        notes.push('trusted');
+        state.relationships[0].trust = Math.min(5, state.relationships[0].trust + 1);
+        return act('Lin sets the prism down. “My own examiner made me repeat my test in front of thirty people. I still remember every laugh. We can do yours in private. You decide when.”');
+      }
+      return say('Lin shifts so the line cannot see your face. “I heard you the first time. I won’t announce anything you haven’t agreed to.”');
+    }
+    if (/^(?:greet|hello|wave|introduce)\b/.test(text)) return say(primary.approach + ' ' + primary.greeting);
     if (world.id === 'h' && clues.length === 1 && /\b(?:it|that|roots?|prism|test|evidence)\b/.test(text)) {
       state.conversation.offer = 'prism';
-      return act('You step beside Lin and point to the dark pillar. He holds the prism up between two fingers. “It is too early to name your root. This will tell us whether the pillar was faulty. Let a little Qi flow through it.” He waits for your agreement. You can say “yes”, inspect the prism yourself, or ask another question.');
+      return act('You step beside Lin and point to the dark pillar. He cups the prism in his palm so the disciples in line cannot see it. “They’re waiting to hear me call you rootless. I’d rather make them wait than make that mistake. Just a thread of Qi, if you’re willing.” He waits for your agreement. You can say “yes”, inspect the prism yourself, or ask another question.');
     }
     if (world.id === 'h' && followup(state)?.status === 'completed') return say('Lin confirms the chamber remains guarded and Ren is in custody. This chapter is complete; you can continue training or choose another world.');
     if (/\b(?:worried|afraid|concern|dark|why)\b/.test(text) && world.id === 'h' && clues.length < 4) {
       state.relationships[0].trust = Math.min(5, state.relationships[0].trust + 1);
       return act(clues.length >= 3 ? 'Lin lowers his voice. “Your root is real. What worries me now is the chamber mentioned in that folio. Look for signs that someone has disturbed its seal.”' : 'Lin turns the prism in his hand. “I am concerned because the pillar should reveal an element, not swallow the light. I will not declare your roots empty on one strange result. Compare the tests, then check the archive.”');
     }
-    if (state.npcKnowledge[scene.npc].length < 3) state.npcKnowledge[scene.npc] = clues.map((_, index) => index + 1);
+    state.npcKnowledge[scene.npc] = [...new Set([...state.npcKnowledge[scene.npc], ...clues.map((_, index) => index + 1)])];
     state.relationships[0].trust = Math.min(5, state.relationships[0].trust + 1);
-    if (world.id === 'h' && clues.length >= 4) {
+    if (world.id === 'h' && clues.length >= 4 && /\b(?:murder|order|ren|report|warn|evidence|proof|signed|tell.*(?:it|that)|show.*(?:it|that))\b/.test(text)) {
       const quest = followup(state);
       quest.status = 'completed';
       quest.description = 'You brought Ren’s signed order to Lin. The sect secured the chamber and detained Ren before the planned murder.';
       a.xp += 3;
       a.reputation += 2;
       state.factions[0].standing += 2;
-      return act('Lin compares the signed order with the sect register, then sends two guards to detain quartermaster Ren and secure the chamber. The murder planned for three days from now has been prevented. You gain 3 XP and 2 reputation. This chapter is complete.');
+      const warning = state.npcKnowledge[keeper]?.includes('warned') ? ' At the guard post, Wen Ruo is already waiting with the night register. “I told you I would bring it.”' : '';
+      return act('Lin compares the signed order with the sect register, then sends two guards to detain quartermaster Ren and secure the chamber. The murder planned for three days from now has been prevented. You gain 3 XP and 2 reputation. This chapter is complete.' + warning);
     }
+    if (world.id === 'h' && clues.length >= 4) return say('Lin catches sight of the folded paper in your hand. “Is there something you want me to see?”');
     if (world.id === 'h' && clues.length >= 3) return act('“Folio seven explains your root,” Lin says. “The chamber entrance is beneath the Testing Plaza. Examine its seal, and bring me any evidence of tampering.”');
-    return act(clues.length >= 2 ? `${scene.npc} points you toward **${scene.site}**. “The two findings agree. Take the next step while we can still trace the source.”` : scene.reply);
+    return act(primary.approach + ' ' + (clues.length >= 2 ? scene.reply + ' The next lead is at **' + scene.site + '**.' : scene.reply));
   }
   if (action === 'investigate') {
     if (world.id === 'h' && /\b(?:chamber|seal|order)\b/.test(text)) {
@@ -199,7 +259,7 @@ export function resolve(world, session, intent) {
     const clue = hidden.evidence[clues.length];
     if (state.conversation) delete state.conversation.offer;
     clues.push(clue);
-    state.npcKnowledge[scene.npc] = clues.slice(0, 2).map((_, index) => index + 1);
+    state.npcKnowledge[scene.npc] = [...new Set([...state.npcKnowledge[scene.npc], ...clues.slice(0, 2).map((_, index) => index + 1)])];
     state.quests[0].description = clue;
     if (clues.length === 3) {
       state.quests[0].status = 'completed';

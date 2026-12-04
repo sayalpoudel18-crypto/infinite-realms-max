@@ -4,6 +4,8 @@ import {interpret} from './lib/intent.js';
 import {vault, redisStore} from './lib/store.js';
 import {narrationMode} from './lib/ai.js';
 import {worlds} from '../public/worlds.js';
+import {byPreset, CUSTOM_GENRES, buildCustomWorld, publicAdventure} from './lib/custom.js';
+import {startAdventure, adventureOptions, resolveAdventure} from './lib/adventure.js';
 import {HTML} from './lib/ui.js';
 
 const maxBody = 16_384;
@@ -42,12 +44,18 @@ async function readBody(req) {
 
 function view(world, session) {
   const {state, revision, turns} = session;
-  const options = suggestions(world, state);
+  const options = world.custom ? adventureOptions(world, state) : suggestions(world, state);
   return {state, revision, turns, director: {options, recommendedNext: options[0]}};
 }
 
 async function campaign(res, body, store, encryption) {
-  const world = worlds.find(w => w.id === body.world);
+  let world;
+  if (typeof body.world === 'string' && /^c-[a-f0-9]{32}$/.test(body.world) && body.custom) {
+    const generated = buildCustomWorld(body.custom);
+    if (generated.id === body.world) world = generated;
+  } else {
+    world = worlds.find(w => w.id === body.world) ?? (Object.hasOwn(byPreset, body.world) ? byPreset[body.world] : undefined);
+  }
   const {key} = body;
   if (!world || !validKey(key) || !['open', 'story'].includes(body.operation)) {
     return json(res, 400, {error: 'Invalid campaign request'});
@@ -64,7 +72,7 @@ async function campaign(res, body, store, encryption) {
   if (loaded.record) {
     session = encryption.open(id, loaded.record);
   } else if (opening) {
-    session = {...newCampaign(world), revision: 0};
+    session = {...(world.custom ? startAdventure(world) : newCampaign(world)), revision: 0};
     if (!await store.commit(id, -1, 'create', encryption.seal(id, session), '{}')) {
       const winner = await store.read(id);
       if (!winner.record) throw Error('Campaign creation failed');
@@ -90,7 +98,8 @@ async function campaign(res, body, store, encryption) {
   if (revision !== session.revision) return conflict(session);
 
   const intent = interpret(message);
-  const result = resolve(world, session, intent);
+  const result = world.custom ? resolveAdventure(world, session, intent) : resolve(world, session, intent);
+  if (intent.deferred) result.narration += '\n\nI handled the first part. Send the next action separately.';
   const {state} = session;
   if (result.resolved) {
     state.turn++;
@@ -129,17 +138,21 @@ export function createHandler({store, key} = {}) {
     const vaultKey = key ?? process.env.IR_VAULT_KEY ?? process.env.IR_GM_KEY;
     if (route === 'home' || route === 'health') {
       if (req.method !== 'GET') return json(res, 405, {error: 'Method not allowed'});
-      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.5', ai: narrationMode,
+      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.6', ai: narrationMode,
         storageConfigured: Boolean(store || (redisUrl?.startsWith('https://') && redisToken && validKey(vaultKey?.toLowerCase())))});
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'");
       return res.status(200).send(HTML);
     }
-    if (!['story', 'campaign', 'roll'].includes(route)) return json(res, 404, {error: 'Unknown route'});
+    if (route === 'adventures' && req.method === 'GET') {
+      return json(res, 200, {genres: CUSTOM_GENRES, worlds: Object.values(byPreset).map(publicAdventure)});
+    }
+    if (!['story', 'campaign', 'roll', 'adventures'].includes(route)) return json(res, 404, {error: 'Unknown route'});
     if (req.method !== 'POST') return json(res, 405, {error: 'Method not allowed'});
     try {
       const body = await readBody(req);
       if (route === 'roll') return roll(res, body);
+      if (route === 'adventures') return json(res, 200, publicAdventure(buildCustomWorld(body)));
       if ('state' in body || 'campaign' in body || 'recentTurns' in body) return json(res, 400, {error: 'Campaign state is managed by the server'});
       return await campaign(res, {...body, operation: route === 'story' ? 'story' : 'open'},
         store ?? redisStore(redisUrl, redisToken),

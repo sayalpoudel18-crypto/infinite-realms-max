@@ -49,7 +49,7 @@ const server = createServer(async (req, res) => {
     res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
     return res.end(readFileSync(new URL('../public' + path, import.meta.url)));
   }
-  const routes = {'/': 'home', '/api/health': 'health', '/api/roll': 'roll', '/api/story': 'story', '/api/campaign': 'campaign'};
+  const routes = {'/': 'home', '/api/health': 'health', '/api/adventures': 'adventures', '/api/roll': 'roll', '/api/story': 'story', '/api/campaign': 'campaign'};
   req.query = {route: routes[path] || 'missing'};
   res.status = code => { res.statusCode = code; return res; };
   res.json = body => {

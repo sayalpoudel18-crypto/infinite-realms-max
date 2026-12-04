@@ -98,6 +98,46 @@ def exercise(browser, device):
     assert not errors, errors
     context.close()
 
+    scene = browser.new_context(**device)
+    fresh = scene.new_page()
+    fresh.goto(BASE)
+    fresh.get_by_role("button", name="Play Path of the Hollow Star").click()
+    for text, expected in [
+        ("Investigate my spirit roots", "star-shaped fracture"),
+        ("Ask Lin about the prism", "rather make them wait"),
+        ("Tell Lin I am scared", "still remember every laugh"),
+    ]:
+        field = fresh.get_by_role("textbox", name="Your message")
+        field.fill(text)
+        field.press("Enter")
+        expect(fresh.locator(".gm").last).to_contain_text(expected)
+    fresh.reload()
+    fresh.get_by_role("button", name="Continue Path of the Hollow Star").click()
+    field = fresh.get_by_role("textbox", name="Your message")
+    field.fill("yes")
+    field.press("Enter")
+    expect(fresh.locator(".gm").last).to_contain_text("Dark-silver motes")
+    expect(fresh.locator(".sub")).to_contain_text("Turn 4")
+    fresh.get_by_role("button", name="Worlds", exact=True).click()
+    fresh.get_by_role("button", name="Browse and create adventures").click()
+    expect(fresh.locator(".card")).to_have_count(20)
+    fresh.get_by_label("Search").fill("Maple Academy")
+    expect(fresh.locator(".card")).to_have_count(1)
+    fresh.get_by_label("Search").fill("")
+    fresh.get_by_label("Genre").select_option("Fantasy")
+    fresh.get_by_label("Setting", exact=True).fill("Paper Moon Palace")
+    fresh.get_by_label("Hero", exact=True).fill("Vale")
+    fresh.get_by_role("button", name="Create adventure", exact=True).click()
+    expect(fresh.locator(".gm").last).to_contain_text("Paper Moon Palace")
+    fresh.get_by_role("textbox", name="Your message").fill("Search the stalls in the Market Square")
+    fresh.get_by_role("button", name="Send", exact=True).click()
+    expect(fresh.locator(".gm").last).to_contain_text("Strange coins in the market")
+    fresh.reload()
+    fresh.get_by_role("button", name="Browse and create adventures").click()
+    fresh.get_by_role("button", name="Continue Paper Moon Palace", exact=True).click()
+    expect(fresh.locator(".gm").last).to_contain_text("Strange coins in the market")
+    scene.close()
+
 
 with sync_playwright() as playwright:
     engine = os.getenv("BROWSER", "chromium")
