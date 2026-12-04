@@ -13,6 +13,53 @@ let legacy;
 let catalog;
 let catalogError = '';
 let browse = false;
+let savedOnly = false;
+let creatorOpen = false;
+const notesKey = id => 'irm-v1-notes-' + id;
+const readDevice = (key, fallback = '') => { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } };
+const hasSave = id => Boolean(openWorlds.get(id)?.data || readDevice(keyName(id)));
+const deck = name => {
+  try {
+    const list = JSON.parse(readDevice('irm-' + name, '[]'));
+    return Array.isArray(list) ? list.filter(id => typeof id === 'string').slice(0, 64) : [];
+  } catch { return []; }
+};
+const actionList = (name, id) => {
+  const list = deck(name);
+  const next = list.includes(id) ? list.filter(x => x !== id) : [id, ...list].slice(0, 64);
+  try { localStorage.setItem('irm-' + name, JSON.stringify(next)); return true; }
+  catch { storageWarning('Your ' + name + ' could not be saved on this device.'); return false; }
+};
+const realms = {
+  h:['#211c2d','#927f80','#e7c686','mountains'], t:['#1e2738','#4e6b89','#e3c687','tower'],
+  n:['#17262b','#337477','#e5ac88','city'], v:['#341f30','#965d71','#e7c18c','palace'],
+  a:['#343126','#747655','#dfc38e','city'], s:['#191b35','#655e95','#efc68c','orbit'],
+};
+function cover(w) {
+  const [low, high, sun, shape] = realms[w.id[0]] ??
+    (w.genres.includes('Sci-Fi') ? realms.s : w.genres.includes('Romance') ? realms.v : realms.h);
+  const line = {
+    mountains: 'M0 130L48 75 78 105 117 47 155 99 190 62 242 123 285 67 320 101V180H0Z',
+    tower: 'M0 132L57 102 93 114 145 122 145 42 158 42 158 29 164 13 171 29 171 42 185 42 185 117 244 94 320 128V180H0Z',
+    city: 'M0 127H27V96H40V121H59V76H88V115H103V50H119V114H141V85H162V110H181V66H212V119H231V91H253V123H275V101H292V129H320V180H0Z',
+    palace: 'M0 137H40V108H70V93H87L111 79 141 98V67H150V56L163 37 176 55V66H186V95L214 79 240 98H259V113H285V136H320V180H0Z',
+    orbit: 'M0 147Q124 81 320 140V180H0Z'
+  }[shape];
+  const id = 'cover-' + w.id;
+  return `<div class="cover"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" focusable="false" aria-hidden="true">
+    <defs><linearGradient id="${id}" x2="1" y2="1"><stop stop-color="${low}"/><stop offset="1" stop-color="${high}"/></linearGradient></defs>
+    <rect width="320" height="180" fill="url(#${id})"/><circle cx="235" cy="51" r="28" fill="${sun}" opacity=".82"/>
+    <path d="M55 42h2m39 15h2m39 -34h2m128 21h2m26 23h2m-90 -30h2M27 62h2m53 -26h2" stroke="${sun}" stroke-width="2" stroke-linecap="round"/>
+    ${shape === 'orbit' ? '<ellipse cx="234" cy="52" rx="46" ry="11" transform="rotate(-22 234 52)" fill="none" stroke="#edcfaa" opacity=".68"/>' : ''}
+    <path d="${line}" fill="${low}"/><path d="M0 149Q46 125 90 150T177 148T260 139T320 149V180H0Z" fill="#101014" opacity=".8"/>
+    </svg><span class="cover-mark" aria-hidden="true">${esc(w.icon)}</span></div>`;
+}
+function downloadStory(game) {
+  const text = game.w.title + '\n\n' + game.data.turns.map(t => (t.who === 'gm' ? 'Game Master' : 'You') + ':\n' + t.text).join('\n\n');
+  const url = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
+  const a = document.createElement('a'); a.href = url; a.download = 'infinite-realms-' + game.w.id + '.txt';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
 let customDrafts = [];
 try {
   const stored = JSON.parse(localStorage.getItem('irm-v1-customs') || '[]');
@@ -63,42 +110,90 @@ async function api(path, body) {
 function home() {
   current = null;
   const card = w => {
-    let saved = openWorlds.has(w.id);
-    try { saved ||= Boolean(localStorage.getItem(keyName(w.id))); } catch {}
-    return `<article class="card"><div style="font-size:32px">${esc(w.icon)}</div>
-        <span class="tag">${esc(w.genres.slice(0, 3).join(' · '))}</span><h3>${esc(w.title)}</h3><p>${esc(w.premise)}</p>
-        <button class="btn pri play" data-id="${esc(w.id)}" aria-label="${saved ? 'Continue' : 'Play'} ${esc(w.title)}">${saved ? 'Continue' : 'Play'}</button></article>`;
+    const saved = hasSave(w.id);
+    const bookmarked = deck('bookmarks').includes(w.id), pinned = deck('pins').includes(w.id);
+    return `<article class="card">
+        <div class="card-controls">
+          <button type="button" class="btn card-tool" data-deck="bookmarks" data-world="${esc(w.id)}" aria-pressed="${bookmarked}" aria-label="${bookmarked ? 'Remove bookmark for ' : 'Bookmark '}${esc(w.title)}">${bookmarked ? '★' : '☆'}</button>
+          ${savedOnly && saved ? `<button type="button" class="btn card-tool" data-deck="pins" data-world="${esc(w.id)}" aria-pressed="${pinned}" aria-label="${pinned ? 'Unpin ' : 'Pin '}${esc(w.title)}">${pinned ? 'Pinned' : 'Pin'}</button>` : ''}
+        </div>
+        ${cover(w)}<div class="card-copy"><span class="tag">${esc(w.genres.slice(0, 2).join(' · '))}</span>
+        <h3>${esc(w.title)}</h3><p>${esc(w.premise)}</p>
+        <button class="btn pri play" data-id="${esc(w.id)}" aria-label="${saved ? 'Continue' : 'Play'} ${esc(w.title)}">${saved ? 'Continue story' : 'Play adventure'}</button></div></article>`;
   };
-  $('app').innerHTML = `<div class="shell"><section class="hero"><h1>Infinite Realms Max</h1>
-    <p>Choose a world, then describe what you want to do or ask.</p>
-    <button class="btn" id="browse" aria-expanded="${browse}">${browse ? 'Show original worlds' : 'Browse and create adventures'}</button></section>
-    ${browse ? `<section class="panel discovery"><h2>Adventure library</h2><label>Search <input id="filter" type="search" placeholder="Title or genre"></label>
-    <form id="create-adventure"><h3>Create a custom adventure</h3>
+  const myGames = savedOnly ? 'All adventures' : 'Your games';
+  const heading = savedOnly ? 'Your games' : browse ? 'Adventure library' : 'Featured adventures';
+  $('app').innerHTML = `<div class="shell"><section class="hero"><span class="eyebrow">The adventure library</span><h1>${savedOnly ? 'Your games' : 'Select a game'}</h1>
+    <p>${savedOnly ? 'Return to a story where you left off on this device.' : 'Choose a world and write what happens next.'}</p>
+    <div class="discover-actions"><button class="btn" id="open-library">Search & discover</button><button class="btn" id="saved-view" aria-pressed="${savedOnly}">${myGames}</button>
+    <button class="btn pri" id="show-creator" aria-expanded="${creatorOpen}">New game</button></div></section>
+    ${creatorOpen ? `<section class="panel discovery">
+    <form id="create-adventure"><h2>Custom adventure</h2><p class="muted">Choose the setting and the person at the center of the story.</p>
     <label>Genre <select name="genre" required>${(catalog?.genres || []).map(g => `<option>${esc(g)}</option>`).join('')}</select></label>
-    <label>Setting <input name="setting" minlength="2" maxlength="60" required></label>
+    <label>Setting <input name="setting" minlength="2" maxlength="60" placeholder="The drowned city of Vael" required></label>
     <label>Hero <input name="hero" maxlength="30" required></label>
     <label>Companion (optional) <input name="companion" maxlength="30"></label>
     <label>Goal (optional) <input name="goal" maxlength="120"></label>
     <button class="btn pri" type="submit" ${catalog ? '' : 'disabled'}>Create adventure</button>
     <p id="create-status" role="status">${esc(catalogError)}</p></form></section>` : ''}
-    <div class="grid" id="world-list"></div></div>`;
+    ${browse || savedOnly ? `<div class="discover-tools">
+      <label>Search <input id="filter" type="search" placeholder="Title or genre"></label>
+      <label>Sort <select id="adventure-sort"><option value="">Featured</option><option value="az">Name A–Z</option><option value="saved">Saved first</option><option value="bookmarks">Bookmarks</option></select></label>
+      <label>Genre <select id="genre-filter"><option value="">All genres</option>${[...new Set(allWorlds().flatMap(w => w.genres))].sort().map(g => `<option>${esc(g)}</option>`).join('')}</select></label>
+    </div>` : ''}
+    <h2 class="section-title">${heading}</h2><div class="grid" id="world-list"></div>
+    <div class="browse-footer"><button class="btn" id="browse" aria-expanded="${browse}">${browse ? 'Show original worlds' : 'Browse and create adventures'}</button></div></div>`;
   const list = () => {
     const query = ($('filter')?.value || '').trim().toLowerCase();
-    const copies = expandedCopies.filter(w => {
-      try { return Boolean(localStorage.getItem(keyName(w.id))); } catch { return false; }
-    });
-    const entries = browse ? [...worlds, ...(catalog?.worlds ?? []), ...customDrafts, ...copies] : [...worlds, ...copies];
-    const matches = entries.filter(w => `${esc(w.title)} ${esc(w.genre)} ${w.premise}`.toLowerCase().includes(query));
-    $('world-list').innerHTML = matches.length ? matches.map(card).join('') : '<p>No adventures match that search.</p>';
+    const genre = $('genre-filter')?.value;
+    const sort = $('adventure-sort')?.value;
+    const copies = expandedCopies.filter(w => hasSave(w.id));
+    const all = [...worlds, ...(catalog?.worlds ?? []), ...customDrafts, ...copies];
+    const entries = savedOnly ? all.filter(w => hasSave(w.id)) : browse ? all : [...worlds, ...copies];
+    const bookmarks = deck('bookmarks'), pins = deck('pins');
+    const matches = entries.filter(w => (sort !== 'bookmarks' || bookmarks.includes(w.id)) && (!genre || w.genres.includes(genre)) &&
+      `${w.title} ${w.genre} ${w.premise}`.toLowerCase().includes(query));
+    if (sort === 'az') matches.sort((a,b) => a.title.localeCompare(b.title));
+    if (sort === 'saved') matches.sort((a,b) => Number(hasSave(b.id)) - Number(hasSave(a.id)));
+    if (savedOnly) matches.sort((a,b) => Number(pins.includes(b.id)) - Number(pins.includes(a.id)));
+    $('world-list').innerHTML = matches.length ? matches.map(card).join('') :
+      '<p class="empty">' + (savedOnly && !entries.length ? 'You haven’t started a story on this device yet.' : 'No adventures match that search.') + '</p>';
     for (const button of document.querySelectorAll('.play')) button.onclick = () => play(button.dataset.id);
+    for (const button of document.querySelectorAll('.card-tool')) button.onclick = () => {
+      const {deck: group, world: id} = button.dataset;
+      if (!actionList(group, id)) return;
+      list();
+      const replacement = [...document.querySelectorAll('.card-tool')].find(b => b.dataset.world === id && b.dataset.deck === group);
+      (replacement || $('adventure-sort') || $('open-library')).focus();
+    };
   };
   list();
-  if ($('filter')) $('filter').oninput = list;
-  $('browse').onclick = async () => {
-    browse = !browse;
-    if (browse) { catalogError = ''; await loadCatalog(); }
+  if ($('filter')) {
+    $('filter').oninput = list;
+    $('genre-filter').onchange = list;
+    $('adventure-sort').onchange = list;
+  }
+  $('open-library').onclick = async () => {
+    savedOnly = false; browse = true; creatorOpen = false; catalogError = '';
+    await loadCatalog();
+    home(); $('filter').focus();
+  };
+  $('saved-view').onclick = async () => {
+    savedOnly = !savedOnly;
+    if (savedOnly) await loadCatalog();
+    home(); $('saved-view').focus();
+  };
+  $('show-creator').onclick = async () => {
+    creatorOpen = !creatorOpen;
+    if (creatorOpen) { catalogError = ''; await loadCatalog(); }
     home();
-    $('browse').focus();
+    if (creatorOpen) $('create-adventure').querySelector('select').focus();
+    else $('show-creator').focus();
+  };
+  $('browse').onclick = async () => {
+    browse = !browse; savedOnly = false; creatorOpen = browse;
+    if (browse) { catalogError = ''; await loadCatalog(); }
+    home(); $('browse').focus();
   };
   if ($('create-adventure')) $('create-adventure').onsubmit = async event => {
     event.preventDefault();
@@ -114,6 +209,7 @@ function home() {
       const drafts = [{...result, custom}, ...customDrafts.filter(w => w.id !== result.id)].slice(0, 24);
       localStorage.setItem('irm-v1-customs', JSON.stringify(drafts));
       customDrafts = drafts;
+      creatorOpen = false;
       await play(result.id);
     } catch (error) {
       statusBox.textContent = error.message || 'Could not create that adventure.';
@@ -208,21 +304,62 @@ function render() {
   const a = s.stats;
   $('app').innerHTML = `<div class="game"><section class="story"><div class="head">
     <button id="back" class="btn" aria-label="Back to worlds">←</button>
-    <div><b>${esc(w.title)}</b><div class="sub">${esc(w.genre)} · ${esc(s.location)} · Turn ${s.turn}</div></div></div>
+    <div class="story-title"><b>${esc(w.title)}</b><div class="sub">${esc(w.genre)} · ${esc(s.location)} · Turn ${s.turn}</div></div>
+    <button type="button" class="btn menu-toggle" id="game-menu" aria-expanded="${game.menuOpen ? 'true' : 'false'}" aria-controls="game-tools">Game menu</button></div>
     <div id="feed" class="feed" role="log">${turns.map(t => `<div class="turn ${t.who === 'gm' ? 'gm' : 'you'}"><div class="who">${t.who === 'gm' ? 'Game Master' : 'You'}</div>${fmt(t.text)}</div>`).join('')}</div>
     <div class="sug">${director.options.map(x => `<button class="pick" ${busy || pending ? 'disabled' : ''} data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
     <div class="composer">${message}<textarea id="msg" aria-label="Your message" maxlength="2500" placeholder="Describe an action or ask a question…">${esc(game.draft)}</textarea>
     <div class="cbar"><button class="btn quick" data-v="Show me my stats" ${busy || pending ? 'disabled' : ''}>Stats</button>
     <button class="btn quick" data-v="What should I do next?" ${busy || pending ? 'disabled' : ''}>Advice</button>
     <button id="send" class="btn pri send" ${busy ? 'disabled' : ''}>${busy ? 'Working…' : pending ? 'Retry send' : 'Send'}</button></div></div>
-    </section><aside class="side"><div class="panel"><h3>Character</h3>
+    <div class="composer-hint">Enter to send · Shift + Enter for a new line</div>
+    </section><aside id="game-tools" class="side game-tools${game.menuOpen ? ' menu-open' : ''}"><div class="tools-heading"><h2>Game menu</h2><button class="btn close-menu" type="button" id="close-menu">Close</button></div>
+    <details class="panel" data-panel="character"${game.panels?.character ? ' open' : ''}><summary>Character</summary>
     ${Object.entries({Realm: s.progression.realm, HP: a.hp + '/' + a.hpMax, Energy: a.energy + '/' + a.energyMax,
       Qi: a.qi + '/' + a.qiMax, XP: a.xp}).map(([label, value]) => `<div class="kv"><span>${label}</span><b>${esc(value)}</b></div>`).join('')}
-    </div><div class="panel"><h3>Objective</h3><div class="muted">${esc(s.quests.find(q => q.status === 'active')?.description || (s.ending ? 'Ending: ' + s.ending.title : 'Available chapter complete. You can train, rest, or choose another world.'))}</div></div>
+    </details><details class="panel" data-panel="story"${game.panels?.story ? ' open' : ''}><summary>Story & objective</summary>
+      <p class="muted">${esc(w.premise)}</p><p>${esc(s.quests.find(q => q.status === 'active')?.description || (s.ending ? 'Ending: ' + s.ending.title : 'Available chapter complete.'))}</p>
+    </details><details class="panel" data-panel="journal"${game.panels?.journal ? ' open' : ''}><summary>Journal</summary>
+      <p class="muted">Evidence discovered in this campaign.</p>${s.clues.length ? '<ol class="journal">' + s.clues.map(c => '<li>' + esc(c) + '</li>').join('') + '</ol>' : '<p>No evidence yet.</p>'}
+    </details><details class="panel" data-panel="notes"${game.panels?.notes ? ' open' : ''}><summary>Private notes</summary>
+      <label class="muted" for="my-notes">Saved on this device. Never sent to the game.</label>
+      <textarea id="my-notes" maxlength="8000">${esc(readDevice(notesKey(w.id)))}</textarea>
+    </details><details class="panel" data-panel="reading"${game.panels?.reading ? ' open' : ''}><summary>Reading settings</summary>
+      <label for="reading-size">Story text size</label><select id="reading-size"><option value="regular">Regular</option><option value="large">Large</option></select>
+      <label for="reading-font">Story font</label><select id="reading-font"><option value="serif">Serif</option><option value="sans">Sans serif</option></select>
+      <button type="button" class="btn" id="story-export">Export recent story</button>
+    </details>
     ${/^[tnvas]$/.test(w.id) && !s.storyModel ? '<div class="panel"><p class="muted">This is your original campaign. Its progress will be kept.</p><button id="expanded" class="btn">Play expanded story separately</button></div>' : ''}
     ${archive(w.id)}</aside></div>`;
   bindArchive(w.id);
   $('back').onclick = home;
+  const openGameMenu = open => {
+    game.menuOpen = open;
+    $('game-tools').classList.toggle('menu-open', open);
+    $('game-menu').setAttribute('aria-expanded', String(open));
+    if (open) $('close-menu').focus(); else $('game-menu').focus();
+  };
+  $('game-menu').onclick = () => openGameMenu(!game.menuOpen);
+  $('close-menu').onclick = () => openGameMenu(false);
+  $('game-tools').onkeydown = event => { if (event.key === 'Escape' && game.menuOpen) openGameMenu(false); };
+  for (const panel of document.querySelectorAll('[data-panel]')) panel.ontoggle = () => {
+    game.panels ||= {}; game.panels[panel.dataset.panel] = panel.open;
+  };
+  $('my-notes').oninput = () => {
+    try { localStorage.setItem(notesKey(w.id), $('my-notes').value); }
+    catch { storageWarning('Private notes could not be saved on this device.'); }
+  };
+  $('story-export').onclick = () => downloadStory(game);
+  const reading = {size: readDevice('irm-reading-size','regular'), font: readDevice('irm-reading-font','serif')};
+  for (const key of ['size', 'font']) {
+    const setting = $('reading-' + key);
+    setting.value = reading[key];
+    const apply = () => { $('feed').dataset[key] = setting.value; };
+    apply();
+    setting.onchange = () => {
+      apply(); try { localStorage.setItem('irm-reading-' + key, setting.value); } catch {}
+    };
+  }
   if ($('expanded')) $('expanded').onclick = () => play(w.id + '-full');
   $('feed').scrollTop = $('feed').scrollHeight;
   $('msg').oninput = event => { game.draft = event.target.value; };

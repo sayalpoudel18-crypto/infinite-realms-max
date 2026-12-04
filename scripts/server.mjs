@@ -45,8 +45,8 @@ const store = {
 const handler = createHandler({store, key: readFileSync(keyPath, 'utf8')});
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname;
-  if (['/game.js', '/worlds.js'].includes(path)) {
-    res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+  if (['/game.js', '/worlds.js', '/realm.css'].includes(path)) {
+    res.setHeader('Content-Type', path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8');
     return res.end(readFileSync(new URL('../public' + path, import.meta.url)));
   }
   const routes = {'/': 'home', '/api/health': 'health', '/api/adventures': 'adventures', '/api/roll': 'roll', '/api/story': 'story', '/api/campaign': 'campaign'};

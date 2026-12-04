@@ -37,12 +37,18 @@ def exercise(browser, device):
     def check_layout():
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "horizontal overflow"
         assert page.locator("button").evaluate_all(
-            "buttons => buttons.every(b => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().width >= 44)"
+            "buttons => buttons.filter(b => b.getClientRects().length).every(b => b.getBoundingClientRect().height >= 44 && b.getBoundingClientRect().width >= 44)"
         ), "undersized button"
 
     page.goto(BASE)
     expect(page.locator(".card")).to_have_count(6)
     check_layout()
+    expect(page.get_by_role("heading", name="Select a game")).to_be_visible()
+    page.get_by_role("button", name="Bookmark Path of the Hollow Star", exact=True).click()
+    expect(page.get_by_role("button", name="Remove bookmark for Path of the Hollow Star")).to_have_attribute("aria-pressed", "true")
+    page.get_by_role("button", name="Search & discover").click()
+    page.locator("#adventure-sort").select_option("bookmarks")
+    expect(page.locator(".card")).to_have_count(1)
     open_world("Play Path of the Hollow Star")
     for text, expected_turn, narration in STEPS:
         send(text)
@@ -50,6 +56,16 @@ def exercise(browser, device):
         turn(expected_turn)
 
     check_layout()
+    mobile = device.get("is_mobile", False)
+    if mobile:
+        page.get_by_role("button", name="Game menu", exact=True).click()
+    page.locator('[data-panel="notes"] summary').click()
+    page.get_by_label("Saved on this device. Never sent to the game.").fill("Keep an eye on the prism.")
+    page.locator('[data-panel="reading"] summary').click()
+    page.get_by_label("Story text size").select_option("large")
+    expect(page.locator("#feed")).to_have_attribute("data-size", "large")
+    if mobile:
+        page.get_by_role("button", name="Close", exact=True).click()
     page.get_by_role("button", name="Cultivate", exact=True).click()
     expect(page.get_by_role("textbox", name="Your message")).to_have_value("Cultivate")
 
@@ -95,7 +111,17 @@ def exercise(browser, device):
     page.reload()
     open_world("Continue Path of the Hollow Star")
     turn(6)
+    if mobile:
+        page.get_by_role("button", name="Game menu", exact=True).click()
+    page.locator('[data-panel="notes"] summary').click()
+    expect(page.get_by_label("Saved on this device. Never sent to the game.")).to_have_value("Keep an eye on the prism.")
+    expect(page.locator("#feed")).to_have_attribute("data-size", "large")
+    if mobile: page.get_by_role("button", name="Close", exact=True).click()
     assert not errors, errors
+    page.get_by_role("button", name="Worlds", exact=True).click()
+    page.get_by_role("button", name="Your games", exact=True).click()
+    page.get_by_role("button", name="Pin Path of the Hollow Star", exact=True).click()
+    expect(page.get_by_role("button", name="Unpin Path of the Hollow Star", exact=True)).to_have_attribute("aria-pressed", "true")
     context.close()
 
     scene = browser.new_context(**device)
@@ -121,10 +147,13 @@ def exercise(browser, device):
     fresh.get_by_role("button", name="Worlds", exact=True).click()
     fresh.get_by_role("button", name="Browse and create adventures").click()
     expect(fresh.locator(".card")).to_have_count(20)
+    fresh.locator("#genre-filter").select_option("Romance")
+    expect(fresh.locator(".card")).to_have_count(3)
+    fresh.locator("#genre-filter").select_option("")
     fresh.get_by_label("Search").fill("Maple Academy")
     expect(fresh.locator(".card")).to_have_count(1)
     fresh.get_by_label("Search").fill("")
-    fresh.get_by_label("Genre").select_option("Fantasy")
+    fresh.locator("#create-adventure").get_by_label("Genre").select_option("Fantasy")
     fresh.get_by_label("Setting", exact=True).fill("Paper Moon Palace")
     fresh.get_by_label("Hero", exact=True).fill("Vale")
     fresh.get_by_role("button", name="Create adventure", exact=True).click()

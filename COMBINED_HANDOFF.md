@@ -30,3 +30,6 @@ Scope: engine behaviour only. The save system, Redis/SQLite store, request ids a
 Based on the merged Claude polish commit `9eb7d8a`. The Tower, Neon City, Villainess, Afterfall, and Starship campaigns use Claude's authored maps, named NPCs, four ordered clues each, changing world events, and two endings each. The finale requires evidence and the right place. Hollow Star and the adventure library keep their current engines and stories.
 
 The new story model is selected only on creation and stored inside the existing authenticated record. Existing campaigns keep their old continuity. When a player opens an older save, the “Play expanded story separately” button uses a distinct save ID and does not erase the original. Different preview hostnames still have separate browser storage. The engine is deterministic and does not call paid AI.
+
+## v0.9.9: Questner-inspired reading and discovery
+The original Infinite Realms interface now uses a dark reading layout, gold accents, original illustrated covers, search, genre and sort, per-device saved games, bookmarks and pins, and a collapsible mobile Game Menu. The menu includes character, objective, discovered clues, private local notes, text size/font options, and recent story export. The renderer and save protocol are unchanged. No Questner assets, account, ratings, API, or paid narration were copied or connected.
