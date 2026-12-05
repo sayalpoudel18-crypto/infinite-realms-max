@@ -1033,3 +1033,51 @@ test('both Prism Trial routes preserve equal advancement and produce different c
   assert.match(reply.narration,/already cleared/);
   assert.deepEqual(veteran,prior);
 });
+
+
+test('Jae keeps his own memory and answers short follow-ups without accepting another offer', async () => {
+  const campaign=key();
+  let current=(await open(campaign)).data;
+  const send=async message=>{
+    const r=await story(campaign,current.revision,message);
+    assert.equal(r.status,200,message);
+    return current=r.data;
+  };
+  await send('Who is here?');
+  assert.match(current.narration,/Examiner Lin and Guard Jae are here/);
+  await send('Inspect the pillar');
+  await send('Ask Lin about the prism');
+  assert.match(current.narration,/He waits/);
+  await send('Ask Jae to check the watch roster');
+  const turns=current.state.turn, stats=current.state.stats;
+  current=(await open(campaign)).data;
+  await send('Ask him why');
+  assert.match(current.narration,/Nobody signed mine/);
+  await send('Ask what it means');
+  assert.match(current.narration,/empty witness line/);
+  await send('Yes');
+  assert.equal(current.state.clues.length,1,'Jae did not accept Lin’s prism offer');
+  await send('Tell Jae my name is Arin');
+  assert.match(current.narration,/Jae.*Arin/);
+  await send('Tell Jae my goal is to help Lin');
+  assert.equal(current.state.characterMemory.facts['actor:Guard Jae'].goal,'help Lin');
+  current=(await open(campaign)).data;
+  await send('Ask him what my name is');
+  assert.match(current.narration,/Jae.*Arin/);
+  await send('Ask Lin what my name is');
+  assert.match(current.narration,/Lin.*haven’t told me your name/);
+  await send('Ask him why the pillar went dark');
+  assert.match(current.narration,/Lin/);
+  assert.equal(current.state.turn,turns);
+  assert.deepEqual(current.state.stats,stats);
+  await send('Inspect the prism');
+  await send('Go to Sect Archive');
+  await send('Tell Jae my name is Other');
+  assert.match(current.narration,/Guard Jae isn’t here/);
+  assert.equal(current.state.characterMemory.facts['actor:Guard Jae'].name,'Arin');
+  assert.equal(current.state.characterMemory.facts['actor:Examiner Lin'],undefined);
+  const fresh=key();
+  await open(fresh);
+  const recall=(await story(fresh,0,'Ask Jae what my name is')).data;
+  assert.match(recall.narration,/Jae.*haven’t told me your name/);
+});
