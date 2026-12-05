@@ -752,12 +752,31 @@ test('root grade differs from realm: a real realm trial needs preparation and an
   await send('What is my next realm?');
   assert.match(current.narration,/Prism Trial/);
   assert.equal(current.state.progression.level,3);
+  const ready={turn:current.state.turn,stats:current.state.stats};
   await send('Break through');
-  assert.match(current.narration,/Prism Trial.*advance to.*Qi Condensation/s);
+  assert.match(current.narration,/Both routes lead to Qi Condensation/);
+  assert.deepEqual(current.state.stats,ready.stats);
+  assert.equal(current.state.turn,ready.turn);
+  assert.ok(current.director.options.includes('Take the Prism Trial with Lin'));
+  await send('Could I take the Prism Trial with Lin?');
+  assert.equal(current.state.progression.level,3);
+  current=(await post('/api/campaign',identity)).data;
+  assert.ok(current.director.options.includes('Take the Prism Trial independently'));
+  await send('Take the Prism Trial with Lin');
+  assert.match(current.narration,/Prism Trial.*My student.*advance to.*Qi Condensation/s);
+  assert.equal(current.state.stats.energy,ready.stats.energy-4);
   assert.equal(current.state.stats.qi,0);
   assert.equal(current.state.progression.level,4);
   assert.equal(current.state.spiritRoot.grade,'High');
-  assert.equal((await post('/api/campaign',identity)).data.state.progression.level,4);
+  current=(await post('/api/campaign',identity)).data;
+  assert.equal(current.state.progression.level,4);
+  const advancedTurn=current.state.turn;
+  await send('Take the Prism Trial independently');
+  assert.equal(current.state.turn,advancedTurn);
+  assert.match(current.narration,/already cleared/);
+  for (const message of ['Go to Sect Archive','Read folio seven','Go to Testing Plaza','Enter the Sealed Chamber',
+    'Inspect the chamber seal','Go to Testing Plaza','Tell Lin about the murder plan','Read Wen Ruo’s sealed letter']) await send(message);
+  assert.match(current.narration,/they don’t get to question my student/i);
 });
 
 test('Wood healing and practice mastery are real and resource-bounded', async () => {
@@ -977,4 +996,40 @@ test('Jae can choose to testify after you share the order, including through rel
     await send('Read Wen Ruo’s sealed letter');
     assert.equal(current.narration.includes('learn to spell it instead'),share);
   }
+});
+
+test('both Prism Trial routes preserve equal advancement and produce different consequences', async () => {
+  const {resolveCultivation}=await import('../lib/cultivation.js');
+  const {resolveChapterTwo}=await import('../lib/chapter-two.js');
+  const setting='Azure Sect — Testing Plaza';
+  for (const rootPath of [undefined,'fire','dual','wood']) {
+    const source={rootPath,progression:{level:3},location:setting,clues:['pillar','prism'],quests:[],
+      stats:{qi:100,qiMax:100,xp:9,energy:12,hp:100,hpMax:100},npcKnowledge:{}};
+    const results=[];
+    for (const route of ['with Lin','independently']) {
+      const world={id:'h',variant:rootPath,setting};
+      const s=structuredClone(source);
+      const attempt={text:'take the prism trial '+route.toLowerCase(),type:'unclear'};
+      assert.equal(resolveCultivation(world,s,{...attempt,text:'could i '+attempt.text+'?',type:'question'}).resolved,false);
+      assert.deepEqual(s,source);
+      s.location='Sect Archive';
+      assert.equal(resolveCultivation(world,s,attempt).resolved,false);
+      s.location=setting;
+      assert.equal(resolveCultivation(world,s,attempt).resolved,true);
+      assert.equal(s.stats.energy,8);
+      const again=resolveCultivation(world,s,{...attempt});
+      assert.equal(again.resolved,false);
+      assert.equal(s.stats.energy,8);
+      results.push(s.progression.realm);
+      const payoff=resolveChapterTwo(world,s,{text:'read wen ruo\'s sealed letter',type:'action'});
+      assert.match(payoff.narration,route==='with Lin' ? /my student/ : /harder to order around/);
+    }
+    assert.equal(results[0],results[1]);
+  }
+  const veteran={progression:{level:4},location:setting,clues:['pillar','prism'],quests:[],
+    stats:{qi:0,qiMax:100,xp:20,energy:12},npcKnowledge:{}};
+  const prior=structuredClone(veteran);
+  const reply=resolveCultivation({id:'h',setting},veteran,{type:'question',text:'what happened in my prism trial?'});
+  assert.match(reply.narration,/already cleared/);
+  assert.deepEqual(veteran,prior);
 });
