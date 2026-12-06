@@ -1081,3 +1081,44 @@ test('Jae keeps his own memory and answers short follow-ups without accepting an
   const recall=(await story(fresh,0,'Ask Jae what my name is')).data;
   assert.match(recall.narration,/Jae.*haven’t told me your name/);
 });
+
+test('Tower recruits have a motive, and optional trust visibly changes either ending', async () => {
+  for (const route of ['shared','private']) {
+    for (const ending of ['door','confront']) {
+      const identity={world:'t',key:key()};
+      let current=(await post('/api/campaign',identity)).data;
+      const send=async message=>{
+        const r=await post('/api/story',{...identity,revision:current.revision,requestId:requestId(),message});
+        assert.equal(r.status,200,message);
+        return current=r.data;
+      };
+      assert.match(current.turns[0].text,/The other one’s my sister’s.*Attempt 100\/100/s);
+      await send('Show Kade the attempt log');
+      assert.equal(current.state.turn,0);
+      await send('Ask Kade why he took two numbers');
+      assert.match(current.narration,/She took the call so I wouldn’t have to/);
+      await send('Read the interface log');
+      assert.ok(current.director.options.includes('Show Kade the attempt log'));
+      await send('Show Kade the attempt log?');
+      assert.equal(current.state.turn,1);
+      assert.equal(current.state.towerLog,undefined);
+      const choice=route==='shared'?'Show Kade the attempt log':'Keep the log to yourself';
+      await send(choice);
+      assert.equal(current.state.turn,2);
+      assert.equal(current.state.towerLog,route);
+      current=(await post('/api/campaign',identity)).data;
+      await send(choice);
+      assert.equal(current.state.turn,2);
+      assert.equal(current.state.npcKnowledge['Recruit Kade']?.includes('attempt-log')??false,route==='shared');
+      for (const text of ['Go to Stairwell Landing','Inspect the stairwell wall','Go to Tower Lobby',
+        'Question Warden Iri','Go to Floor 2 Gate','Examine the seam in the Floor 2 gate']) await send(text);
+      assert.ok(current.state.sceneEvents.includes('cull'));
+      if (ending==='confront') await send('Go to Tower Lobby');
+      await send(ending==='confront'?'Confront Warden Iri':'Open the door marked 0');
+      assert.equal(current.state.ending.id,ending);
+      assert.match(current.narration,
+        route==='shared' ? (ending==='door'?/knock twice/:/Show me where she stopped/) :
+        (ending==='door'?/leaves his sister’s number on the step/:/he wasn’t part of it/));
+    }
+  }
+});
