@@ -1122,3 +1122,43 @@ test('Tower recruits have a motive, and optional trust visibly changes either en
     }
   }
 });
+
+test('Tower follow-ups survive reload and an unclear disclosure does not choose for the player', async () => {
+  const identity={world:'t',key:key()};
+  let current=(await post('/api/campaign',identity)).data;
+  const send=async message=>{
+    const r=await post('/api/story',{...identity,revision:current.revision,requestId:requestId(),message});
+    assert.equal(r.status,200,message);
+    return current=r.data;
+  };
+  await send('Ask Kade about his sister');
+  current=(await post('/api/campaign',identity)).data;
+  await send('Ask him why');
+  assert.match(current.narration,/kettle on/);
+  await send('What happened to her?');
+  assert.match(current.narration,/I don’t know which floor/);
+  assert.equal(current.state.turn,0);
+  await send('Read the interface log');
+  await send('Tell Iri my name is Arin');
+  current=(await post('/api/campaign',identity)).data;
+  const before=structuredClone(current.state);
+  for (const msg of ['Show him the attempt log','Show the log','Show Kade and Iri the log','Show Kade the attempt log?','Show her the attempt log']) {
+    await send(msg);
+    assert.match(current.narration,/Who should see the log|haven’t done either|Kade hasn’t seen it/);
+    assert.deepEqual(current.state,before,msg);
+  }
+  await send('Ask Kade about his sister');
+  await send('Go to Stairwell Landing');
+  const later=current.state.turn;
+  await send('Show him the attempt log');
+  assert.equal(current.state.turn,later);
+  await send('Go to Tower Lobby');
+  await send('Show him the attempt log');
+  assert.equal(current.state.towerLog,undefined);
+  await send('Ask Kade about his sister');
+  await send('Show him the attempt log');
+  assert.equal(current.state.towerLog,'shared');
+  assert.ok(current.state.npcKnowledge['Recruit Kade'].includes('attempt-log'));
+  assert.equal(current.state.characterMemory.facts['actor:Warden Iri'].name,'Arin');
+  assert.equal(current.state.characterMemory.facts['actor:Recruit Kade'],undefined);
+});

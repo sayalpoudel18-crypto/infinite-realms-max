@@ -33,7 +33,7 @@ with sync_playwright() as pw:
         for _ in range(110):
             try:
                 check=ctx.request.get(base+'/api/health',timeout=12000)
-                if check.ok and check.json().get('version')=='0.9.21': break
+                if check.ok and check.json().get('version')=='0.9.22': break
             except Exception:
                 pass
             time.sleep(3)
@@ -41,6 +41,16 @@ with sync_playwright() as pw:
         page.reload()
         expect(page.locator('.sub')).to_contain_text('Turn 1',timeout=30000)
         expect(gm).to_contain_text('Ninety-nine earlier attempts',timeout=25000)
+    send('Ask Kade about his sister')
+    page.reload()
+    expect(page.locator('.sub')).to_contain_text('Turn 1',timeout=30000)
+    assert 'kettle' in send('Ask him why')['narration']
+    assert 'which floor' in send('What happened to her?')['narration']
+    send('Tell Iri my name is Arin')
+    wrong_target=send('Show him the attempt log')
+    assert wrong_target['state']['turn']==1
+    assert 'towerLog' not in wrong_target['state']
+    assert 'Who should see the log?' in wrong_target['narration']
     result=send('Show Kade the attempt log?',False)
     assert result['state']['turn']==1
     result=send('Show Kade the attempt log',True)
