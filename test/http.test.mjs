@@ -1115,7 +1115,7 @@ test('Tower recruits have a motive, and optional trust visibly changes either en
       assert.ok(current.state.sceneEvents.includes('cull'));
       if (ending==='confront') await send('Go to Tower Lobby');
       await send(ending==='confront'?'Confront Warden Iri':'Open the door marked 0');
-      assert.equal(current.state.ending.id,ending);
+      assert.equal(current.state.ending?.id,ending,current.narration);
       assert.match(current.narration,
         route==='shared' ? (ending==='door'?/knock twice/:/Show me where she stopped/) :
         (ending==='door'?/leaves his sister’s number on the step/:/he wasn’t part of it/));
@@ -1161,4 +1161,47 @@ test('Tower follow-ups survive reload and an unclear disclosure does not choose 
   assert.ok(current.state.npcKnowledge['Recruit Kade'].includes('attempt-log'));
   assert.equal(current.state.characterMemory.facts['actor:Warden Iri'].name,'Arin');
   assert.equal(current.state.characterMemory.facts['actor:Recruit Kade'],undefined);
+});
+
+test('Neon City tracks Pike, distinguishes signed and private reports, and pays off either choice in both endings', async () => {
+  for (const [choice, expected, knowledge] of [
+    ['Sign the camera discrepancy report', 'signed', ['n1']],
+    ['Keep the camera discrepancy private', 'private', []],
+  ]) {
+    for (const [ending, path, payoff] of [
+      ['confront', ['Go to Tower Lobby','Confront Dr. Quill with the recorder'], expected === 'signed' ? /holds up the dispatch receipt/ : /give your own statement/],
+      ['police', ['Go to Crime Scene 14','Hand the evidence to Officer Pike'], expected === 'signed' ? /attaches the dispatch copy/ : /reads your clock comparison for the first time/],
+    ]) {
+      const campaign = key();
+      let current = (await open(campaign, 'n')).data;
+      const send = async message => {
+        const r = await story(campaign, current.revision, message, {world:'n'});
+        assert.equal(r.status,200,message);
+        current = r.data;
+        return current;
+      };
+      assert.match(current.turns[0].text,/Pike.*every box/s);
+      await send(choice);
+      assert.equal(current.state.turn,0);
+      assert.equal(current.state.neonReport,undefined);
+      await send('Ask Officer Pike about the cameras');
+      current = (await open(campaign, 'n')).data;
+      assert.match((await send('Ask him why')).narration,/complaint.*disappeared/);
+      assert.equal(current.state.turn,0);
+      await send('Inspect the camera footage');
+      assert.ok(current.director.options.includes(choice));
+      await send('Should I sign the camera discrepancy report?');
+      assert.equal(current.state.turn,1);
+      assert.equal(current.state.neonReport,undefined);
+      await send(choice);
+      assert.equal(current.state.turn,2);
+      assert.equal(current.state.neonReport,expected);
+      assert.deepEqual(current.state.npcKnowledge['Officer Pike'] ?? [],knowledge);
+      await send(choice);
+      assert.equal(current.state.turn,2);
+      for (const line of ['Examine the ceiling duct','Go to Tower Lobby','Check the elevator access logs','Go to Service Roof','Search the service roof',...path]) await send(line);
+      assert.equal(current.state.ending?.id,ending,current.narration);
+      assert.match(current.narration,payoff);
+    }
+  }
 });
