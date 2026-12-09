@@ -1205,3 +1205,51 @@ test('Neon City tracks Pike, distinguishes signed and private reports, and pays 
     }
   }
 });
+
+test('Afterfall explains the living voice and either signal changes the payoff for both endings', async () => {
+  for (const [plan, keyName, stay, leave] of [
+    ['Practice Rook’s hand signals','hands',/Rook gives the stop signal/,/Two people have fallen behind/],
+    ['Let Tomas call the roll','roll',/answers only when she can see her father/,/daughter’s real voice/],
+  ]) {
+    for (const [action, ending, payoff] of [
+      ['Re-salt the clean vent grate','salt',stay],
+      ['Lead the survivors out through the vent','escape',leave],
+    ]) {
+      const campaign=key();
+      let current=(await open(campaign,'a')).data;
+      const send=async message=>{
+        const r=await story(campaign,current.revision,message,{world:'a'});
+        assert.equal(r.status,200,message);
+        return current=r.data;
+      };
+      assert.match(current.turns[0].text,/asleep behind that curtain/);
+      await send(plan);
+      assert.equal(current.state.turn,0);
+      await send('Ask Tomas about the voice');
+      current=(await open(campaign,'a')).data;
+      assert.match((await send('Ask him why')).narration,/said Father/);
+      await send('Ask Rook how we kept people together');
+      assert.match(current.narration,/around a corner/);
+      assert.match((await send('Ask him why')).narration,/Do you mean Tomas or Rook/);
+      assert.equal(current.state.turn,0);
+      assert.match((await send('Listen to the recording of the voice')).narration,/copy the way a living person sounds/);
+      assert.ok(current.director.options.includes(plan));
+      await send(plan+'?');
+      assert.equal(current.state.afterfallSignal,undefined);
+      await send(plan);
+      assert.equal(current.state.afterfallSignal,keyName);
+      assert.equal(current.state.turn,2);
+      await send(plan);
+      assert.equal(current.state.turn,2);
+      for (const line of ['Go to Sealed Gate','Examine the mud at the gate','Go to Ventilation Corridor','Inspect the vent grates','Go to Evacuation Shelter','Study the radio log']) await send(line);
+      assert.match(current.narration,/daughter isn’t on the list/);
+      await send('What is the truth?');
+      assert.match(current.narration,/copies what it hears/);
+      assert.doesNotMatch(current.narration,/only.*dead|safest route.*clean/i);
+      await send('Go to Ventilation Corridor');
+      await send(action);
+      assert.equal(current.state.ending?.id,ending,current.narration);
+      assert.match(current.narration,payoff);
+    }
+  }
+});
