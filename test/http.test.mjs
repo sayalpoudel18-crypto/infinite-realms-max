@@ -1253,3 +1253,56 @@ test('Afterfall explains the living voice and either signal changes the payoff f
     }
   }
 });
+
+test('Villainess: Odile remembers context, optional testimony pays off, and an early hearing is empty', async () => {
+  for (const [choice,value,publicEnd,privateEnd] of [
+    ['Ask Odile to testify','testify',/change “accepted” to “received/,/makes Voss sign/],
+    ['Keep Odile out of it','private',/name never enters the record/,/not in the witness book/],
+  ]) {
+    for (const [id,where,end,payoff] of [
+      ['court','Go to Court Hearing','Present the deeds and ink samples to the court',publicEnd],
+      ['chancellor','Go to Ballroom Gallery','Confront Chancellor Voss privately',privateEnd],
+    ]) {
+      const campaign=key();
+      let current=(await open(campaign,'v')).data;
+      const send=async message=>{
+        const r=await story(campaign,current.revision,message,{world:'v'});
+        assert.equal(r.status,200,message);
+        return current=r.data;
+      };
+      assert.match(current.turns[0].text,/ink is still wet/);
+      await send(choice);
+      assert.equal(current.state.turn,0);
+      assert.match((await send('Ask Odile who delivered the contract')).narration,/courier brought it/);
+      current=(await open(campaign,'v')).data;
+      assert.match((await send('Ask her why')).narration,/charged against the staff/);
+      assert.match((await send('Ask Odile about the seal')).narration,/Crown’s seal to me/);
+      assert.equal(current.state.turn,0);
+      await send('Tell Odile my name is Iris');
+      assert.match((await send('Ask Odile what my name is')).narration,/Iris/);
+      assert.match((await send('Go to Court Hearing')).narration,/judges’ seats are empty/);
+      assert.match((await send('Look around')).narration,/No hearing has been called/);
+      assert.match((await send('Ask her why')).narration,/Who do you want to ask/);
+      await send('Go to Your Study');
+      await send('Inspect the engagement contract');
+      assert.ok(current.director.options.includes(choice));
+      assert.match((await send('Ask Odile about the seal')).narration,/shallow notch/);
+      await send('Ask Odile to testify?');
+      assert.equal(current.state.odileWitness,undefined);
+      await send(choice);
+      assert.equal(current.state.odileWitness,value);
+      for (const line of ['Compare the signature ink','Go to Ballroom Gallery','Listen to the gossip in the gallery','Go to Chancellery Archive','Search the Chancellery archive']) await send(line);
+      assert.ok(current.state.sceneEvents.includes('hearing'));
+      assert.match((await send('Go to Court Hearing')).narration,/opens the docket/);
+      if (id!=='court') {
+        await send(where);
+        await send('Ask Chancellor Voss why');
+        assert.match((await send('Ask her why')).narration,/Do you mean Odile/);
+        assert.equal(current.state.odileWitness,value);
+      }
+      await send(end);
+      assert.equal(current.state.ending?.id,id,current.narration);
+      assert.match(current.narration,payoff);
+    }
+  }
+});
