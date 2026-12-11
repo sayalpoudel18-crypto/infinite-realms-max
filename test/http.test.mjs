@@ -1306,3 +1306,49 @@ test('Villainess: Odile remembers context, optional testimony pays off, and an e
     }
   }
 });
+
+test('Orion understands alternate headings, explains the timestamp, and never chooses from a question', async () => {
+  for (const final of ['Set a course away from Orion','Turn the ship away from Orion','Destroy the Orion beacon']) {
+    const campaign=key();
+    let current=(await open(campaign,'s')).data;
+    const send=async message=>{
+      const r=await story(campaign,current.revision,message,{world:'s'});
+      assert.equal(r.status,200,message);
+      return current=r.data;
+    };
+    await send(final);
+    assert.equal(current.state.turn,0);
+    assert.equal(current.state.ending,undefined);
+    assert.match((await send('Ask Navigator Eun why the course is perfect')).narration,/star keeps sliding/);
+    current=(await open(campaign,'s')).data;
+    assert.match((await send('Ask her why')).narration,/star keeps sliding/);
+    assert.equal(current.state.turn,0);
+    assert.match((await send('Analyze the signal')).narration,/doesn’t prove when/);
+    await send('Go to lab');
+    assert.match((await send('Ask her why')).narration,/Who do you want to ask/);
+    assert.match((await send('Ask HORIZON about the timestamp')).narration,/The signature is valid/);
+    current=(await open(campaign,'s')).data;
+    assert.match((await send('Ask it why')).narration,/no independent clock/);
+    for (const line of ['Run a voiceprint analysis in the lab','Go to bridge','Check the navigation chart','Go to cargo hold','Examine the survey beacons in the cargo hold']) await send(line);
+    assert.equal(current.state.turn,7);
+    if (final==='Destroy the Orion beacon') {
+      await send(final+'?');
+      assert.equal(current.state.ending,undefined);
+      assert.equal(current.state.turn,7);
+      await send(final);
+      assert.equal(current.state.ending?.id,'beacon');
+    } else {
+      assert.match((await send(final)).narration,/Survey Ship Horizon/);
+      assert.equal(current.state.turn,7);
+      await send('Go to bridge');
+      assert.ok(current.state.sceneEvents.includes('pull'));
+      for (const line of ['Set a course away from Orion?','Change course away from Orion?','Do not turn the ship away from Orion','Set a course toward Orion']) {
+        await send(line);
+        assert.equal(current.state.turn,8);
+        assert.equal(current.state.ending,undefined);
+      }
+      await send(final);
+      assert.equal(current.state.ending?.id,'turn',current.narration);
+    }
+  }
+});
