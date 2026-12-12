@@ -1352,3 +1352,41 @@ test('Orion understands alternate headings, explains the timestamp, and never ch
     }
   }
 });
+
+test('Lin’s prism offer and follow-ups match all four roots across a saved reload', async () => {
+  const paths = [
+    ['h','star-shaped fracture','first test cannot identify','rootless','Dark-silver motes','Two instruments drew in light','Hollow Star'],
+    ['h-fire','red-gold flame','Fire · High Grade','folded inward','warms the jade from within','storing the heat','Sunheart'],
+    ['h-dual','Steam beads','Fire and Water · Normal Grade','One side for each element','bead of water','Both stay','Twin Current'],
+    ['h-wood','green shoot','Wood · Normal Grade','no seed','leaf unfurls','nothing to sprout','Jade Seed'],
+  ];
+  for (const [world,pillar,root,offer,prism,meaning,label] of paths) {
+    const campaign=key();
+    let current=(await open(campaign,world)).data;
+    const send=async (line,match,turn,clues) => {
+      const res=await story(campaign,current.revision,line,{world});
+      assert.equal(res.status,200,`${world}: ${line}`);
+      current=res.data;
+      assert.ok(current.narration.includes(match),`${world}: ${current.narration}`);
+      assert.equal(current.state.turn,turn,`${world}: ${line}`);
+      assert.equal(current.state.clues.length,clues);
+    };
+    await send('Investigate my spirit roots',pillar,1,1);
+    await send('What is my spirit roots',root,1,1);
+    await send('Go to him and ask about it',offer,2,1);
+    if(world!=='h') assert.doesNotMatch(current.narration,/rootless|dark pillar/);
+    const pending=(await open(campaign,world)).data;
+    assert.deepEqual(pending.state,current.state);
+    assert.equal(pending.state.conversation.offer,'prism');
+    current=pending;
+    await send('Not now','No Qi is spent',2,1);
+    assert.equal(current.state.conversation.offer,undefined);
+    await send('Yes','What would you like',2,1);
+    await send('Go to him and ask about it',offer,3,1);
+    await send('Yes',prism,4,2);
+    assert.equal(current.state.conversation.offer,undefined);
+    await send('Ask Lin what it means',meaning,4,2);
+    await send('Go to Sect Archive','arrive',5,2);
+    await send('Read folio seven',label,6,3);
+  }
+});
