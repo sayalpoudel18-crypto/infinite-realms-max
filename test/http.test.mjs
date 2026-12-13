@@ -1390,3 +1390,54 @@ test('Lin’s prism offer and follow-ups match all four roots across a saved rel
     await send('Read folio seven',label,6,3);
   }
 });
+
+test('full Qi surfaces the real trial blocker without burning another cultivation turn', async () => {
+  const world='h-fire', campaign=key();
+  let data=(await open(campaign,world)).data;
+  const send=async line=>{
+    const r=await story(campaign,data.revision,line,{world});
+    assert.equal(r.status,200,line);
+    return data=r.data;
+  };
+  for(let i=0;i<23;i++) await send('Cultivate');
+  assert.equal(data.state.progression.level,3);
+  assert.deepEqual([data.state.stats.qi,data.state.stats.energy],[100,8]);
+  assert.ok(!data.director.options.includes('Cultivate'));
+  assert.match(data.state.cultivation.next.hint,/Finish the prism test/);
+  await send('Investigate my spirit roots');
+  await send('Go to him and ask about it');
+  await send('Yes');
+  assert.ok(data.director.options.includes('Go to Sect Archive'));
+  assert.ok(data.director.options.includes('Break through'));
+  assert.equal(data.state.cultivation.next.action,'Break through');
+  assert.doesNotMatch(data.state.cultivation.next.hint,/Finish the prism/);
+  const ready=structuredClone(data.state);
+  await send('Cultivate');
+  assert.match(data.narration,/ready for the Prism Trial/);
+  assert.equal(data.resolved,false);
+  assert.deepEqual([data.state.stats,data.state.turn],[ready.stats,ready.turn]);
+
+  await send('Go to Sect Archive');
+  assert.ok(!data.director.options.includes('Break through'));
+  assert.match(data.state.cultivation.next.hint,/Go to the Testing Plaza/);
+  await send('Go to Testing Plaza');
+  for (const move of ['Use Ember Thread','Use Still Breath','Use Still Breath']) await send(move);
+  assert.deepEqual([data.state.stats.qi,data.state.stats.energy],[100,0]);
+  data=(await open(campaign,world)).data;
+  assert.equal(data.state.cultivation.next.ready,false);
+  assert.equal(data.state.cultivation.next.action,'Rest');
+  assert.ok(data.director.options.includes('Rest'));
+  assert.ok(!data.director.options.includes('Break through'));
+  const tired=structuredClone(data.state);
+  await send('Break through');
+  assert.match(data.narration,/Rest to reach 4 energy/);
+  assert.doesNotMatch(data.narration,/100 Qi|XP|Finish the prism/);
+  assert.deepEqual([data.state.stats,data.state.turn],[tired.stats,tired.turn]);
+  await send('Rest');
+  assert.equal(data.state.cultivation.next.ready,true);
+  await send('Break through');
+  assert.ok(data.director.options.includes('Take the Prism Trial with Lin'));
+  assert.ok(data.director.options.includes('Take the Prism Trial independently'));
+  await send('Take the Prism Trial independently');
+  assert.equal(data.state.progression.level,4);
+});

@@ -516,9 +516,9 @@ function render() {
       Qi: a.qi + '/' + a.qiMax, XP: a.xp, ...(s.spiritRoot ? {Root: s.spiritRoot.confirmed ? s.spiritRoot.elements.join(' and ') + ' · ' + s.spiritRoot.grade + ' Grade · ' + s.spiritRoot.kind : 'Not confirmed'} : {})}).map(([label, value]) => `<div class="kv"><span>${label}</span><b>${esc(value)}</b></div>`).join('')}
     </details>${s.cultivation ? `<details class="panel" data-panel="cultivation"${game.panels?.cultivation ? ' open' : ''}><summary>Realm and techniques</summary>
       <p>Level ${esc(s.cultivation.level)} · Power ${esc(s.cultivation.power)}${s.cultivation.shield ? ' · Shield ready' : ''}</p>
-      <p class="muted">${s.cultivation.next ? 'Next: '+esc(s.cultivation.next.realm)+'. Reach '+esc(s.cultivation.next.qiNeeded)+' Qi and '+esc(s.cultivation.next.xpNeeded)+' total XP.'+(s.cultivation.next.trial?' '+esc(s.cultivation.next.requirement)+' This is the '+esc(s.cultivation.next.trial)+'.':' Then cultivate.') : 'Highest playable stage reached.'}</p>
+      <p class="muted">${s.cultivation.next ? 'Next: '+esc(s.cultivation.next.realm)+'. '+esc(s.cultivation.next.hint || '') : 'Highest playable stage reached.'}</p>
       <p class="muted">This root gains ${esc(s.cultivation.training.gain)} Qi per cultivation turn for ${esc(s.cultivation.training.cost)} energy. Root grade is not your realm rank.</p>
-      ${s.cultivation.next?.trial && s.cultivation.next.ready ? '<button class="btn technique-action" data-tech="breakthrough">Break through</button>' : ''}
+      ${s.cultivation.next?.action && !(s.cultivation.next.ready && director.options.some(x=>x.startsWith('Take the Prism Trial '))) ? `<button class="btn technique-action" data-command="${esc(s.cultivation.next.action)}" ${busy || pending ? 'disabled' : ''}>${esc(choiceLabel(s.cultivation.next.action))}</button>` : ''}
       ${s.cultivation.techniques.map(t=>`<div class="technique"><b>${esc(t.name)}</b><p>${esc(t.description)} <span class="muted">${esc(t.mastery)}</span></p>
         ${t.unlocked ? `<button class="btn technique-action" data-tech="${esc(t.name)}" ${busy || pending ? 'disabled' : ''}>Use ${esc(t.name)}</button> <span class="muted">${esc(t.qi)} Qi · ${esc(t.energy)} energy</span>` : '<span class="muted">Unlocks at '+esc(t.opensAt)+'</span>'}</div>`).join('')}
     </details>` : ''}
@@ -676,7 +676,7 @@ function render() {
   };
   for (const button of document.querySelectorAll('.technique-action')) button.onclick = () => {
     if (game.menuOpen) openGameMenu(false);
-    send(game, button.dataset.tech === 'breakthrough' ? 'Break through' : 'Use ' + button.dataset.tech);
+    send(game, button.dataset.command || 'Use ' + button.dataset.tech);
   };
   for (const button of document.querySelectorAll('.quick')) button.onclick = () => send(game, button.dataset.v);
 }
