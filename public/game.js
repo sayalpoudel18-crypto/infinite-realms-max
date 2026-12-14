@@ -89,8 +89,17 @@ function publicWorldLink(id) {
   if (!world) return '';
   return location.origin + '/?' + new URLSearchParams({play: world}).toString();
 }
+const discoveredEvidence = s => [...s.clues, ...Object.values(s.chapterTwo?.evidence ?? {}), ...(s.chapterThree?.record ? [s.chapterThree.record] : [])];
 function downloadStory(game) {
-  const text = game.w.title + '\n\n' + game.data.turns.map(t => (t.who === 'gm' ? 'Game Master' : 'You') + ':\n' + t.text).join('\n\n');
+  const {state:s,turns}=game.data;
+  const root=s.spiritRoot?.confirmed ? s.spiritRoot.elements.join(' and ')+' · '+s.spiritRoot.grade+' Grade' : '';
+  const objective=s.quests.find(q=>q.status==='active')?.description || (s.ending ? 'Ending: '+s.ending.title : 'No active objective.');
+  const evidence=discoveredEvidence(s);
+  const transcript=turns.map(t=>(t.who === 'gm' ? 'Game Master' : 'You')+':\n'+t.text).join('\n\n');
+  const text=[game.w.title+' — Story journal', 'Turn '+s.turn+' · '+s.location,
+    'Realm: '+s.progression.realm, ...(root ? ['Confirmed root: '+root] : []),
+    'Objective: '+objective, 'Discovered clues:\n'+(evidence.length ? evidence.map(e=>'• '+String(e)).join('\n') : 'None yet.'),
+    'Recent transcript (up to 40 messages; not the full story):\n\n'+transcript].join('\n\n');
   const url = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
   const a = document.createElement('a'); a.href = url; a.download = 'infinite-realms-' + game.w.id + '.txt';
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
@@ -120,24 +129,25 @@ function downloadBackup(text) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 async function restoreCampaign(payload) {
-  let w;
-  if (payload.world.startsWith('c-')) {
-    const {status,result} = await api('/api/adventures', payload.custom);
-    if (status !== 200 || result.id !== payload.world) throw Error('The custom campaign details do not match this backup.');
-    w = {...result,custom:payload.custom};
-  } else if (payload.world === 'h-fire') {
-    w = {...worlds[0], id:'h-fire',title:'Path of the Sunheart',icon:'🔥',
-      premise:'A red-gold flame bends inward during your examination.'};
-  } else {
-    if (payload.world.startsWith('p')) await loadCatalog();
-    w = allWorlds().find(x => x.id === payload.world);
-  }
-  if (!w) throw Error('That world is unavailable on this preview.');
+  if (payload.world.startsWith('p')) await loadCatalog();
+  const existing=allWorlds().find(w=>(w.serverId ?? w.id)===payload.world &&
+    (openWorlds.get(w.id)?.key ?? readDevice(keyName(w.id)))===payload.key);
   const preflight = await api('/api/campaign', {...payload,resumeOnly:true});
   if (preflight.status !== 200) throw Error(preflight.result.error || 'This saved campaign could not be found.');
+  if (existing) {
+    restoreOpen = false;
+    return play(existing.id, true);
+  }
+  let w = allWorlds().find(x => x.id === payload.world);
+  if (payload.world.startsWith('c-')) {
+    const {status,result} = await api('/api/adventures', payload.custom);
+    if (status !== 200 || result.id !== payload.world) throw Error('The custom campaign details do not match this transfer file.');
+    w = {...result,custom:payload.custom};
+  }
+  if (!w) throw Error('That world is unavailable on this preview.');
   if (copies.length >= 32) throw Error('This browser already has 32 separate runs. No save was changed.');
   const id = 'run-' + hex(16);
-  const wCopy = {...w, id, serverId:payload.world, title:w.title + ' (restored)'};
+  const wCopy = {...w, id, serverId:payload.world, title:w.title + ' (linked save)'};
   try {
     localStorage.setItem(keyName(id),payload.key);
     localStorage.setItem(restartKey,JSON.stringify([wCopy,...copies]));
@@ -147,7 +157,7 @@ async function restoreCampaign(payload) {
   }
   copies = [wCopy,...copies];
   restoreOpen = false;
-  await play(id);
+  await play(id, true);
 }
 function launchSeparately(game, type) {
   const source = game.w;
@@ -227,7 +237,7 @@ function home() {
   $('app').innerHTML = `<div class="shell"><section class="hero"><span class="eyebrow">The adventure library</span><h1>${savedOnly ? 'Your games' : 'Select a game'}</h1>
     <p>${savedOnly ? 'Return to a story where you left off on this device.' : 'Pick a story. Tap a choice or type what you want to do. No sign-in needed.'}</p>
     <div class="discover-actions"><button class="btn" id="open-library">Search & discover</button><button class="btn" id="saved-view" aria-pressed="${savedOnly}">${myGames}</button>
-    <button class="btn" id="show-restore" aria-expanded="${restoreOpen}">Restore save</button><button class="btn" id="show-roots" aria-expanded="${rootsOpen}">Choose a spirit root</button><button class="btn pri" id="show-creator" aria-expanded="${creatorOpen}">New game</button></div></section>
+    <button class="btn" id="show-restore" aria-expanded="${restoreOpen}">Open transferred save</button><button class="btn" id="show-roots" aria-expanded="${rootsOpen}">Choose a spirit root</button><button class="btn pri" id="show-creator" aria-expanded="${creatorOpen}">New game</button></div></section>
     ${rootsOpen ? `<section class="panel discovery" id="root-options"><h2>Choose your cultivation path</h2>
       <p class="muted">Each path has its own save. Your other games stay where they are.</p>
       <button class="btn pri" type="button" data-root="h-dual">Fire and Water · Normal Grade</button>
@@ -235,10 +245,10 @@ function home() {
       <button class="btn" type="button" data-root="h-wood">Wood · Normal Grade</button>
       <button class="btn" type="button" data-root="h">Mystery root</button></section>` : ''}
     ${restoreOpen ? `<section class="panel discovery"><form id="restore-campaign">
-      <h2>Restore an encrypted save</h2><p class="muted">Choose your backup and enter the passphrase you set when you made it. Your existing games are kept.</p>
-      <label>Save backup file <input type="file" name="backup" accept=".json,application/json" required></label>
-      <label>Backup passphrase <input type="password" name="passphrase" minlength="10" maxlength="128" autocomplete="off" required></label>
-      <button class="btn pri" type="submit">Restore campaign</button><p id="restore-status" role="status"></p></form></section>` : ''}
+      <h2>Open an existing playthrough</h2><p class="muted">Use your encrypted file and passphrase. This opens the same online playthrough, not an independent copy. Private notes stay on the device where you wrote them.</p>
+      <label>Encrypted save file <input type="file" name="backup" accept=".json,application/json" required></label>
+      <label>File passphrase <input type="password" name="passphrase" minlength="10" maxlength="128" autocomplete="off" required></label>
+      <button class="btn pri" type="submit">Open playthrough</button><p id="restore-status" role="status"></p></form></section>` : ''}
     ${creatorOpen ? `<section class="panel discovery">
     <form id="create-adventure"><h2>Custom adventure</h2><p class="muted">Choose the setting and the person at the center of the story.</p>
     <label>Genre <select name="genre" required>${(catalog?.genres || []).map(g => `<option>${esc(g)}</option>`).join('')}</select></label>
@@ -303,7 +313,7 @@ function home() {
     const form = event.currentTarget, button = form.querySelector('button'), status = $('restore-status');
     const file = form.elements.backup.files?.[0];
     button.disabled = true;
-    status.textContent = 'Opening backup…';
+    status.textContent = 'Opening save file…';
     try {
       if (!file || file.size > backupLimit) throw Error('Choose an Infinite Realms backup JSON file.');
       const data = await readBackup(await file.text(),form.elements.passphrase.value);
@@ -371,7 +381,7 @@ async function readKey(id) {
   return navigator.locks ? navigator.locks.request(keyName(id), access) : access();
 }
 
-async function play(id) {
+async function play(id, resumeOnly = false) {
   const w = allWorlds().find(w => w.id === id);
   if (!w) return;
   let game = openWorlds.get(id);
@@ -396,7 +406,7 @@ async function play(id) {
         storageWarning('The pending request could not be recovered from this tab.');
       }
     }
-    const {status, result} = await api('/api/campaign', {world: w.serverId ?? id, key: game.key, custom: w.custom});
+    const {status, result} = await api('/api/campaign', {world: w.serverId ?? id, key: game.key, custom: w.custom, resumeOnly});
     if (status !== 200) {
       if (status === 410 && result.deleted) { game.deleted = true; game.data = null; remember(game,null); }
       throw Error(result.error);
@@ -494,7 +504,7 @@ function render() {
   }
   const {state: s, turns, director} = data;
   const a = s.stats;
-  const evidence = [...s.clues, ...Object.values(s.chapterTwo?.evidence ?? {}), ...(s.chapterThree?.record ? [s.chapterThree.record] : [])];
+  const evidence = discoveredEvidence(s);
   const share = publicWorldLink(w.serverId ?? w.id);
   paintStory(game, `<div class="game"><section class="story"><div class="head">
     <button id="back" class="btn" aria-label="Back to worlds">←</button>
@@ -526,6 +536,7 @@ function render() {
       <p class="muted">${esc(w.premise)}</p><p>${esc(s.quests.find(q => q.status === 'active')?.description || (s.ending ? 'Ending: ' + s.ending.title : 'Available chapter complete.'))}</p>
     </details><details class="panel" data-panel="journal"${game.panels?.journal ? ' open' : ''}><summary>Journal</summary>
       <p class="muted">Evidence discovered in this campaign.</p>${evidence.length ? '<ol class="journal">' + evidence.map(c => '<li>' + esc(c) + '</li>').join('') + '</ol>' : '<p>No evidence yet.</p>'}
+      <p class="muted">Download your clues and recent story as text. Not a playable save.</p><button type="button" class="btn" id="story-export">Download story journal</button>
     </details><details class="panel" data-panel="memory"${game.panels?.memory ? ' open' : ''}><summary>Character memory</summary>
       <p class="muted">Characters remember the details you tell them. Other characters don’t automatically know.</p>
       ${Object.entries(s.characterMemory?.facts ?? {}).map(([name,facts]) => '<h3>'+esc(name.replace(/^actor:/,''))+'</h3><ul class="journal">'+
@@ -543,15 +554,14 @@ function render() {
       <label for="reading-size">Story text size</label><select id="reading-size"><option value="regular">Regular</option><option value="large">Large</option></select>
       <label for="choice-mode">When I tap a choice</label><select id="choice-mode"><option value="tap">Do it now</option><option value="draft">Fill the message for me</option></select>
       <label for="reading-font">Story font</label><select id="reading-font"><option value="serif">Serif</option><option value="sans">Sans serif</option></select>
-      <button type="button" class="btn" id="story-export">Export recent story</button>
     </details>
-    <details class="panel" data-panel="backup"${game.panels?.backup ? ' open' : ''}><summary>Back up this save</summary>
-      <form id="make-backup"><p class="muted">This encrypted file lets you reopen this campaign on a compatible preview or another device. Keep the file and passphrase private. It does not include your local notes.</p>
-      <label for="backup-passphrase">New backup passphrase</label><input id="backup-passphrase" type="password" name="passphrase" minlength="10" maxlength="128" autocomplete="new-password" required>
-      <button type="submit" class="btn">Download encrypted backup</button><p role="status" id="backup-status"></p></form>
+    <details class="panel" data-panel="backup"${game.panels?.backup ? ' open' : ''}><summary>Transfer this save</summary>
+      <form id="make-backup"><p class="muted">Use this file to open the same online playthrough on another device. It does not make a copy or include private notes. Keep the file and passphrase private.</p>
+      <label for="backup-passphrase">New transfer passphrase</label><input id="backup-passphrase" type="password" name="passphrase" minlength="10" maxlength="128" autocomplete="new-password" required>
+      <button type="submit" class="btn">Download encrypted transfer file</button><p role="status" id="backup-status"></p></form>
     </details>
     <details class="panel" data-panel="delete"${game.panels?.delete ? ' open' : ''}><summary>Delete this playthrough</summary>
-      <form id="delete-playthrough"><p class="muted">Permanently delete this story, its memories and any backups that point to it. Other saves stay. To confirm, type DELETE.</p>
+      <form id="delete-playthrough"><p class="muted">Permanently delete this playthrough and its in-game memories on every device. Any transfer files and linked cards for it will stop working. Separate playthroughs stay. To confirm, type DELETE.</p>
       <label for="confirm-delete">Type DELETE to confirm</label><input id="confirm-delete" name="confirmation" type="text" autocomplete="off" required>
       <button type="submit" class="btn" ${busy || pending ? 'disabled' : ''}>Delete playthrough</button><p id="delete-status" role="status"></p></form>
     </details>
@@ -612,7 +622,7 @@ function render() {
       const data = await createBackup({world:w.serverId ?? w.id,key:game.key,custom:w.custom},form.elements.passphrase.value);
       form.elements.passphrase.value = '';
       downloadBackup(data);
-      status.textContent = 'Backup downloaded.';
+      status.textContent = 'Transfer file downloaded.';
     } catch (error) { status.textContent = error.message || 'The backup could not be saved.'; }
     finally { button.disabled = false; }
   };
