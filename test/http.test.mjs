@@ -1494,3 +1494,26 @@ test('training session charges the same drills and stops before a stage, low ene
   await dual.send('Break through');
   assert.ok(dual.data.director.options.includes('Take the Prism Trial with Lin'));
 });
+
+test('a deferred follow-up never spills into character memory or executes', async () => {
+  for (const separator of [' and then ', '; ']) {
+    const campaign=key();
+    await open(campaign);
+    const r=await story(campaign,0,'Tell Lin my name is Arin'+separator+'Cultivate');
+    assert.equal(r.status,200);
+    assert.equal(r.data.state.turn,0);
+    assert.equal(r.data.state.stats.xp,0);
+    assert.match(r.data.narration,/handled the first part/);
+    const saved=(await open(campaign)).data;
+    assert.equal(saved.state.characterMemory.facts['actor:Examiner Lin'].name,'Arin');
+    assert.equal(saved.state.characterMemory.facts['actor:Guard Jae'],undefined);
+    await story(campaign,saved.revision,'Tell Lin my name is actually Sora');
+    const after=(await open(campaign)).data;
+    assert.equal(after.state.characterMemory.facts['actor:Examiner Lin'].name,'Sora');
+  }
+  const campaign=key();
+  await open(campaign);
+  const quoted=await story(campaign,0,'Tell Lin "my goal is to breathe and then listen"');
+  assert.equal(quoted.data.state.turn,0);
+  assert.equal(quoted.data.state.characterMemory.facts['actor:Examiner Lin'].goal,'breathe and then listen');
+});
