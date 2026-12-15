@@ -50,6 +50,14 @@ with sync_playwright() as pw:
     expect(page.locator('.sub')).to_contain_text('Turn 0')
     assert 'your name is Arin.' in send('Ask Lin what my name is')['narration']
     assert 'haven’t told me your name' in send('Ask Jae what my name is')['narration']
+    quoted=send('Tell Lin “my goal is to Breathe; then Listen and then Speak” and then Cultivate')
+    assert 'Send the next action separately' in quoted['narration']
+    assert quoted['state']['turn']==0 and quoted['state']['stats']==data['state']['stats']
+    expect(field).to_have_value('')
+    page.reload()
+    expect(page.locator('.sub')).to_contain_text('Turn 0')
+    assert 'Breathe; then Listen and then Speak' in send('Ask Lin what my goal is. What did I tell you?')['narration']
+    assert send('Cultivate')['state']['turn']==1
     assert not errors,errors
     print('iPhone WebKit: first command only, correct name after reload, saved NPC isolation passed',flush=True)
     ctx.close()

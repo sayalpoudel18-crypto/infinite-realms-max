@@ -1518,6 +1518,35 @@ test('a deferred follow-up never spills into character memory or executes', asyn
   assert.equal(quoted.data.state.characterMemory.facts['actor:Examiner Lin'].goal,'breathe and then listen');
 });
 
+test('quoted NPC facts keep internal separators and defer only outside commands', async () => {
+  for (const [line, field, value, deferred] of [
+    ['Tell Lin “my goal is to learn” and then Cultivate','goal','learn',true],
+    ['Tell Lin "my name is Arin"; Cultivate','name','Arin',true],
+    ['Tell Lin “my name is O’Neill” AND THEN Cultivate','name','O’Neill',true],
+    ['Tell Lin "my goal is to Breathe; then Listen and then Speak" and then Cultivate','goal','Breathe; then Listen and then Speak',true],
+    ['Tell Lin “my goal is to breathe; then listen”','goal','breathe; then listen',false],
+    ['Tell Lin “my goal is to breathe and then listen','goal',undefined,false],
+    ['Tell Lin my goal is to master the “Deep Breath” technique; Cultivate','goal','master the “Deep Breath” technique',true],
+  ]) {
+    const campaign=key();
+    const before=(await open(campaign)).data;
+    const r=await story(campaign,before.revision,line);
+    assert.equal(r.status,200,line);
+    assert.equal(r.data.state.turn,before.state.turn,line);
+    assert.deepEqual(r.data.state.stats,before.state.stats,line);
+    assert.equal(/handled the first part/.test(r.data.narration),deferred,line);
+    if (value===undefined) assert.match(r.data.narration,/quote looks unfinished/);
+    const saved=(await open(campaign)).data;
+    assert.equal(saved.state.characterMemory?.facts?.['actor:Examiner Lin']?.[field],value,line);
+    const recall=await story(campaign,saved.revision,'Ask Lin what my '+field+' is. What did I tell you?');
+    assert.equal(recall.status,200,line);
+    assert.ok(recall.data.narration.includes(value ?? 'haven’t told me your '+field),recall.data.narration);
+    assert.deepEqual(recall.data.state.stats,before.state.stats,line);
+    const trained=await story(campaign,recall.data.revision,'Cultivate');
+    assert.equal(trained.data.state.turn,before.state.turn+1,line);
+  }
+});
+
 test('Chamber Trial waits for a saved approach and records distinct results without inventing a past failure', async () => {
   for(const [choice,value,result,recall] of [
     ['Steady the practice seal','steady',/tool marks remain clear/,/kept the tracing/],

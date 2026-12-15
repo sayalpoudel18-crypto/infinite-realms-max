@@ -134,7 +134,9 @@ async function campaign(res, body, store, encryption) {
   const intent = interpret(message);
   const story = session.state.storyModel === 'authored-v1' ? authored[world.id] : world;
   const recap = /^(?:recap(?: (?:the|my) story)?|summarize (?:my|the) (?:story|adventure)|what (?:has happened|happened) so far)[.!? ]*$/.test(intent.text);
-  const memoryReply = recap ? null : rememberOrRecall(story, session.state, intent, message);
+  const memoryReply = intent.incompleteQuote
+    ? {narration: 'That quote looks unfinished. Close it or remove the quote mark, then send it again. No action taken.', resolved: false}
+    : recap ? null : rememberOrRecall(story, session.state, intent);
   const result = memoryReply || (recap ? null : (resolveRootLead(story,session.state,intent) || resolveCultivation(story,session.state,intent))) || (recap ? {narration: session.state.memory.length
       ? '**Story so far**\n\n' + session.state.memory.slice(-6).map(m => '• Turn ' + m.turn + ': ' + m.text).join('\n')
       : 'Your story has just started. ' + world.premise,
