@@ -1594,3 +1594,38 @@ test('Chamber Trial waits for a saved approach and records distinct results with
     assert.equal(data.state.turn,ready.turn+1);
   }
 });
+
+test('planned training waits for a separate command and does not queue work after reload', async () => {
+  const campaign=key();
+  let data=(await open(campaign)).data;
+  const send=async message=>{
+    const r=await story(campaign,data.revision,message);
+    assert.equal(r.status,200,message);
+    return data=r.data;
+  };
+  await send('Cultivate');
+  const before=data.state;
+  for (const [message,feedback] of [
+    ['Cultivate after I rest', /rest first/],
+    ['Train to the next stage after I rest', /rest first/],
+    ['After I rest, cultivate', /rest first/],
+    ['Train to the next stage once I’ve rested', /rest first/],
+    ['Cultivate when I have enough energy', /when you’re ready/],
+    ['Cultivate unless Lin says no', /when you’re ready/],
+    ['Rest after I investigate', /when you’re ready/],
+  ]) {
+    const result=await send(message);
+    assert.deepEqual(result.state,before,message);
+    assert.match(result.narration,feedback,message);
+    assert.match(result.narration,/No action taken/,message);
+  }
+  await send('Tell Lin “my goal is to cultivate after I rest”');
+  assert.equal(data.state.characterMemory.facts['actor:Examiner Lin'].goal,'cultivate after I rest');
+  data=(await open(campaign)).data;
+  await send('Rest');
+  assert.equal(data.state.turn,before.turn+1);
+  assert.equal(data.state.stats.xp,before.stats.xp);
+  await send('Train to the next stage');
+  assert.ok(data.state.turn>before.turn+1);
+  assert.ok(data.state.stats.xp>before.stats.xp);
+});

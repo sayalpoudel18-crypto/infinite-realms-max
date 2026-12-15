@@ -136,7 +136,11 @@ async function campaign(res, body, store, encryption) {
   const recap = /^(?:recap(?: (?:the|my) story)?|summarize (?:my|the) (?:story|adventure)|what (?:has happened|happened) so far)[.!? ]*$/.test(intent.text);
   const memoryReply = intent.incompleteQuote
     ? {narration: 'That quote looks unfinished. Close it or remove the quote mark, then send it again. No action taken.', resolved: false}
-    : recap ? null : rememberOrRecall(story, session.state, intent);
+    : intent.plan
+      ? {narration: intent.plan === 'rest-first'
+        ? 'No action taken. Send “Rest” to rest first, then send your training action separately.'
+        : 'No action taken. Nothing is queued. Send the action on its own when you’re ready.', resolved: false}
+      : recap ? null : rememberOrRecall(story, session.state, intent);
   const result = memoryReply || (recap ? null : (resolveRootLead(story,session.state,intent) || resolveCultivation(story,session.state,intent))) || (recap ? {narration: session.state.memory.length
       ? '**Story so far**\n\n' + session.state.memory.slice(-6).map(m => '• Turn ' + m.turn + ': ' + m.text).join('\n')
       : 'Your story has just started. ' + world.premise,

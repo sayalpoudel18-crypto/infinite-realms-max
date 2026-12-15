@@ -57,6 +57,10 @@ with sync_playwright() as pw:
     page.reload()
     expect(page.locator('.sub')).to_contain_text('Turn 0')
     assert 'Breathe; then Listen and then Speak' in send('Ask Lin what my goal is. What did I tell you?')['narration']
+    planned=send('Train to the next stage after I rest')
+    assert 'No action taken' in planned['narration']
+    assert planned['state']['stats']==quoted['state']['stats'] and planned['state']['turn']==0
+    expect(field).to_have_value('')
     assert send('Cultivate')['state']['turn']==1
     assert not errors,errors
     print('iPhone WebKit: first command only, correct name after reload, saved NPC isolation passed',flush=True)
