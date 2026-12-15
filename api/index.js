@@ -146,9 +146,11 @@ async function campaign(res, body, store, encryption) {
   if (intent.deferred) result.narration += '\n\nI handled the first part. Send the next action separately.';
   const {state} = session;
   if (result.resolved) {
-    state.turn++;
-    state.timeline = [...state.timeline, {turn: state.turn, action: intent.action || intent.type, location: state.location}].slice(-40);
-    state.memory = [...state.memory, {turn: state.turn, text: result.narration.slice(0, 400)}].slice(-32);
+    for (const narration of result.trainingTurns ?? [result.narration]) {
+      state.turn++;
+      state.timeline = [...state.timeline, {turn: state.turn, action: result.trainingTurns ? 'train' : intent.action || intent.type, location: state.location}].slice(-40);
+      state.memory = [...state.memory, {turn: state.turn, text: narration.slice(0, 400)}].slice(-32);
+    }
   }
   session.revision++;
   session.turns = [...session.turns, {who: 'player', text: message}, {who: 'gm', text: result.narration}].slice(-40);
@@ -183,7 +185,7 @@ export function createHandler({store, key} = {}) {
     const vaultKey = key ?? process.env.IR_VAULT_KEY ?? process.env.IR_GM_KEY;
     if (route === 'home' || route === 'health') {
       if (req.method !== 'GET') return json(res, 405, {error: 'Method not allowed'});
-      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.29', ai: narrationMode,
+      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.30', ai: narrationMode,
         storageConfigured: Boolean(store || (redisUrl?.startsWith('https://') && redisToken && validKey(vaultKey?.toLowerCase())))});
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'");

@@ -1,0 +1,73 @@
+"""iPhone guest verifies a multi-turn training session and the trial boundary."""
+import os
+import time
+from urllib.parse import unquote, urlsplit
+from playwright.sync_api import expect, sync_playwright
+
+base=os.getenv('BASE_URL','http://127.0.0.1:3134').rstrip('/')
+upgrade=os.getenv('VERIFY_UPGRADE')=='1'
+proxy=urlsplit(os.getenv('HTTPS_PROXY') or os.getenv('https_proxy') or '') if base.startswith('https:') else None
+options={}
+if proxy and proxy.hostname:
+    options['proxy']={'server':f'{proxy.scheme}://{proxy.hostname}:{proxy.port}'}
+    if proxy.username:
+        options['proxy'].update(username=unquote(proxy.username),password=unquote(proxy.password or ''))
+expect.set_options(timeout=30000)
+
+with sync_playwright() as pw:
+    browser=pw.webkit.launch(**options)
+    ctx=browser.new_context(ignore_https_errors=base.startswith('https:'),**pw.devices['iPhone 13'])
+    page=ctx.new_page()
+    errors=[]
+    page.on('pageerror',lambda error: errors.append(str(error)))
+    page.goto(base+'/?play=h-fire')
+    field=page.get_by_role('textbox',name='Your message')
+    gm=page.locator('.gm').last
+    panel=page.locator('[data-panel="cultivation"]')
+    actions=page.locator('.sug')
+
+    def send(text=None,button=None):
+        expect(field).to_be_enabled()
+        if button is None:
+            field.fill(text)
+            button=page.get_by_role('button',name='Send',exact=True)
+        with page.expect_response(lambda r:r.url.endswith('/api/story') and r.request.method=='POST',timeout=35000) as got:
+            button.click()
+        assert got.value.ok, (text,got.value.status)
+        expect(field).to_be_enabled()
+        expect(field).to_have_value('')
+        return got.value.json()
+
+    if upgrade:
+        current=send('Cultivate')
+        assert current['state']['turn']==1
+        print('BEFORE_READY: saved one training turn in v0.9.29',flush=True)
+        for _ in range(100):
+            try:
+                health=ctx.request.get(base+'/api/health',timeout=8000)
+                if health.ok and health.json()['version']=='0.9.30': break
+            except Exception: pass
+            time.sleep(3)
+        else: raise AssertionError('New version not served')
+        page.reload()
+        expect(page.locator('.sub')).to_contain_text('Turn 1')
+
+    page.get_by_role('button',name='Game menu',exact=True).click()
+    panel.locator('summary').click()
+    data=send(button=panel.get_by_role('button',name='Train to the next stage',exact=True))
+    assert data['state']['turn']==3 and data['state']['progression']['level']==2
+    expect(gm).to_contain_text('Body Tempering')
+    expect(gm).to_contain_text('spend 8 energy' if upgrade else 'spend 12 energy')
+    send('Train to the next stage')
+    send('Inspect the pillar')
+    send('Inspect the prism')
+    ready=send('Train to the next stage')
+    assert ready['state']['progression']['level']==3 and ready['state']['stats']['qi']==100
+    assert ready['state']['stats']['energy']==8 and ready['state']['turn']==25
+    expect(actions.get_by_role('button',name='Break through',exact=True)).to_be_visible()
+    send(button=actions.get_by_role('button',name='Break through',exact=True))
+    expect(actions.get_by_role('button',name='Take the Prism Trial with Lin',exact=True)).to_be_visible()
+    assert not errors,errors
+    print('iPhone WebKit: training session preserves costs and stops at the explicit trial',flush=True)
+    ctx.close()
+    browser.close()

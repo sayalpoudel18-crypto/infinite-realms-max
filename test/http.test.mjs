@@ -1441,3 +1441,56 @@ test('full Qi surfaces the real trial blocker without burning another cultivatio
   await send('Take the Prism Trial independently');
   assert.equal(data.state.progression.level,4);
 });
+
+test('training session charges the same drills and stops before a stage, low energy or a choice', async () => {
+  const run=async world=>{
+    const campaign=key();
+    let current=(await open(campaign,world)).data;
+    return {
+      get data(){return current;},
+      async send(message,requestIdValue=requestId(),revision=current.revision) {
+        const r=await story(campaign,revision,message,{world,requestId:requestIdValue});
+        assert.equal(r.status,200,message); return current=r.data;
+      },
+    };
+  };
+  for(const world of ['h','h-fire','h-wood','h-dual']){
+    const burst=await run(world), manual=await run(world);
+    for(const line of ['Train to the next stage?','Do not train to the next stage','Train to the next stage; Rest']) {
+      assert.equal((await burst.send(line)).state.turn,0);
+    }
+    const revision=burst.data.revision,id=requestId();
+    const first=await burst.send('Train to the next stage',id);
+    assert.match(first.narration,/train for 3 turns/);
+    const retry=await burst.send('Train to the next stage',id,revision);
+    assert.equal(retry.duplicate,true);
+    assert.deepEqual(retry.state,first.state);
+    for(let i=0;i<3;i++) await manual.send('Cultivate');
+    const fields=['stats','progression','timeline','memory','turn'];
+    for(const f of fields) assert.deepEqual(burst.data.state[f],manual.data.state[f],world+': '+f);
+    assert.equal(first.state.progression.level,2);
+  }
+  const dual=await run('h-dual');
+  for(let i=0;i<3;i++) await dual.send('Train to the next stage');
+  assert.deepEqual([dual.data.state.progression.level,dual.data.state.stats.qi,dual.data.state.stats.energy],[3,49,0]);
+  await dual.send('Investigate my spirit roots');
+  await dual.send('Ask Examiner Lin about the prism');
+  assert.equal(dual.data.state.cultivation.training.canBatch,false);
+  const turn=dual.data.state.turn;
+  const blocked=await dual.send('Train to the next stage');
+  assert.equal(blocked.state.turn,turn);
+  assert.match(blocked.narration,/outstanding offer/);
+  await dual.send('Yes');
+  await dual.send('Rest');
+  await dual.send('Rest');
+  const full=await dual.send('Train to the next stage');
+  assert.equal(full.state.progression.level,3);
+  assert.equal(full.state.stats.qi,100);
+  assert.match(full.narration,/Prism Trial/);
+  const again=await dual.send('Train to the next stage');
+  assert.equal(again.state.turn,full.state.turn);
+  assert.deepEqual(again.state.stats,full.state.stats);
+  assert.ok(again.director.options.includes('Break through'));
+  await dual.send('Break through');
+  assert.ok(dual.data.director.options.includes('Take the Prism Trial with Lin'));
+});

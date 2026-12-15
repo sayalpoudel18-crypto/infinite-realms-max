@@ -529,6 +529,7 @@ function render() {
       <p class="muted">${s.cultivation.next ? 'Next: '+esc(s.cultivation.next.realm)+'. '+esc(s.cultivation.next.hint || '') : 'Highest playable stage reached.'}</p>
       <p class="muted">This root gains ${esc(s.cultivation.training.gain)} Qi per cultivation turn for ${esc(s.cultivation.training.cost)} energy. Root grade is not your realm rank.</p>
       ${s.cultivation.next?.action && !(s.cultivation.next.ready && director.options.some(x=>x.startsWith('Take the Prism Trial '))) ? `<button class="btn technique-action" data-command="${esc(s.cultivation.next.action)}" ${busy || pending ? 'disabled' : ''}>${esc(choiceLabel(s.cultivation.next.action))}</button>` : ''}
+      ${s.cultivation.training.canBatch ? `<p class="muted">Train in one session at the usual cost. Stop at your next stage, a trial or low energy.</p><button class="btn technique-action" data-command="Train to the next stage" ${busy || pending ? 'disabled' : ''}>Train to the next stage</button>` : ''}
       ${s.cultivation.techniques.map(t=>`<div class="technique"><b>${esc(t.name)}</b><p>${esc(t.description)} <span class="muted">${esc(t.mastery)}</span></p>
         ${t.unlocked ? `<button class="btn technique-action" data-tech="${esc(t.name)}" ${busy || pending ? 'disabled' : ''}>Use ${esc(t.name)}</button> <span class="muted">${esc(t.qi)} Qi · ${esc(t.energy)} energy</span>` : '<span class="muted">Unlocks at '+esc(t.opensAt)+'</span>'}</div>`).join('')}
     </details>` : ''}
