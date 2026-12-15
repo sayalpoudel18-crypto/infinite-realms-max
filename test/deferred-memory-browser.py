@@ -1,0 +1,56 @@
+"""Verify compound player dialogue as a guest, and resume an older save."""
+import os
+import time
+from urllib.parse import unquote,urlsplit
+from playwright.sync_api import expect,sync_playwright
+
+base=os.getenv('BASE_URL','http://127.0.0.1:3134').rstrip('/')
+upgrade=os.getenv('VERIFY_UPGRADE')=='1'
+p=urlsplit(os.getenv('HTTPS_PROXY') or os.getenv('https_proxy') or '') if base.startswith('https:') else None
+opts={}
+if p and p.hostname:
+    opts['proxy']={'server':f'{p.scheme}://{p.hostname}:{p.port}'}
+    if p.username: opts['proxy'].update(username=unquote(p.username),password=unquote(p.password or ''))
+expect.set_options(timeout=30000)
+with sync_playwright() as pw:
+    browser=pw.webkit.launch(**opts)
+    ctx=browser.new_context(ignore_https_errors=base.startswith('https:'),**pw.devices['iPhone 13'])
+    page=ctx.new_page()
+    page.goto(base+'/?play=h')
+    errors=[]
+    page.on('pageerror',lambda e: errors.append(str(e)))
+    field=page.get_by_role('textbox',name='Your message')
+    gm=page.locator('.gm').last
+    def send(line):
+        expect(field).to_be_enabled()
+        field.fill(line)
+        with page.expect_response(lambda r:r.url.endswith('/api/story') and r.request.method=='POST',timeout=35000) as got:
+            page.get_by_role('button',name='Send',exact=True).click()
+        assert got.value.ok,(line,got.value.status)
+        expect(field).to_be_enabled()
+        return got.value.json()
+    if upgrade:
+        send('Tell Lin my name is Sora')
+        print('BEFORE_READY: v0.9.30 guest told Lin an earlier name',flush=True)
+        for _ in range(110):
+            try:
+                health=ctx.request.get(base+'/api/health',timeout=8000)
+                if health.ok and health.json()['version']=='0.9.31': break
+            except Exception: pass
+            time.sleep(3)
+        else: raise AssertionError('New version not served')
+        page.reload()
+        prior=send('Ask Lin what my name is')
+        assert 'Sora' in prior['narration']
+    data=send('Tell Lin my name is Arin and then Cultivate')
+    assert data['state']['turn']==0 and data['state']['stats']['xp']==0
+    assert data['state']['characterMemory']['facts']['actor:Examiner Lin']['name']=='Arin'
+    expect(field).to_have_value('')
+    page.reload()
+    expect(page.locator('.sub')).to_contain_text('Turn 0')
+    assert 'your name is Arin.' in send('Ask Lin what my name is')['narration']
+    assert 'haven’t told me your name' in send('Ask Jae what my name is')['narration']
+    assert not errors,errors
+    print('iPhone WebKit: first command only, correct name after reload, saved NPC isolation passed',flush=True)
+    ctx.close()
+    browser.close()

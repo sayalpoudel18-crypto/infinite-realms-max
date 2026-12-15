@@ -1517,3 +1517,51 @@ test('a deferred follow-up never spills into character memory or executes', asyn
   assert.equal(quoted.data.state.turn,0);
   assert.equal(quoted.data.state.characterMemory.facts['actor:Examiner Lin'].goal,'breathe and then listen');
 });
+
+test('Chamber Trial waits for a saved approach and records distinct results without inventing a past failure', async () => {
+  for(const [choice,value,result,recall] of [
+    ['Steady the practice seal','steady',/tool marks remain clear/,/kept the tracing/],
+    ['Redirect the surge','redirect',/rail rattles/,/scorched tile/],
+  ]) {
+    const world='h-fire', campaign=key();
+    let data=(await open(campaign,world)).data;
+    const send=async line=>{
+      const r=await story(campaign,data.revision,line,{world});
+      assert.equal(r.status,200,line);return data=r.data;
+    };
+    for(const line of ['Inspect the pillar','Inspect the prism','Go to Sect Archive','Read folio seven',
+      'Go to Testing Plaza','Enter the Sealed Chamber','Inspect the chamber seal','Go to Testing Plaza','Tell Lin about the murder plan']) await send(line);
+    for(const level of [3,6]) {
+      for(let i=0;i<30 && !(data.state.progression.level===level && data.state.stats.qi===100);i++)
+        await send(data.state.stats.energy<4?'Rest':'Train to the next stage');
+      if(data.state.stats.energy<4) await send('Rest');
+      assert.equal(data.state.progression.level,level);
+      assert.equal(data.state.cultivation.next.ready,true,JSON.stringify({level,location:data.state.location,quests:data.state.quests,next:data.state.cultivation.next}));
+      if(level===3) await send('Take the Prism Trial independently');
+    }
+    const ready=structuredClone(data.state);
+    await send(choice);
+    assert.match(data.narration,/set up the Chamber Trial/);
+    await send('Break through');
+    assert.match(data.narration,/cracked practice tile/);
+    assert.doesNotMatch(data.narration,/once failed/);
+    data=(await open(campaign,world)).data;
+    assert.ok(data.director.options.includes(choice));
+    await send('Could I redirect the surge?');
+    await send('Do not steady the practice seal');
+    assert.deepEqual(data.state.stats,ready.stats);
+    assert.equal(data.state.turn,ready.turn);
+    await send(choice);
+    assert.match(data.narration,result);
+    assert.equal(data.state.chamberTrialMethod,value);
+    assert.equal(data.state.progression.level,7);
+    assert.equal(data.state.stats.energy,ready.stats.energy-4);
+    assert.equal(data.state.turn,ready.turn+1);
+    data=(await open(campaign,world)).data;
+    await send('What happened in my Chamber Trial?');
+    assert.match(data.narration,recall);
+    await send(choice);
+    assert.equal(data.state.progression.level,7);
+    assert.equal(data.state.turn,ready.turn+1);
+  }
+});
