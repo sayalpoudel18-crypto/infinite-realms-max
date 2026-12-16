@@ -88,6 +88,33 @@ def test(browser, device):
     expect(receiver.locator('.sub')).to_contain_text('Turn 1')
     receiver.get_by_role('button',name='Worlds',exact=True).click()
     expect(receiver.get_by_role('button',name='Continue Path of the Hollow Star (linked save)',exact=True)).to_have_count(1)
+    if not UPGRADE:
+        # Simulate an older linked card and a save that goes missing between visits.
+        receiver.evaluate("""() => {
+          const id = 'irm-v1-extra-runs';
+          const cards = JSON.parse(localStorage.getItem(id));
+          delete cards[0].linkedSave;
+          localStorage.setItem(id,JSON.stringify(cards));
+        }""")
+        receiver.reload()
+        requests = []
+        def missing(route):
+            body = route.request.post_data_json
+            requests.append(body)
+            route.fulfill(status=404,json={'error':'Campaign not found'})
+        receiver.route('**/api/campaign',missing)
+        receiver.get_by_role('button',name='Continue Path of the Hollow Star (linked save)',exact=True).click()
+        expect(receiver.get_by_role('alert')).to_contain_text('Nothing was restarted')
+        receiver.get_by_role('button',name='Retry loading',exact=True).click()
+        expect(receiver.get_by_role('alert')).to_contain_text('Nothing was restarted')
+        assert len(requests)==2 and all(r['resumeOnly'] is True for r in requests)
+        assert requests[0]['key']==requests[1]['key']
+        receiver.unroute('**/api/campaign',missing)
+        receiver.get_by_role('button',name='Retry loading',exact=True).click()
+        expect(receiver.locator('.sub')).to_contain_text('Turn 1')
+        expect(receiver.locator('.gm').last).to_contain_text('star-shaped fracture')
+        receiver.get_by_role('button',name='Worlds',exact=True).click()
+
     # A separate run of the same world stays intact.
     receiver.get_by_role('button',name='Play Path of the Hollow Star',exact=True).click()
     expect(receiver.locator('.sub')).to_contain_text('Turn 0')
@@ -125,6 +152,10 @@ def test(browser, device):
     user.reload()
     user.get_by_role('button',name='Continue Path of the Hollow Star',exact=True).click()
     expect(user.get_by_text('This playthrough was deleted.',exact=False).first).to_be_visible()
+    if not UPGRADE:
+        user.get_by_role('button',name='Start a fresh playthrough',exact=True).click()
+        expect(user.locator('.sub')).to_contain_text('Turn 0')
+        expect(user.locator('.gm').last).to_contain_text('You return seven years into the past')
     source.close()
     target.close()
 

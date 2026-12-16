@@ -114,6 +114,8 @@ const expandedCopies = worlds.filter(w => /^[tnvas]$/.test(w.id)).map(w =>
   ({...w, id: w.id + '-full', title: w.title + ' (expanded)'}));
 let copies = [];
 const restartKey = 'irm-v1-extra-runs';
+const isLinkedSave = w => w.linkedSave === true || /^run-[a-f0-9]{32}$/.test(w.id) &&
+  w.title.endsWith(' (linked save)');
 try {
   const saved = JSON.parse(readDevice(restartKey, '[]'));
   if (Array.isArray(saved)) copies = saved.filter(w =>
@@ -148,7 +150,7 @@ async function restoreCampaign(payload) {
   if (!w) throw Error('That world is unavailable on this preview.');
   if (copies.length >= 32) throw Error('This browser already has 32 separate runs. No save was changed.');
   const id = 'run-' + hex(16);
-  const wCopy = {...w, id, serverId:payload.world, title:w.title + ' (linked save)'};
+  const wCopy = {...w, id, serverId:payload.world, linkedSave:true, title:w.title + ' (linked save)'};
   try {
     localStorage.setItem(keyName(id),payload.key);
     localStorage.setItem(restartKey,JSON.stringify([wCopy,...copies]));
@@ -171,8 +173,8 @@ function launchSeparately(game, type) {
   const variant = rootVariants.find(w=>w.id==='h-'+type);
   const fire = Boolean(variant);
   const next = {
-    ...(fire ? variant : source), id, serverId: fire ? variant.id : (source.serverId ?? source.id),
-    title: fire ? variant.title : source.title.replace(/ \(new run\)$/, '') + ' (new run)',
+    ...(fire ? variant : source), id, serverId: fire ? variant.id : (source.serverId ?? source.id), linkedSave:false,
+    title: fire ? variant.title : source.title.replace(/ \((?:new run|linked save)\)$/, '') + ' (new run)',
   };
   try { localStorage.setItem(restartKey, JSON.stringify([next, ...copies])); }
   catch { storageWarning('The separate save could not be registered. Your current campaign was not changed.'); return; }
@@ -370,11 +372,12 @@ function home() {
   };
 }
 
-async function readKey(id) {
+async function readKey(id, allowCreate) {
   const access = () => {
     const previous = localStorage.getItem(keyName(id));
     if (previous !== null && !/^[a-f0-9]{64}$/.test(previous)) throw Error('The device campaign key is damaged. Restore it from a browser backup before continuing.');
     if (previous) return previous;
+    if (!allowCreate) throw Error('This device is missing the key for that playthrough. Open the original transfer file again.');
     const key = hex(32);
     localStorage.setItem(keyName(id), key);
     return key;
@@ -391,6 +394,7 @@ async function play(id, resumeOnly = false) {
     openWorlds.set(id, game);
   }
   current = game;
+  game.resumeOnly ||= resumeOnly || isLinkedSave(w);
   if (game.busy) return render();
   game.busy = true;
   game.loading = true;
@@ -398,7 +402,8 @@ async function play(id, resumeOnly = false) {
   render();
   try {
     if (!game.key) {
-      game.key = await readKey(id);
+      // A transfer points at a particular server save, never a new campaign.
+      game.key = await readKey(id,!game.resumeOnly);
       try {
         const savedDraft = JSON.parse(sessionStorage.getItem(draftName(id)));
         if (savedDraft?.key === game.key && typeof savedDraft.text === 'string') {
@@ -417,15 +422,18 @@ async function play(id, resumeOnly = false) {
         storageWarning('The pending request could not be recovered from this tab.');
       }
     }
-    const {status, result} = await api('/api/campaign', {world: w.serverId ?? id, key: game.key, custom: w.custom, resumeOnly});
+    const {status, result} = await api('/api/campaign', {world: w.serverId ?? id, key: game.key, custom: w.custom, resumeOnly:game.resumeOnly});
     if (status !== 200) {
       if (status === 410 && result.deleted) { game.deleted = true; game.data = null; setDraft(game, ''); remember(game,null); }
+      if (status === 404 && game.resumeOnly)
+        throw Error('Could not find that saved playthrough. Nothing was restarted. Check that you are on the right game link and retry.');
       throw Error(result.error);
     }
     game.deleted = false;
     game.data = result;
     if (game.pending) await submit(game, game.pending);
   } catch (error) {
+    if (game.resumeOnly) game.data = null;
     game.error = error.message || 'Could not load the campaign.';
   } finally {
     game.busy = false;
@@ -538,8 +546,9 @@ function render() {
     bindArchive(w.id);
     if ($('reload')) $('reload').onclick = () => play(w.id);
     if ($('start-after-delete')) $('start-after-delete').onclick = () => {
+      if (isLinkedSave(w)) return launchSeparately(game,'restart');
       try { localStorage.removeItem(keyName(w.id)); } catch { storageWarning('Could not clear the old key on this device.'); return; }
-      setDraft(game, ''); game.key = null; game.deleted = false; game.rejected = []; play(w.id);
+      setDraft(game, ''); game.key = null; game.resumeOnly = false; game.deleted = false; game.rejected = []; play(w.id);
     };
     return;
   }
