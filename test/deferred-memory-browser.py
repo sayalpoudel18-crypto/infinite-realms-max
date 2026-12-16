@@ -6,6 +6,8 @@ from playwright.sync_api import expect,sync_playwright
 
 base=os.getenv('BASE_URL','http://127.0.0.1:3134').rstrip('/')
 upgrade=os.getenv('VERIFY_UPGRADE')=='1'
+old_version=os.getenv('OLD_VERSION','0.9.31')
+target_version=os.getenv('TARGET_VERSION','0.9.32')
 p=urlsplit(os.getenv('HTTPS_PROXY') or os.getenv('https_proxy') or '') if base.startswith('https:') else None
 opts={}
 if p and p.hostname:
@@ -30,12 +32,14 @@ with sync_playwright() as pw:
         expect(field).to_be_enabled()
         return got.value.json()
     if upgrade:
+        prior_health=ctx.request.get(base+'/api/health',timeout=15000)
+        assert prior_health.ok and prior_health.json()['version']==old_version
         send('Tell Lin my name is Sora')
-        print('BEFORE_READY: v0.9.30 guest told Lin an earlier name',flush=True)
+        print('BEFORE_READY: '+old_version+' guest told Lin an earlier name',flush=True)
         for _ in range(110):
             try:
                 health=ctx.request.get(base+'/api/health',timeout=8000)
-                if health.ok and health.json()['version']=='0.9.31': break
+                if health.ok and health.json()['version']==target_version: break
             except Exception: pass
             time.sleep(3)
         else: raise AssertionError('New version not served')
