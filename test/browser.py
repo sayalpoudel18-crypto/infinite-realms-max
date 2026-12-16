@@ -169,13 +169,13 @@ def exercise(browser, device):
     expect(fresh.locator(".gm").last).to_contain_text("Strange coins in the market")
     fresh.get_by_role("button", name="Worlds", exact=True).click()
     fresh.get_by_role("button", name="Play The Hundredth Floor", exact=True).click()
-    expect(fresh.locator(".gm").last).to_contain_text("lobby of black glass")
+    expect(fresh.locator(".gm").last).to_contain_text("The other one’s my sister’s")
     tower = [
         ("Read the interface log", "Ninety-nine earlier attempts"),
         ("Go to Stairwell Landing", "concrete landing"),
         ("Inspect the stairwell wall", "Tally marks"),
         ("Go to Tower Lobby — Floor 1", "lobby of black glass"),
-        ("Question Warden Iri", "The warden knows your name"),
+        ("Question Warden Iri", "Iri remembers an earlier climb"),
         ("Go to Floor 2 Gate", "pale seam"),
         ("Examine the seam in the Floor 2 gate", "The door marked 0"),
         ("Open the door marked 0", "The Door Marked Zero"),
