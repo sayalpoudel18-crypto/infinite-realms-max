@@ -1931,3 +1931,50 @@ test('root guidance distinguishes inborn grade, elemental techniques, and earned
     }
   }
 });
+
+test('Lin carries the Chamber Trial method into the Chapter III inquiry without making it a requirement', async () => {
+  for (const [method,command,detail] of [['steady','Steady the practice seal',/tracing paper flat/],
+     ['redirect','Redirect the surge',/turn the lamp sideways/],[null,null,null]]) {
+    const world='h-fire', campaign=key(), load=async ()=>(await open(campaign,world)).data;
+    let data=await load();
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    for (const line of ['Inspect the pillar','Inspect the prism','Go to Sect Archive','Read folio seven','Go to Testing Plaza',
+      'Enter the Sealed Chamber','Inspect the chamber seal','Go to Testing Plaza','Tell Lin about the murder plan']) await send(line);
+    if (command) {
+      for (const level of [3,6]) {
+        for (let i=0;i<30 && !(data.state.progression.level===level && data.state.stats.qi===100);i++)
+          await send(data.state.stats.energy<4?'Rest':'Train to the next stage');
+        if (data.state.stats.energy<4) await send('Rest');
+        assert.equal(data.state.progression.level,level);
+        assert.ok(data.state.cultivation.next.ready);
+        if (level===3) await send('Take the Prism Trial independently');
+      }
+      await send('Take the Chamber Trial');
+      await send(command);
+    }
+    for (const line of ['Read the letter','Go to Sect Archive','Compare the night ledger','Go to Bell Tower',
+      'Ask Mei about the bell order','Go to Testing Plaza','Give Lin the evidence for a private inquiry','Continue to Chapter III']) await send(line);
+    const turn=data.state.turn, xp=data.state.stats.xp;
+    await send('Check Lin’s second seal?');
+    assert.equal(data.state.turn,turn);
+    assert.equal(data.state.chapterThree.record,null);
+    await send('Check Lin’s second seal');
+    assert.match(data.narration,/second seal matches the register/);
+    assert.equal(data.state.chapterThree.sealMethod,method??undefined);
+    assert.equal(data.state.stats.xp,xp+1);
+    assert.equal(data.state.turn,turn+1);
+    if (detail) assert.match(data.narration,detail);
+    else assert.doesNotMatch(data.narration,/tracing paper flat|turn the lamp sideways/);
+    data=await load();
+    await send('Review the gate record');
+    assert.equal(data.state.turn,turn+1);
+    if (detail) assert.match(data.narration,detail);
+    await send('Go to the South Gate');
+    await send('Seal the shared record');
+    assert.equal(data.state.chapterThree.ending.title,'Under Two Keys');
+  }
+});

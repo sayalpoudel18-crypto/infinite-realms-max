@@ -65,6 +65,17 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
     expect(panel).to_contain_text('Techniques and story choices are still available')
     expect(panel.get_by_role('button', name='Train to the next stage', exact=True)).to_have_count(0)
     expect(panel.get_by_role('button', name='Still Breath', exact=False)).to_be_enabled()
+    if os.getenv('VERIFY_SEAL_PAYOFF')=='1':
+        page.get_by_role('button',name='Close',exact=True).click()
+        page.get_by_role('button',name='Continue to Chapter III',exact=True).click()
+        expect(page.locator('.gm').last).to_contain_text('Seal Room')
+        page.get_by_role('button',name='Check Lin’s second seal',exact=True).click()
+        expect(page.locator('.gm').last).to_contain_text('hold the tracing paper flat')
+        page.reload()
+        expect(page.locator('.gm').last).to_contain_text('hold the tracing paper flat')
+        page.get_by_role('button',name='Review the gate record',exact=True).click()
+        expect(page.locator('.gm').last).to_contain_text('hold the tracing paper flat')
+        print('iPhone WebKit: the earlier Chamber Trial method affects the third chapter and persists after reload')
     assert not errors, errors
     ctx.close()
     print('iPhone WebKit: all trials, cap after reload, no lost turns, and accessible technique controls passed')
