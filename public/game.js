@@ -1,6 +1,7 @@
 import {worlds} from './worlds.js';
 import {backupLimit, createBackup, readBackup} from './save-transfer.js';
 
+const narrowGame = matchMedia('(max-width: 850px)');
 const $ = id => document.getElementById(id);
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
   ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
@@ -227,6 +228,7 @@ const searchWords = value => String(value ?? '').normalize('NFKD').replace(/\p{M
   .toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 function home() {
   current = null;
+  document.querySelector('header.top').inert = false;
   const card = w => {
     const saved = hasSave(w.id);
     const bookmarked = deck('bookmarks').includes(w.id), pinned = deck('pins').includes(w.id);
@@ -567,6 +569,7 @@ function render() {
   const {w, data, busy, error, pending} = game;
   const message = error ? `<div class="error" role="alert">${esc(error)}</div>` : '';
   if (!data) {
+    document.querySelector('header.top').inert = false;
     $('app').innerHTML = `<div class="shell"><h1>${esc(w.title)}</h1>${message}${busy ? '<p role="status">Opening campaign…</p>' :
       (game.deleted ? '<button id="start-after-delete" class="btn">Start a fresh playthrough</button>' : '<button id="reload" class="btn">Retry loading</button>')}${archive(w.id)}</div>`;
     bindArchive(w.id);
@@ -600,7 +603,7 @@ function render() {
     <button id="send" class="btn pri send" ${busy ? 'disabled' : ''}>${busy ? 'Working…' : pending ? 'Retry send' : 'Send'}</button></div>
     <div class="rejected-draft">${game.rejected?.length ? '<button type="button" id="restore-draft" class="btn">Restore unsent text ('+game.rejected.length+')</button>' : ''}</div></div>
     <div class="composer-hint">Enter to send · Shift + Enter for a new line</div>
-    </section><aside id="game-tools" class="side game-tools${game.menuOpen ? ' menu-open' : ''}"><div class="tools-heading"><h2>Game menu</h2><button class="btn close-menu" type="button" id="close-menu">Close</button></div>
+    </section><aside id="game-tools" class="side game-tools${game.menuOpen ? ' menu-open' : ''}"><div class="tools-heading"><h2 id="game-menu-title">Game menu</h2><button class="btn close-menu" type="button" id="close-menu">Close</button></div>
     <details class="panel" data-panel="character"${game.panels?.character ? ' open' : ''}><summary>Character</summary>
     ${Object.entries({Realm: s.progression.realm, HP: a.hp + '/' + a.hpMax, Energy: a.energy + '/' + a.energyMax,
       Qi: a.qi + '/' + a.qiMax, XP: a.xp, ...(s.spiritRoot ? {Root: s.spiritRoot.confirmed ? s.spiritRoot.elements.join(' and ') + ' · ' + s.spiritRoot.grade + ' Grade · ' + s.spiritRoot.kind : 'Not confirmed'} : {})}).map(([label, value]) => `<div class="kv"><span>${label}</span><b>${esc(value)}</b></div>`).join('')}
@@ -652,15 +655,38 @@ function render() {
   bindArchive(w.id);
   $('back').onclick = goToWorlds;
   if ($('start-separate')) $('start-separate').onclick = () => launchSeparately(game, data.launch);
-  const openGameMenu = open => {
-    game.menuOpen = open;
-    $('game-tools').classList.toggle('menu-open', open);
-    $('game-menu').setAttribute('aria-expanded', String(open));
-    if (open) $('close-menu').focus(); else $('game-menu').focus();
+  const tools = $('game-tools');
+  const openGameMenu = (open, restoreFocus = true) => {
+    game.menuOpen = Boolean(open && narrowGame.matches);
+    tools.classList.toggle('menu-open', game.menuOpen);
+    $('game-menu').setAttribute('aria-expanded', String(game.menuOpen));
+    document.querySelector('header.top').inert = game.menuOpen;
+    tools.previousElementSibling.inert = game.menuOpen;
+    if (game.menuOpen) {
+      tools.setAttribute('role','dialog');
+      tools.setAttribute('aria-modal','true');
+      tools.setAttribute('aria-labelledby','game-menu-title');
+      if (!tools.contains(document.activeElement)) $('close-menu').focus();
+    } else {
+      for (const name of ['role','aria-modal','aria-labelledby']) tools.removeAttribute(name);
+      if (restoreFocus && narrowGame.matches) $('game-menu').focus();
+    }
   };
+  game.closeNarrowMenu = () => openGameMenu(false,false);
+  openGameMenu(game.menuOpen,false);
   $('game-menu').onclick = () => openGameMenu(!game.menuOpen);
   $('close-menu').onclick = () => openGameMenu(false);
-  $('game-tools').onkeydown = event => { if (event.key === 'Escape' && game.menuOpen) openGameMenu(false); };
+  tools.onkeydown = event => {
+    if (!game.menuOpen) return;
+    if (event.key === 'Escape') { event.preventDefault(); openGameMenu(false); return; }
+    if (event.key !== 'Tab') return;
+    const tabStops = [...tools.querySelectorAll('summary, input, textarea, select, button, a[href]')].filter(el =>
+      !el.disabled && el.getClientRects().length &&
+      (el.matches('summary') || !el.closest('details:not([open])')));
+    const first = tabStops[0], last = tabStops.at(-1);
+    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+  };
   for (const panel of document.querySelectorAll('[data-panel]')) panel.ontoggle = () => {
     game.panels ||= {}; game.panels[panel.dataset.panel] = panel.open;
   };
@@ -875,6 +901,7 @@ function goToWorlds() {
   if (new URLSearchParams(location.search).has('play')) history.replaceState(null, '', location.pathname);
   home();
 }
+narrowGame.addEventListener('change', () => { if (!narrowGame.matches && $('game-tools')) current?.closeNarrowMenu?.(); });
 $('worlds').onclick = goToWorlds;
 home();
 const guestId = publicWorldId(new URLSearchParams(location.search).get('play') ?? '');
