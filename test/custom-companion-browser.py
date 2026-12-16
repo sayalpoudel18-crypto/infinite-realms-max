@@ -53,6 +53,19 @@ with sync_playwright() as play, play.webkit.launch() as browser:
     send(page, 'Ask her what my name is', 'You told me your name is Arin', 2)
     send(page, 'Ask Tess what should we do next', 'Study the scrolls in the Old Library', 2)
 
+    for turn in range(3, 7):
+        page.locator('.pick').first.click()
+        expect(page.locator('.sub')).to_contain_text(f'Turn {turn}')
+        expect(page.get_by_role('textbox', name='Your message')).to_be_enabled()
+    expect(page.get_by_role('button', name='Take the proof to the authorities', exact=True)).to_be_visible()
+    send(page, 'Give Tess the evidence', 'Choose how to end the story', 6)
+    send(page, 'Hand the ledger to the magistrate', 'Justice by the Book', 7)
+    page.reload()
+    if not page.get_by_role('textbox', name='Your message').is_visible():
+        if not play_button.is_visible(): page.locator('#saved-view').click()
+        play_button.click()
+    expect(page.locator('.gm').last).to_contain_text('Justice by the Book')
+
     guest = second.new_page()
     create(guest)
     send(guest, 'Ask Tess what my name is', 'You haven’t told me your name yet', 0)

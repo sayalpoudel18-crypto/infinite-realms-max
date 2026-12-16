@@ -2016,3 +2016,34 @@ test('Tower lets players reconsider secrecy before the cull without duplicating 
   await send('Keep the log to yourself');
   assert.deepEqual(current.state,shared);
 });
+
+test('custom finales require the actual recipient or story target, not a single keyword', async () => {
+  for (const [genre, unrelated, finish, ending] of [
+    ['Fantasy', ['Give Tess the evidence', 'Give Tess the evidence about the authorities', 'Confront Tess about the culprit', 'Should I bring the ledger to the authorities?'],
+      'Hand the ledger to the magistrate', 'Justice by the Book'],
+    ['Mystery', ['Take the file to Tess', 'Deliver flowers to the newspaper'],
+      'Send the evidence to the press', 'Front Page'],
+    ['Horror', ['Burn my spare shirt', 'Seal my bag'],
+      'Destroy the journal', 'The Bargain Broken'],
+  ]) {
+    const custom={genre,setting:'Paper Moon',hero:'Kai',companion:'Tess'};
+    const {data:preview}=await post('/api/adventures',custom);
+    const identity={world:preview.id,key:key(),custom};
+    let current=(await post('/api/campaign',identity)).data;
+    const send=async message=>{
+      const r=await post('/api/story',{...identity,revision:current.revision,requestId:requestId(),message});
+      assert.equal(r.status,200,message);
+      return current=r.data;
+    };
+    for(let i=0;i<9&&current.state.clues.length<4;i++) await send(current.director.options[0]);
+    assert.equal(current.state.clues.length,4,genre);
+    current=(await post('/api/campaign',{...identity,resumeOnly:true})).data;
+    const before=structuredClone(current.state);
+    for(const message of unrelated){
+      await send(message);
+      assert.deepEqual(current.state,before,message);
+    }
+    await send(finish);
+    assert.equal(current.state.ending?.title,ending,current.narration);
+  }
+});
