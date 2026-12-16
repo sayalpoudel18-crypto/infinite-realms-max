@@ -461,23 +461,41 @@ function bindArchive(world) {
 // mobile keyboard and can discard Safari's in-progress edit or selection.
 const composerOwners = new WeakMap();
 const compositionBound = new WeakSet();
+function appendStoryTurns(feed,nextFeed) {
+  const old=[...feed.children], fresh=[...nextFeed.children];
+  // History is capped, so a new pair can evict the oldest pair.
+  let keep=Math.min(old.length,fresh.length);
+  while (keep && !old.slice(-keep).every((row,i)=>row.isEqualNode(fresh[i]))) keep--;
+  for (let i=0;i<old.length-keep;i++) old[i].remove();
+  feed.append(...fresh.slice(keep));
+}
+
 function paintStory(game, markup) {
   const app = $('app');
   const composer = app.querySelector('.composer');
   if (!composer || composerOwners.get(composer) !== game) {
     app.innerHTML = markup;
     composerOwners.set(app.querySelector('.composer'), game);
-    return;
+    return () => { const feed=$('feed'); feed.scrollTop=feed.scrollHeight; };
   }
   const fresh = document.createElement('template');
   fresh.innerHTML = markup;
   const next = fresh.content.querySelector('.composer');
   const story = composer.parentElement;
-  while (story.firstElementChild !== composer) story.firstElementChild.remove();
+  const feed=story.querySelector('#feed'), nextFeed=fresh.content.querySelector('#feed');
+  const oldScroll=feed.scrollTop, top=feed.getBoundingClientRect().top;
+  const followLatest=feed.scrollHeight-feed.clientHeight-oldScroll<=24;
+  const anchor=followLatest ? null : [...feed.children].find(row=>row.getBoundingClientRect().bottom>top);
+  const offset=anchor ? anchor.getBoundingClientRect().top-top : 0;
+  for (const part of [...story.children]) if (part!==feed && part!==composer) part.remove();
+  let afterFeed=false;
   for (const part of [...next.parentElement.children]) {
-    if (part === next) break;
-    composer.before(part);
+    if (part===next) break;
+    if (part===nextFeed) { afterFeed=true; continue; }
+    (afterFeed ? composer : feed).before(part);
   }
+  // Keep the live log mounted and append only new rows so old text isn't announced again.
+  appendStoryTurns(feed,nextFeed);
   // Refresh status and buttons, but leave Safari's actual input element alone.
   const field = composer.querySelector('textarea');
   const replacement = next.querySelector('textarea');
@@ -486,6 +504,12 @@ function paintStory(game, markup) {
   composer.querySelector('.cbar').replaceWith(next.querySelector('.cbar'));
   composer.querySelector('.rejected-draft').replaceWith(next.querySelector('.rejected-draft'));
   app.querySelector('.game-tools').replaceWith(fresh.content.querySelector('.game-tools'));
+  return () => {
+    if (followLatest) feed.scrollTop=feed.scrollHeight;
+    else if (anchor?.parentElement===feed) {
+      feed.scrollTop+=anchor.getBoundingClientRect().top-feed.getBoundingClientRect().top-offset;
+    } else feed.scrollTop=oldScroll;
+  };
 }
 function composerField(game) {
   const field = $('msg');
@@ -523,11 +547,11 @@ function render() {
   const a = s.stats;
   const evidence = discoveredEvidence(s);
   const share = publicWorldLink(w.serverId ?? w.id);
-  paintStory(game, `<div class="game"><section class="story"><div class="head">
+  const restoreFeedScroll=paintStory(game, `<div class="game"><section class="story"><div class="head">
     <button id="back" class="btn" aria-label="Back to worlds">←</button>
     <div class="story-title"><b>${esc(w.title)}</b><div class="sub">${esc(w.genre)} · ${esc(s.location)} · Turn ${s.turn}</div></div>
     <button type="button" class="btn menu-toggle" id="game-menu" aria-expanded="${game.menuOpen ? 'true' : 'false'}" aria-controls="game-tools">Game menu</button></div>
-    <div id="feed" class="feed" role="log">${turns.map(t => `<div class="turn ${t.who === 'gm' ? 'gm' : 'you'}"><div class="who">${t.who === 'gm' ? 'Game Master' : 'You'}</div>${fmt(t.text)}</div>`).join('')}</div>
+    <div id="feed" class="feed" role="log" aria-label="Story transcript" tabindex="0">${turns.map(t => `<div class="turn ${t.who === 'gm' ? 'gm' : 'you'}"><div class="who">${t.who === 'gm' ? 'Game Master' : 'You'}</div>${fmt(t.text)}</div>`).join('')}</div>
     ${data.launch && ['fire','dual','wood','restart'].includes(data.launch) ? `<div class="sug"><button type="button" class="btn pri" id="start-separate" ${busy || pending ? 'disabled' : ''}>${data.launch === 'wood' ? 'Start a separate Wood-root run' : data.launch === 'dual' ? 'Start a separate Fire and Water run' : data.launch === 'fire' ? 'Start a separate fire-root run' : 'Start a separate run'}</button></div>` : ''}
     <div class="sug">${director.options.map(x => `<button class="pick" ${busy || pending ? 'disabled' : ''} data-v="${esc(x)}" aria-label="${esc(x)}">${esc(choiceLabel(x))}</button>`).join('')}</div>
     <div class="composer"><div class="composer-status">${message}${pending ? '<p class="muted pending-preview">Waiting for confirmation: '+esc(pending.message.slice(0,120))+(pending.message.length>120?'…':'')+'</p>' : ''}</div><textarea id="msg" aria-label="Your message" ${game.loading ? 'disabled' : ''} maxlength="2500" placeholder="What do you do or say?" autocomplete="off">${esc(game.draft)}</textarea>
@@ -684,7 +708,7 @@ function render() {
     };
   }
   if ($('expanded')) $('expanded').onclick = () => play(w.id + '-full');
-  $('feed').scrollTop = $('feed').scrollHeight;
+  restoreFeedScroll();
   const field = $('msg');
   field.oninput = event => setDraft(game, event.target.value);
   if (!compositionBound.has(field)) {

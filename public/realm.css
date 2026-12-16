@@ -51,3 +51,5 @@ body{background:#10100f;color:var(--t);font-family:var(--serif)}
 .technique{border-top:1px solid var(--l);padding:9px 0}.technique p{margin:4px 0 7px}
 
 .pending-preview{margin:0 0 6px;overflow-wrap:anywhere}.rejected-draft:not(:empty){margin-top:6px}@media(max-width:600px){.composer .cbar{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.feed:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
