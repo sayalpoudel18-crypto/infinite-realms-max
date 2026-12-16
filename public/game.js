@@ -589,7 +589,7 @@ function render() {
     <div id="feed" class="feed" role="log" aria-label="Story transcript" tabindex="0">${turns.map(t => `<div class="turn ${t.who === 'gm' ? 'gm' : 'you'}"><div class="who">${t.who === 'gm' ? 'Game Master' : 'You'}</div>${fmt(t.text)}</div>`).join('')}</div>
     ${data.launch && ['fire','dual','wood','restart'].includes(data.launch) ? `<div class="sug"><button type="button" class="btn pri" id="start-separate" ${busy || pending ? 'disabled' : ''}>${data.launch === 'wood' ? 'Start a separate Wood-root run' : data.launch === 'dual' ? 'Start a separate Fire and Water run' : data.launch === 'fire' ? 'Start a separate fire-root run' : 'Start a separate run'}</button></div>` : ''}
     <div class="sug">${director.options.map(x => `<button class="pick" ${busy || pending ? 'disabled' : ''} data-v="${esc(x)}" aria-label="${esc(x)}">${esc(choiceLabel(x))}</button>`).join('')}</div>
-    <div class="composer"><div class="composer-status">${message}${pending ? '<p class="muted pending-preview">Waiting for confirmation: '+esc(pending.message.slice(0,120))+(pending.message.length>120?'…':'')+'</p>' : ''}</div><textarea id="msg" aria-label="Your message" ${game.loading ? 'disabled' : ''} maxlength="2500" placeholder="What do you do or say?" autocomplete="off">${esc(game.draft)}</textarea>
+    <div class="composer"><div class="composer-status">${message}${pending ? '<p class="muted pending-preview">Waiting for confirmation: '+esc(pending.message.slice(0,120))+(pending.message.length>120?'…':'')+'</p>' : ''}<p class="choice-notice muted" id="choice-notice" role="status"></p></div><textarea id="msg" aria-label="Your message" ${game.loading ? 'disabled' : ''} maxlength="2500" placeholder="What do you do or say?" autocomplete="off">${esc(game.draft)}</textarea>
     <div class="cbar"><button class="btn quick" data-v="Show me my stats" ${busy || pending ? 'disabled' : ''}>Stats</button>
     <button class="btn quick" data-v="What should I do next?" ${busy || pending ? 'disabled' : ''}>Advice</button>
     <button type="button" id="clear-msg" class="btn clear-msg" aria-label="Clear message">Clear</button>
@@ -745,7 +745,8 @@ function render() {
   if ($('expanded')) $('expanded').onclick = () => play(w.id + '-full');
   restoreFeedScroll();
   const field = $('msg');
-  field.oninput = event => setDraft(game, event.target.value);
+  const notice = $('choice-notice');
+  field.oninput = event => { notice.textContent=''; setDraft(game,event.target.value); };
   if (!compositionBound.has(field)) {
     field.addEventListener('compositionstart', () => { game.composing = true; });
     field.addEventListener('compositionend', () => { game.composing = false; setDraft(game, field.value); });
@@ -753,7 +754,7 @@ function render() {
     compositionBound.add(field);
   }
   $('send').onclick = () => send(game);
-  $('clear-msg').onclick = () => { setDraft(game, ''); field.focus(); };
+  $('clear-msg').onclick = () => { notice.textContent=''; setDraft(game,''); field.focus(); };
   if ($('restore-draft')) $('restore-draft').onclick = () => {
     if (field.value.trim()) {
       game.error = 'Clear or send your current draft before restoring unsent text.';
@@ -777,8 +778,14 @@ function render() {
   };
   for (const button of document.querySelectorAll('.pick')) button.onclick = () => {
     if ($('choice-mode').value === 'tap') return send(game, button.dataset.v);
-    setDraft(game, button.dataset.v);
-    $('msg').focus();
+    const choice=button.dataset.v;
+    if (field.value.trim()) {
+      if (field.value.trim()!==choice) notice.textContent='Your draft is still here. Send or clear it before adding a choice.';
+    } else {
+      notice.textContent='';
+      setDraft(game,choice);
+    }
+    field.focus();
   };
   for (const button of document.querySelectorAll('.technique-action')) button.onclick = () => {
     if (game.menuOpen) openGameMenu(false);
