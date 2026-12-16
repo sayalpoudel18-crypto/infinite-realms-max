@@ -573,7 +573,11 @@ function render() {
     if ($('reload')) $('reload').onclick = () => play(w.id);
     if ($('start-after-delete')) $('start-after-delete').onclick = () => {
       if (isLinkedSave(w)) return launchSeparately(game,'restart');
-      try { localStorage.removeItem(keyName(w.id)); } catch { storageWarning('Could not clear the old key on this device.'); return; }
+      try {
+        localStorage.removeItem(notesKey(w.id));
+        localStorage.removeItem(keyName(w.id));
+      } catch { storageWarning('Could not clear the old playthrough on this device.'); return; }
+      delete game.unsavedNote;
       setDraft(game, ''); game.key = null; game.resumeOnly = false; game.deleted = false; game.rejected = []; play(w.id);
     };
     return;
@@ -626,7 +630,8 @@ function render() {
       <label for="guest-link">Guest link</label><input id="guest-link" type="url" readonly value="${esc(share)}"><button type="button" id="copy-guest-link" class="btn">Copy link</button><span id="copy-status" role="status"></span></details>` : ''}
     <details class="panel" data-panel="notes"${game.panels?.notes ? ' open' : ''}><summary>Private notes</summary>
       <label class="muted" for="my-notes">Saved on this device. Never sent to the game.</label>
-      <textarea id="my-notes" maxlength="8000">${esc(readDevice(notesKey(w.id)))}</textarea>
+      <textarea id="my-notes" maxlength="8000" aria-describedby="notes-status"></textarea>
+      <p class="muted" id="notes-status" role="status"></p>
     </details><details class="panel" data-panel="reading"${game.panels?.reading ? ' open' : ''}><summary>Reading settings</summary>
       <label for="reading-size">Story text size</label><select id="reading-size"><option value="regular">Regular</option><option value="large">Large</option></select>
       <label for="choice-mode">When I tap a choice</label><select id="choice-mode"><option value="tap">Do it now</option><option value="draft">Fill the message for me</option></select>
@@ -659,9 +664,20 @@ function render() {
   for (const panel of document.querySelectorAll('[data-panel]')) panel.ontoggle = () => {
     game.panels ||= {}; game.panels[panel.dataset.panel] = panel.open;
   };
-  $('my-notes').oninput = () => {
-    try { localStorage.setItem(notesKey(w.id), $('my-notes').value); }
-    catch { storageWarning('Private notes could not be saved on this device.'); }
+  const notes = $('my-notes'), notesStatus = $('notes-status');
+  const warnUnsaved = () => {
+    notesStatus.textContent = game.unsavedNote === undefined ? '' :
+      'This note could not be saved. Copy it before closing or reloading this tab.';
+  };
+  // Assign as a value, not HTML: textarea parsing strips the first newline.
+  notes.value = game.unsavedNote ?? readDevice(notesKey(w.id));
+  warnUnsaved();
+  notes.oninput = () => {
+    try {
+      localStorage.setItem(notesKey(w.id), notes.value);
+      delete game.unsavedNote;
+    } catch { game.unsavedNote = notes.value; }
+    warnUnsaved();
   };
   $('story-export').onclick = () => downloadStory(game);
   $('delete-playthrough').onsubmit = async event => {

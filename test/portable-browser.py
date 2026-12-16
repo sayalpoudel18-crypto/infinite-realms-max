@@ -37,7 +37,8 @@ def test(browser, device):
     doc=json.loads(backup)
     assert len(doc['payload'])>16 and 'key' not in doc and phrase not in backup.decode()
     user.locator('[data-panel="notes"] summary').click()
-    user.locator('#my-notes').fill('private note stays on this device')
+    note='private note stays on this device' if UPGRADE else '\nprivate note stays on this device\n  <check the prism> & wait.'
+    user.locator('#my-notes').fill(note)
     if device.get('is_mobile'): user.locator('#close-menu').click()
     if UPGRADE:
         print('BEFORE_READY: old guest progress, transfer file and local note saved',flush=True)
@@ -70,13 +71,40 @@ def test(browser, device):
     expect(user.locator('.sub')).to_contain_text('Turn 1')
     expect(user.locator('.story-title')).not_to_contain_text('(linked save)')
     panel(user,'notes')
-    expect(user.locator('#my-notes')).to_have_value('private note stays on this device')
+    expect(user.locator('#my-notes')).to_have_value(note)
     user.locator('[data-panel="journal"] summary').click()
     with user.expect_download(timeout=25_000) as got:
         user.get_by_role('button',name='Download story journal',exact=True).click()
     journal=Path(got.value.path()).read_text()
     assert 'Discovered clues:' in journal and 'star-shaped fracture' in journal and 'not the full story' in journal
     assert 'private note stays' not in journal and 'Confirmed root:' not in journal
+
+    if not UPGRADE:
+        # A browser storage refusal must not eat a note when reopening the scene.
+        user.evaluate("""() => {
+          window.nativeSetItem = Storage.prototype.setItem;
+          Storage.prototype.setItem = function(key,value) {
+            if (key.startsWith('irm-v1-notes-')) throw new DOMException('Full','QuotaExceededError');
+            return window.nativeSetItem.call(this,key,value);
+          };
+        }""")
+        if user.locator('[data-panel="notes"]').get_attribute('open') is None:
+            user.locator('[data-panel="notes"] summary').click()
+        unsaved = '\nThis line is only in the tab.'
+        user.locator('#my-notes').fill(unsaved)
+        expect(user.locator('#notes-status')).to_contain_text('could not be saved')
+        if device.get('is_mobile'): user.locator('#close-menu').click()
+        user.get_by_role('button',name='Worlds',exact=True).click()
+        user.get_by_role('button',name='Continue Path of the Hollow Star',exact=True).click()
+        expect(user.locator('.sub')).to_contain_text('Turn 1')
+        if device.get('is_mobile') and user.locator('#game-menu').get_attribute('aria-expanded')=='false':
+            user.get_by_role('button',name='Game menu',exact=True).click()
+        if user.locator('[data-panel="notes"]').get_attribute('open') is None:
+            user.locator('[data-panel="notes"] summary').click()
+        expect(user.locator('#my-notes')).to_have_value(unsaved)
+        user.evaluate('() => { Storage.prototype.setItem = window.nativeSetItem; }')
+        user.locator('#my-notes').fill(note)
+        expect(user.locator('#notes-status')).to_be_empty()
 
     receiver=target.new_page()
     receiver.goto(OTHER)
@@ -156,6 +184,11 @@ def test(browser, device):
         user.get_by_role('button',name='Start a fresh playthrough',exact=True).click()
         expect(user.locator('.sub')).to_contain_text('Turn 0')
         expect(user.locator('.gm').last).to_contain_text('You return seven years into the past')
+        if device.get('is_mobile') and user.locator('#game-menu').get_attribute('aria-expanded')=='false':
+            user.get_by_role('button',name='Game menu',exact=True).click()
+        if user.locator('[data-panel="notes"]').get_attribute('open') is None:
+            user.locator('[data-panel="notes"] summary').click()
+        expect(user.locator('#my-notes')).to_have_value('')
     source.close()
     target.close()
 
