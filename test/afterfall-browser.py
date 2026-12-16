@@ -51,11 +51,18 @@ with sync_playwright() as pw:
     expect(gm).to_contain_text('two people still coming',timeout=25000)
     for line in ['Go to Sealed Gate','Examine the mud at the gate','Go to Ventilation Corridor',
                  'Inspect the vent grates','Go to Evacuation Shelter','Study the radio log',
-                 'Go to Ventilation Corridor','Lead the survivors out through the vent']:
+                 'Go to Ventilation Corridor']:
         result=send(line)
+    turn=result['state']['turn']
+    question=send('What if we stay or leave?')
+    assert 'single file' in question['narration']
+    confirm=send('Lead the survivors out through the vent?')
+    assert confirm['state']['turn']==turn and not confirm['state'].get('ending')
+    page.reload()
+    result=send('I lead everyone out through the vents')
     expect(gm).to_contain_text('Two people have fallen behind',timeout=25000)
     assert result['state']['ending']['id']=='escape'
     assert not errors,errors
     ctx.close()
     browser.close()
-    print('iPhone WebKit: Afterfall short follow-up, signal, reload and escape passed')
+    print('iPhone WebKit: Afterfall short follow-up, signal, reload, ending advice and typed escape passed')

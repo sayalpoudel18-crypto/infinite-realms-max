@@ -1240,6 +1240,8 @@ test('Afterfall explains the living voice and either signal changes the payoff f
       };
       assert.match(current.turns[0].text,/asleep behind that curtain/);
       await send(plan);
+      await send('What if we stay or leave?');
+      assert.doesNotMatch(current.narration,/medicine|single file/i);
       assert.equal(current.state.turn,0);
       await send('Ask Tomas about the voice');
       current=(await open(campaign,'a')).data;
@@ -1262,8 +1264,24 @@ test('Afterfall explains the living voice and either signal changes the payoff f
       await send('What is the truth?');
       assert.match(current.narration,/copies what it hears/);
       assert.doesNotMatch(current.narration,/only.*dead|safest route.*clean/i);
-      await send('Go to Ventilation Corridor');
+      const shelterState=current.state;
       await send(action);
+      assert.equal(current.state.ending,undefined);
+      assert.equal(current.state.turn,shelterState.turn);
+      assert.match(current.narration,/at \*\*Ventilation Corridor/);
+      await send('Go to Ventilation Corridor');
+      const beforeChoice=current.state;
+      await send(action+'?');
+      assert.equal(current.state.ending,undefined,'Punctuating a choice as a question must not pick its ending');
+      assert.equal(current.state.turn,beforeChoice.turn);
+      assert.deepEqual(current.state.stats,beforeChoice.stats);
+      assert.match(current.narration,/won’t choose/);
+      await send('What if we stay or leave?');
+      assert.equal(current.state.ending,undefined);
+      assert.match(current.narration,/medicine.*single file/s);
+      current=(await open(campaign,'a')).data;
+      assert.equal(current.state.ending,undefined);
+      await send(ending==='salt'?'I patch the vent with salt':'I lead everyone out through the vents');
       assert.equal(current.state.ending?.id,ending,current.narration);
       assert.match(current.narration,payoff);
     }
