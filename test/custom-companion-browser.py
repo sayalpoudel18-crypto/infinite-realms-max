@@ -1,0 +1,60 @@
+"""Mobile WebKit: create, play, and reload a custom story as an anonymous guest."""
+import os
+
+from playwright.sync_api import expect, sync_playwright
+
+BASE = os.getenv('BASE_URL', 'http://127.0.0.1:3000')
+expect.set_options(timeout=10000)
+
+
+def create(page):
+    page.goto(BASE)
+    page.locator('#show-creator').click()
+    page.locator('#create-adventure select[name=genre]').select_option('Fantasy')
+    page.get_by_label('Setting', exact=True).fill('Paper Moon')
+    page.get_by_label('Hero', exact=True).fill('Kai')
+    page.get_by_label('Companion (optional)').fill('Tess')
+    page.get_by_role('button', name='Create adventure', exact=True).click()
+    expect(page.locator('.gm').last).to_contain_text('Paper Moon')
+    expect(page.locator('.sub')).to_contain_text('Turn 0')
+
+
+def send(page, message, response, turn):
+    box = page.get_by_role('textbox', name='Your message')
+    box.fill(message)
+    page.get_by_role('button', name='Send', exact=True).click()
+    expect(page.locator('.gm').last).to_contain_text(response)
+    expect(page.locator('.sub')).to_contain_text(f'Turn {turn}')
+    expect(box).to_have_value('')
+
+
+with sync_playwright() as play, play.webkit.launch() as browser:
+    first = browser.new_context(**play.devices['iPhone 13'])
+    second = browser.new_context(**play.devices['iPhone 13'])
+    page = first.new_page()
+    page.set_default_timeout(10000)
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    create(page)
+    send(page, 'Tell Tess my name is Arin', 'Arin. I’ll remember', 0)
+    page.get_by_role('button', name='Search the stalls in the Market Square', exact=True).click()
+    expect(page.locator('.sub')).to_contain_text('Turn 1')
+    send(page, 'Ask Tess what should we do next', 'Let’s go to Old Library', 1)
+    send(page, 'Go to Old Library', 'You arrive at', 2)
+
+    page.reload()
+    play_button = page.get_by_role('button', name='Continue Paper Moon', exact=True)
+    if play_button.is_visible():
+        play_button.click()
+    elif not page.get_by_role('textbox', name='Your message').is_visible():
+        page.locator('#saved-view').click()
+        play_button.click()
+    expect(page.locator('.sub')).to_contain_text('Turn 2')
+    send(page, 'Ask her what my name is', 'You told me your name is Arin', 2)
+    send(page, 'Ask Tess what should we do next', 'Study the scrolls in the Old Library', 2)
+
+    guest = second.new_page()
+    create(guest)
+    send(guest, 'Ask Tess what my name is', 'You haven’t told me your name yet', 0)
+    assert not errors, errors
+    print('iPhone WebKit: custom creation, companion advice, travel, reload, and independent guest memory passed')

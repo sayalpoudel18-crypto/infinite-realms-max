@@ -406,6 +406,46 @@ test('custom adventures understand look-around, greetings, goal questions and im
   }
 });
 
+test('a custom companion follows the player and remembers private dialogue without advancing the case', async () => {
+  const custom = {genre: 'Fantasy', setting: 'Paper Moon', hero: 'Kai', companion: 'Tess'};
+  const {data: preview} = await post('/api/adventures', custom);
+  const identity = {world: preview.id, key: key(), custom};
+  const open = async (details=identity) => (await post('/api/campaign', details)).data;
+  let current = await open();
+  const send = async (message, fragment, spend=0) => {
+    const turn = current.state.turn;
+    const result = await post('/api/story', {...identity, revision:current.revision, requestId:requestId(), message});
+    assert.equal(result.status, 200, message);
+    assert.match(result.data.narration, fragment, message);
+    assert.equal(result.data.state.turn, turn+spend, message);
+    current = result.data;
+  };
+  await send('Tell Tess my name is Arin', /Arin.*remember/);
+  await send('Search the stalls in the Market Square', /Strange coins/, 1);
+  await send('Ask Tess what should we do next', /Tess says.*Old Library/);
+  await send('Go to Old Library', /arrive.*Old Library/, 1);
+  current = await open();
+  await send('Look around', /Here: Tess/);
+  await send('Ask her what my name is', /Tess.*name is Arin/);
+  await send('Ask Tess what should we do next', /Tess says.*Study the scrolls/);
+  const witnessMessage = current.director.options[0];
+  await send(witnessMessage, /crest in the records/, 1);
+  await send('Ask Tess what do you think', /Tess says.*witness/);
+  assert.equal(current.state.clues.length, 2);
+  const clueAction = current.director.options[0];
+  const witness = clueAction.match(/^Ask (.+?) about /)[1];
+  await send('Ask '+witness+' what my name is', /haven’t told me your name/);
+  await send(clueAction, /page that survived/, 1);
+  await send('Go to Watchtower', /arrive.*Watchtower/, 1);
+  await send('Ask Tess what my name is', /name is Arin/);
+  await send(current.director.options[0], /Proof in the watchtower/, 1);
+  await send('Ask Tess what do you think', /Tess says.*authorities/);
+  const guest = await open({...identity,key:key()});
+  assert.equal(guest.state.turn, 0);
+  assert.equal(guest.state.characterMemory, undefined);
+  assert.equal(guest.state.clues.length, 0);
+});
+
 test('all five expanded worlds support both endings, timing, and a persistent clue chain', async () => {
   const expected = {
     t: [['Tower Lobby — Floor 1', 'Confront Warden Iri', 'The Last Rewind'], ['Floor 2 Gate', 'Open the door marked 0', 'The Door Marked Zero']],
