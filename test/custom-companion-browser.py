@@ -37,8 +37,9 @@ with sync_playwright() as play, play.webkit.launch() as browser:
     page.on('pageerror', lambda error: errors.append(str(error)))
     create(page)
     send(page, 'Tell Tess my name is Arin', 'Arin. I’ll remember', 0)
-    page.get_by_role('button', name='Search the stalls in the Market Square', exact=True).click()
-    expect(page.locator('.sub')).to_contain_text('Turn 1')
+    send(page, 'Search my bag in the Market Square', 'hasn’t uncovered a clue', 0)
+    send(page, 'Search the stalls after I rest', 'haven’t followed that lead', 0)
+    send(page, 'Look for coins among the market stalls', 'Strange coins in the market', 1)
     send(page, 'Ask Tess what should we do next', 'Let’s go to Old Library', 1)
     send(page, 'Go to Old Library', 'You arrive at', 2)
 

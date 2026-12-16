@@ -2047,3 +2047,36 @@ test('custom finales require the actual recipient or story target, not a single 
     assert.equal(current.state.ending?.title,ending,current.narration);
   }
 });
+
+test('custom investigation distinguishes an object, a location and a future action', async () => {
+  const custom={genre:'Fantasy',setting:'Paper Moon',hero:'Kai',companion:'Tess'};
+  const {data:preview}=await post('/api/adventures',custom);
+  const identity={world:preview.id,key:key(),custom};
+  const open=async()=> (await post('/api/campaign',{...identity,resumeOnly:true})).data;
+  let current=(await post('/api/campaign',identity)).data;
+  const send=async message=>{
+    const r=await post('/api/story',{...identity,revision:current.revision,requestId:requestId(),message});
+    assert.equal(r.status,200,message);
+    return current=r.data;
+  };
+  const initial=structuredClone(current.state);
+  for(const message of ['Search my bag','Search my bag in the Market Square','Check my coins','Search the stalls after I rest','Search the stalls after resting','Never search the stalls','Can I search the stalls?']){
+    await send(message);
+    assert.deepEqual(current.state,initial,message);
+  }
+  await send('Look for coins among the market stalls');
+  assert.match(current.narration,/Strange coins/);
+  current=await open();
+  await send('Read about the crest');
+  assert.match(current.narration,/Old Library/);
+  assert.equal(current.state.turn,1);
+  await send('Go to Old Library');
+  await send('Check the scrolls');
+  assert.match(current.narration,/crest in the records/);
+  const witness=current.director.options[0];
+  const before=structuredClone(current.state);
+  await send(witness+' once we rest');
+  assert.deepEqual(current.state,before);
+  await send(witness);
+  assert.match(current.narration,/page that survived/);
+});
