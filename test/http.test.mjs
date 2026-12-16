@@ -1791,3 +1791,64 @@ test('technique plans do not drain resources and mastery discounts persist witho
   const profile=data.state.cultivation.techniques.find(t=>t.name==='Ember Thread');
   assert.deepEqual([profile.mastery,profile.qi,profile.energy],['Mastered',10,1]);
 });
+
+test('all three trials are named correctly and Spirit Core stops spending turns at its cap', async () => {
+  const world='h-fire', campaign=key();
+  const load=async ()=>(await open(campaign,world)).data;
+  let data=await load();
+  const send=async message=>{
+    const r=await story(campaign,data.revision,message,{world});
+    assert.equal(r.status,200,message);
+    return data=r.data;
+  };
+  for (const line of ['Inspect the pillar','Inspect the prism','Go to Sect Archive','Read folio seven','Go to Testing Plaza',
+    'Enter the Sealed Chamber','Inspect the chamber seal','Go to Testing Plaza','Tell Lin about the murder plan']) await send(line);
+
+  async function trainTo(level, ready) {
+    for (let i=0;i<50 && !(data.state.progression.level===level && (!ready || data.state.stats.qi===100));i++)
+      await send(data.state.stats.energy<4?'Rest':'Train to the next stage');
+    assert.equal(data.state.progression.level,level);
+    if (ready && data.state.stats.energy<4) await send('Rest');
+  }
+  async function noSpend(line, expected) {
+    const {stats,turn,progression}=data.state;
+    await send(line);
+    assert.match(data.narration,expected,line);
+    assert.equal(data.resolved,false);
+    assert.deepEqual(data.state.stats,stats);
+    assert.deepEqual(data.state.progression,progression);
+    assert.equal(data.state.turn,turn);
+  }
+
+  await trainTo(3,true);
+  await noSpend('Take the Chamber Trial',/opens at Qi Condensation/);
+  await send('Take the Prism Trial independently');
+  await trainTo(6,true);
+  await noSpend('Take the Silent Bell Trial',/opens at Foundation Establishment/);
+  await send('Take the Chamber Trial');
+  await send('Steady the practice seal');
+  await trainTo(9,true);
+  await noSpend('Take the Silent Bell Trial',/Finish The Bell Beneath the Rain/);
+  for (const line of ['Read the letter','Go to Sect Archive','Compare the night ledger','Go to Bell Tower',
+    'Tell Mei I promise to keep her safe','Ask her what happened to the bell','Go to the Testing Plaza',
+    'Give Lin the evidence for a private inquiry']) await send(line);
+  assert.ok(data.state.chapterTwo.ending);
+  await noSpend('Take the Prism Trial',/already passed the Prism Trial/);
+  assert.equal(data.state.progression.level,9);
+  await send('Take the Silent Bell Trial');
+  assert.equal(data.state.progression.level,10);
+  await trainTo(12,false);
+  assert.match(data.narration,/core keeps its rhythm/);
+  assert.equal(data.state.cultivation.next,null);
+  assert.equal(data.state.cultivation.training.canBatch,false);
+  data=await load();
+  assert.equal(data.state.progression.realm,'Spirit Core — Stage 3');
+  assert.ok(!data.director.options.includes('Cultivate'));
+  assert.ok(data.director.options.includes('Show my techniques'));
+  for (const line of ['Cultivate','Train to the next stage','Break through','What is my next stage?'])
+    await noSpend(line,/highest playable stage/i);
+  if (data.state.stats.energy<3) await send('Rest');
+  await send('Use Still Breath');
+  assert.match(data.narration,/Qi settles/);
+  assert.equal(data.state.progression.level,12);
+});

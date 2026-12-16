@@ -566,9 +566,9 @@ function render() {
     ${Object.entries({Realm: s.progression.realm, HP: a.hp + '/' + a.hpMax, Energy: a.energy + '/' + a.energyMax,
       Qi: a.qi + '/' + a.qiMax, XP: a.xp, ...(s.spiritRoot ? {Root: s.spiritRoot.confirmed ? s.spiritRoot.elements.join(' and ') + ' · ' + s.spiritRoot.grade + ' Grade · ' + s.spiritRoot.kind : 'Not confirmed'} : {})}).map(([label, value]) => `<div class="kv"><span>${label}</span><b>${esc(value)}</b></div>`).join('')}
     </details>${s.cultivation ? `<details class="panel" data-panel="cultivation"${game.panels?.cultivation ? ' open' : ''}><summary>Realm and techniques</summary>
-      <p>Level ${esc(s.cultivation.level)} · Power ${esc(s.cultivation.power)}${s.cultivation.shield ? ' · Shield ready' : ''}</p>
-      <p class="muted">${s.cultivation.next ? 'Next: '+esc(s.cultivation.next.realm)+'. '+esc(s.cultivation.next.hint || '') : 'Highest playable stage reached.'}</p>
-      <p class="muted">This root gains ${esc(s.cultivation.training.gain)} Qi per cultivation turn for ${esc(s.cultivation.training.cost)} energy. Root grade is not your realm rank.</p>
+      <p>${esc(s.progression.realm)} · Level ${esc(s.cultivation.level)} · Power ${esc(s.cultivation.power)}${s.cultivation.shield ? ' · Shield ready' : ''}</p>
+      <p class="muted">${s.cultivation.next ? 'Next: '+esc(s.cultivation.next.realm)+'. '+esc(s.cultivation.next.hint || '') : 'Highest playable stage reached. Techniques and story choices are still available.'}</p>
+      ${s.cultivation.next ? `<p class="muted">This root gains ${esc(s.cultivation.training.gain)} Qi per cultivation turn for ${esc(s.cultivation.training.cost)} energy. Root grade is not your realm rank.</p>` : ''}
       ${s.cultivation.next?.action && !(s.cultivation.next.ready && director.options.some(x=>x.startsWith('Take the Prism Trial ') || x==='Steady the practice seal')) ? `<button class="btn technique-action" data-command="${esc(s.cultivation.next.action)}" ${busy || pending ? 'disabled' : ''}>${esc(choiceLabel(s.cultivation.next.action))}</button>` : ''}
       ${s.cultivation.training.canBatch ? `<p class="muted">Train in one session at the usual cost. Stop at your next stage, a trial or low energy.</p><button class="btn technique-action" data-command="Train to the next stage" ${busy || pending ? 'disabled' : ''}>Train to the next stage</button>` : ''}
       ${s.cultivation.techniques.map(t=>`<div class="technique"><b>${esc(t.name)}</b><p>${esc(t.description)} <span class="muted">${esc(t.mastery)}</span></p>
