@@ -1230,8 +1230,8 @@ test('Neon City tracks Pike, distinguishes signed and private reports, and pays 
     ['Keep the camera discrepancy private', 'private', []],
   ]) {
     for (const [ending, path, payoff] of [
-      ['confront', ['Go to Tower Lobby','Confront Dr. Quill with the recorder'], expected === 'signed' ? /holds up the dispatch receipt/ : /give your own statement/],
-      ['police', ['Go to Crime Scene 14','Hand the evidence to Officer Pike'], expected === 'signed' ? /attaches the dispatch copy/ : /reads your clock comparison for the first time/],
+      ['confront', ['Go to Tower Lobby','I confront Mara Quill with the recorder'], expected === 'signed' ? /holds up the dispatch receipt/ : /give your own statement/],
+      ['police', ['Go to Crime Scene 14','I give Pike the recorder'], expected === 'signed' ? /attaches the dispatch copy/ : /reads your clock comparison for the first time/],
     ]) {
       const campaign = key();
       let current = (await open(campaign, 'n')).data;
@@ -1243,6 +1243,7 @@ test('Neon City tracks Pike, distinguishes signed and private reports, and pays 
       };
       assert.match(current.turns[0].text,/Pike.*every box/s);
       await send(choice);
+      assert.match((await send('I give Pike the recorder')).narration,/Finish collecting the evidence/);
       assert.equal(current.state.turn,0);
       assert.equal(current.state.neonReport,undefined);
       await send('Ask Officer Pike about the cameras');
@@ -1260,7 +1261,17 @@ test('Neon City tracks Pike, distinguishes signed and private reports, and pays 
       assert.deepEqual(current.state.npcKnowledge['Officer Pike'] ?? [],knowledge);
       await send(choice);
       assert.equal(current.state.turn,2);
-      for (const line of ['Examine the ceiling duct','Go to Tower Lobby','Check the elevator access logs','Go to Service Roof','Search the service roof',...path]) await send(line);
+      for (const line of ['Examine the ceiling duct','Go to Tower Lobby','Check the elevator access logs','Go to Service Roof','Search the service roof',path[0]]) await send(line);
+      const turn=current.state.turn;
+      const options=await send('Should I give Pike the recorder or confront Quill?');
+      assert.match(options.narration,/make the arrest.*witnesses to see the proof/);
+      assert.match(options.narration,expected==='signed'?/on file with dispatch/:/first report blank/);
+      assert.match((await send('Hand the badge to Pike')).narration,/Nothing was handed over/);
+      assert.match((await send('Give Pike the recorder after I rest')).narration,/Nothing was handed over/);
+      await send('Give Pike the recorder; then confront Quill');
+      assert.equal(current.state.turn,turn);
+      assert.equal(current.state.ending,undefined);
+      await send(path[1]);
       assert.equal(current.state.ending?.id,ending,current.narration);
       assert.match(current.narration,payoff);
     }

@@ -51,9 +51,20 @@ with sync_playwright() as pw:
     page.reload()
     expect(gm).to_contain_text('sends a copy to dispatch',timeout=25000)
     for line in ['Examine the ceiling duct','Go to Tower Lobby','Check the elevator access logs',
-                 'Go to Service Roof','Search the service roof','Go to Crime Scene 14',
-                 'Hand the evidence to Officer Pike']:
+                 'Go to Service Roof','Search the service roof','Go to Crime Scene 14']:
         result=send(line)
+    if os.getenv('VERIFY_NEON_ENDING_INTENT')=='1':
+        before=result['state']['turn']
+        advice=send('Should I give Pike the recorder or confront Quill?')
+        assert 'on file with dispatch' in advice['narration']
+        result=send('Hand the badge to Pike')
+        assert result['state']['turn']==before and 'ending' not in result['state']
+        expect(gm).to_contain_text('Nothing was handed over')
+        page.reload()
+        expect(gm).to_contain_text('Nothing was handed over')
+        result=send('I give Pike the recorder')
+    else:
+        result=send('Hand the evidence to Officer Pike')
     expect(gm).to_contain_text('attaches the dispatch copy',timeout=25000)
     assert result['state']['ending']['id']=='police'
     assert not errors,errors
