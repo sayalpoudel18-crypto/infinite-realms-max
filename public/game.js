@@ -7,6 +7,7 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
 const fmt = text => esc(text).replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
 const hex = length => Array.from(crypto.getRandomValues(new Uint8Array(length)), b => b.toString(16).padStart(2, '0')).join('');
 const keyName = id => 'irm-v1-key-' + id;
+const draftName = id => 'irm-v1-draft-' + id;
 const pendingName = id => 'irm-v1-pending-' + id;
 const openWorlds = new Map();
 let current;
@@ -396,7 +397,17 @@ async function play(id, resumeOnly = false) {
   game.error = '';
   render();
   try {
-    game.key ||= await readKey(id);
+    if (!game.key) {
+      game.key = await readKey(id);
+      try {
+        const savedDraft = JSON.parse(sessionStorage.getItem(draftName(id)));
+        if (savedDraft?.key === game.key && typeof savedDraft.text === 'string') {
+          setDraft(game, savedDraft.text.slice(0, 2500));
+        } else if (savedDraft) {
+          sessionStorage.removeItem(draftName(id));
+        }
+      } catch { /* A blocked or damaged tab store should not prevent play. */ }
+    }
     if (!game.pending) {
       try {
         const stored = JSON.parse(sessionStorage.getItem(pendingName(id)));
@@ -408,7 +419,7 @@ async function play(id, resumeOnly = false) {
     }
     const {status, result} = await api('/api/campaign', {world: w.serverId ?? id, key: game.key, custom: w.custom, resumeOnly});
     if (status !== 200) {
-      if (status === 410 && result.deleted) { game.deleted = true; game.data = null; remember(game,null); }
+      if (status === 410 && result.deleted) { game.deleted = true; game.data = null; setDraft(game, ''); remember(game,null); }
       throw Error(result.error);
     }
     game.deleted = false;
@@ -482,6 +493,12 @@ function composerField(game) {
 }
 function setDraft(game, value) {
   game.draft = value;
+  if (game.key) {
+    try {
+      if (value) sessionStorage.setItem(draftName(game.w.id), JSON.stringify({key: game.key, text: value}));
+      else sessionStorage.removeItem(draftName(game.w.id));
+    } catch { /* Leave the live input usable if this tab cannot save it. */ }
+  }
   const field = composerField(game);
   if (field && field.value !== value) field.value = value;
 }
@@ -498,7 +515,7 @@ function render() {
     if ($('reload')) $('reload').onclick = () => play(w.id);
     if ($('start-after-delete')) $('start-after-delete').onclick = () => {
       try { localStorage.removeItem(keyName(w.id)); } catch { storageWarning('Could not clear the old key on this device.'); return; }
-      game.key = null; game.deleted = false; game.draft = ''; game.rejected = []; play(w.id);
+      setDraft(game, ''); game.key = null; game.deleted = false; game.rejected = []; play(w.id);
     };
     return;
   }
@@ -598,6 +615,7 @@ function render() {
     try {
       const {status:code,result}=await api('/api/campaign',{world:w.serverId??w.id,key:game.key,custom:w.custom,revision:game.data.revision,confirmation},'DELETE');
       if (code!==200 || !result.deleted) throw Error(result.error || 'Deletion could not be confirmed.');
+      setDraft(game, '');
       openWorlds.delete(w.id);
       if (copies.some(copy=>copy.id===w.id)) copies=copies.filter(copy=>copy.id!==w.id);
       let localFailure=false;
@@ -650,10 +668,10 @@ function render() {
   if ($('expanded')) $('expanded').onclick = () => play(w.id + '-full');
   $('feed').scrollTop = $('feed').scrollHeight;
   const field = $('msg');
-  field.oninput = event => { game.draft = event.target.value; };
+  field.oninput = event => setDraft(game, event.target.value);
   if (!compositionBound.has(field)) {
     field.addEventListener('compositionstart', () => { game.composing = true; });
-    field.addEventListener('compositionend', () => { game.composing = false; game.draft = field.value; });
+    field.addEventListener('compositionend', () => { game.composing = false; setDraft(game, field.value); });
     field.addEventListener('blur', () => { game.composing = false; });
     compositionBound.add(field);
   }
@@ -714,6 +732,7 @@ async function submit(game, request) {
       game.deleted = true;
       game.data = null;
       game.error = result.error;
+      setDraft(game, '');
       remember(game,null);
       return;
     }
