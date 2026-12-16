@@ -88,6 +88,7 @@ def exercise(browser, device):
     page.route("**/api/story", lambda route: held.append(route), times=1)
     send("Rest")
     page.get_by_role("button", name="Worlds", exact=True).click()
+    page.get_by_role("button", name="Clear filters").click()
     open_world("Play Neon City Detective")
     turn(0)
     assert held, "expected in-flight request"

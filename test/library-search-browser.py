@@ -1,0 +1,50 @@
+"""Mobile accessibility and browse-state regression, using a fresh anonymous context."""
+import os
+from playwright.sync_api import expect, sync_playwright
+
+BASE = os.getenv('BASE_URL', 'http://127.0.0.1:3134').rstrip('/')
+expect.set_options(timeout=12000)
+
+with sync_playwright() as pw, pw.webkit.launch() as browser:
+    ctx = browser.new_context(**pw.devices['iPhone 13'])
+    page = ctx.new_page()
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(BASE)
+    page.get_by_role('button', name='Search & discover', exact=True).click()
+    search = page.get_by_role('searchbox', name='Search', exact=True)
+    count = page.locator('#library-results')
+    cards = page.locator('#world-list .card')
+    clear = page.get_by_role('button', name='Clear filters', exact=True)
+    expect(count).to_have_text('20 adventures')
+    search.fill('Húnter hundredth')
+    expect(count).to_have_text('1 adventure')
+    expect(cards).to_have_count(1)
+    expect(cards.first).to_contain_text('The Hundredth Floor')
+    page.locator('#genre-filter').select_option('Tower')
+    page.get_by_role('button', name='Play The Hundredth Floor', exact=True).click()
+    expect(page.locator('.sub')).to_contain_text('Turn 0')
+    page.get_by_role('button', name='Worlds', exact=True).click()
+    expect(search).to_have_value('Húnter hundredth')
+    expect(page.locator('#genre-filter')).to_have_value('Tower')
+    expect(page.get_by_role('button', name='Continue The Hundredth Floor', exact=True)).to_be_visible()
+    page.get_by_role('button', name='Your games', exact=True).click()
+    expect(search).to_have_value('')
+    expect(count).to_have_text('1 adventure')
+    page.get_by_role('button', name='Pin The Hundredth Floor', exact=True).click()
+    expect(page.get_by_role('button', name='Unpin The Hundredth Floor', exact=True)).to_have_attribute('aria-pressed','true')
+    page.get_by_role('button', name='All adventures', exact=True).click()
+    expect(search).to_have_value('Húnter hundredth')
+
+    search.fill('looking-for-a-nonexistent-game')
+    expect(count).to_have_text('0 adventures')
+    expect(page.get_by_text('No adventures match those filters.')).to_be_visible()
+    clear.click()
+    expect(search).to_have_value('')
+    expect(search).to_be_focused()
+    expect(count).to_have_text('20 adventures')
+    expect(clear).to_be_disabled()
+    assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+    assert clear.evaluate('button => button.getBoundingClientRect().height >= 44')
+    assert not errors, errors
+    print('iPhone WebKit: genre and title search, saved filter state, separate game filters, pin, and clear passed')

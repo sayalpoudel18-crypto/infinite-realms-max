@@ -221,6 +221,10 @@ async function api(path, body, method = body ? 'POST' : 'GET') {
   }
 }
 
+const newFilters = () => ({query:'',genre:'',sort:''});
+const libraryFilters = {all:newFilters(),saved:newFilters()};
+const searchWords = value => String(value ?? '').normalize('NFKD').replace(/\p{M}/gu,'')
+  .toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 function home() {
   current = null;
   const card = w => {
@@ -262,27 +266,44 @@ function home() {
     <button class="btn pri" type="submit" ${catalog ? '' : 'disabled'}>Create adventure</button>
     <p id="create-status" role="status">${esc(catalogError)}</p></form></section>` : ''}
     ${browse || savedOnly ? `<div class="discover-tools">
-      <label>Search <input id="filter" type="search" placeholder="Title or genre"></label>
+      <label>Search <input id="filter" type="search" maxlength="120" placeholder="Title, genre, or story"></label>
       <label>Sort <select id="adventure-sort"><option value="">Featured</option><option value="az">Name A–Z</option><option value="saved">Saved first</option><option value="bookmarks">Bookmarks</option></select></label>
       <label>Genre <select id="genre-filter"><option value="">All genres</option>${[...new Set(allWorlds().flatMap(w => w.genres))].sort().map(g => `<option>${esc(g)}</option>`).join('')}</select></label>
-    </div>` : ''}
+      <button type="button" class="btn" id="clear-filters">Clear filters</button>
+    </div><p id="library-results" class="library-results" role="status"></p>` : ''}
     <h2 class="section-title">${heading}</h2><div class="grid" id="world-list"></div>
     <div class="browse-footer"><button class="btn" id="browse" aria-expanded="${browse}">${browse ? 'Show original worlds' : 'Browse and create adventures'}</button></div></div>`;
+  const filters = libraryFilters[savedOnly ? 'saved' : 'all'];
+  const queryInput = $('filter'), genreSelect = $('genre-filter'), sortSelect = $('adventure-sort'), reset = $('clear-filters');
+  if (queryInput) {
+    queryInput.value=filters.query;
+    genreSelect.value=filters.genre;
+    sortSelect.value=filters.sort;
+  }
   const list = () => {
-    const query = ($('filter')?.value || '').trim().toLowerCase();
-    const genre = $('genre-filter')?.value;
-    const sort = $('adventure-sort')?.value;
+    if (queryInput) Object.assign(filters,{query:queryInput.value,genre:genreSelect.value,sort:sortSelect.value});
+    const query=searchWords(queryInput?.value);
+    const genre=genreSelect?.value;
+    const sort=sortSelect?.value;
     const additional = [...expandedCopies.filter(w => hasSave(w.id)), ...rootVariants.filter(w=>hasSave(w.id)), ...copies];
     const all = [...worlds, ...(catalog?.worlds ?? []), ...customDrafts, ...additional];
     const entries = savedOnly ? all.filter(w => hasSave(w.id)) : browse ? all : [...worlds, ...additional];
     const bookmarks = deck('bookmarks'), pins = deck('pins');
-    const matches = entries.filter(w => (sort !== 'bookmarks' || bookmarks.includes(w.id)) && (!genre || w.genres.includes(genre)) &&
-      `${w.title} ${w.genre} ${w.premise}`.toLowerCase().includes(query));
+    const matches = entries.filter(w => {
+      if (sort==='bookmarks' && !bookmarks.includes(w.id) || genre && !w.genres.includes(genre)) return false;
+      const haystack=searchWords([w.title,w.genre,...w.genres,w.premise].join(' ')).join(' ');
+      return query.every(word=>haystack.includes(word));
+    });
+    if (reset) {
+      reset.disabled=!(filters.query || filters.genre || filters.sort);
+      const count=matches.length+' '+(matches.length===1 ? 'adventure' : 'adventures');
+      if ($('library-results').textContent!==count) $('library-results').textContent=count;
+    }
     if (sort === 'az') matches.sort((a,b) => a.title.localeCompare(b.title));
     if (sort === 'saved') matches.sort((a,b) => Number(hasSave(b.id)) - Number(hasSave(a.id)));
     if (savedOnly) matches.sort((a,b) => Number(pins.includes(b.id)) - Number(pins.includes(a.id)));
     $('world-list').innerHTML = matches.length ? matches.map(card).join('') :
-      '<p class="empty">' + (savedOnly && !entries.length ? 'You haven’t started a story on this device yet.' : 'No adventures match that search.') + '</p>';
+      '<p class="empty">' + (savedOnly && !entries.length ? 'You haven’t started a story on this device yet.' : sort==='bookmarks' && !bookmarks.length ? 'No bookmarks yet. Tap the star on an adventure to save it here.' : 'No adventures match those filters.') + '</p>';
     for (const button of document.querySelectorAll('.play')) button.onclick = () => play(button.dataset.id);
     for (const button of document.querySelectorAll('.card-tool')) button.onclick = () => {
       const {deck: group, world: id} = button.dataset;
@@ -293,10 +314,15 @@ function home() {
     };
   };
   list();
-  if ($('filter')) {
-    $('filter').oninput = list;
-    $('genre-filter').onchange = list;
-    $('adventure-sort').onchange = list;
+  if (queryInput) {
+    queryInput.oninput = list;
+    genreSelect.onchange = list;
+    sortSelect.onchange = list;
+    reset.onclick = () => {
+      queryInput.value=''; genreSelect.value=''; sortSelect.value='';
+      list();
+      queryInput.focus();
+    };
   }
   $('show-roots').onclick = () => {
     rootsOpen = !rootsOpen;

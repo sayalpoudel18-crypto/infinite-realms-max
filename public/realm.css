@@ -11,6 +11,7 @@ body{background:#10100f;color:var(--t);font-family:var(--serif)}
 .discover-actions,.discover-tools{display:flex;justify-content:center;align-items:end;flex-wrap:wrap;gap:9px}
 .discover-tools{margin:0 auto 20px}.discover-tools label{display:grid;font:600 11px var(--sans);color:var(--m);gap:4px}
 .discover-tools input,.discover-tools select,.discovery input,.discovery select,.game-tools select{min-height:44px;border:1px solid var(--l);border-radius:10px;background:#1d1c18;color:var(--t);padding:7px 10px;font:16px var(--sans);max-width:100%}
+.library-results{margin:-10px 0 15px;text-align:center;color:var(--m);font:13px var(--sans)}
 .section-title{display:flex;align-items:center;gap:12px;color:var(--gold);font:small-caps 23px var(--serif);white-space:nowrap}
 .section-title::before,.section-title::after{flex:1;content:'';height:1px;background:#514433}.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .card{overflow:hidden;display:flex;flex-direction:column;padding:0;background:#191815;border-color:#393226;border-radius:13px;box-shadow:0 8px 22px #0003;min-width:0}
