@@ -52,6 +52,13 @@ with sync_playwright() as pw:
         page.reload()
         expect(page.locator('.sub')).to_contain_text('Turn 1')
 
+    if not upgrade:
+        plan=send('Use Ember Thread after I rest')
+        assert 'No action taken' in plan['narration'] and plan['state']['turn']==0
+        assert not plan['state'].get('techniqueMastery')
+        page.reload()
+        expect(page.locator('.sub')).to_contain_text('Turn 0')
+
     page.get_by_role('button',name='Game menu',exact=True).click()
     panel.locator('summary').click()
     data=send(button=panel.get_by_role('button',name='Train to the next stage',exact=True))

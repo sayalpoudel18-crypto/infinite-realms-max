@@ -835,6 +835,11 @@ test('all four cultivation paths uncover distinct, optional evidence and honor a
     assert.equal(current.state.turn,turn);
     assert.equal(current.state.stats.qi,stats.qi);
     assert.equal(current.state.chapterTwo.evidence.rootLead,undefined);
+    await send(command+' after I rest');
+    assert.match(current.narration,/No action taken/);
+    assert.equal(current.state.turn,turn);
+    assert.deepEqual(current.state.stats,stats);
+    assert.equal(current.state.chapterTwo.evidence.rootLead,undefined);
     await send(command);
     assert.equal(current.state.turn,turn+1,world+": "+current.narration);
     assert.equal(current.state.stats.qi,stats.qi-qi);
@@ -1710,4 +1715,39 @@ test('Orion’s navigator recalls an explicit briefing after reload on either en
     assert.equal(data.state.ending?.id,result);
     assert.equal(payoff.test(data.narration),shared);
   }
+});
+
+test('technique plans do not drain resources and mastery discounts persist without stacking', async () => {
+  const world='h-fire', campaign=key();
+  let data=(await open(campaign,world)).data;
+  const send=async line=>{
+    const r=await story(campaign,data.revision,line,{world});
+    assert.equal(r.status,200,line);
+    return data=r.data;
+  };
+  const start=data.state;
+  for (const line of ['Use Ember Thread after I rest','After I rest, use Ember Thread',
+      'Practice Ember Thread when I have enough Qi','Cast Ember Thread before I go to the archive',
+      'Use Still Breath instead of Ember Thread?','Use the sword instead of Still Breath', 'Use Ember Thread before I rest']) {
+    await send(line);
+    assert.deepEqual(data.state.stats,start.stats,line);
+    assert.equal(data.state.turn,start.turn,line);
+    assert.equal(data.state.techniqueMastery,undefined,line);
+    if (line.includes('before I rest')) assert.doesNotMatch(data.narration,/rest first/);
+  }
+  await send('Tell Lin “my goal is to practice Ember Thread after I rest”');
+  assert.equal(data.state.characterMemory.facts['actor:Examiner Lin'].goal,'practice Ember Thread after I rest');
+  for(let i=0;i<7;i++) {
+    while(data.state.stats.qi<12) await send('Use Still Breath');
+    const {stats,turn}=data.state;
+    await send(i===0?'Practice Ember Thread while thinking about Still Breath':'Practice Ember Thread');
+    assert.equal(data.state.turn,turn+1);
+    assert.equal(data.state.stats.xp,stats.xp+2);
+    assert.equal(data.state.stats.qi,stats.qi-(i<6?12:10));
+    assert.equal(data.state.stats.energy,stats.energy-(i<3?2:1));
+    data=(await open(campaign,world)).data;
+    assert.equal(data.state.techniqueMastery['Ember Thread'],Math.min(i+1,6));
+  }
+  const profile=data.state.cultivation.techniques.find(t=>t.name==='Ember Thread');
+  assert.deepEqual([profile.mastery,profile.qi,profile.energy],['Mastered',10,1]);
 });

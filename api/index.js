@@ -138,7 +138,7 @@ async function campaign(res, body, store, encryption) {
     ? {narration: 'That quote looks unfinished. Close it or remove the quote mark, then send it again. No action taken.', resolved: false}
     : intent.plan
       ? {narration: intent.plan === 'rest-first'
-        ? 'No action taken. Send “Rest” to rest first, then send your training action separately.'
+        ? 'No action taken. Send “Rest” to rest first, then send your next action separately.'
         : 'No action taken. Nothing is queued. Send the action on its own when you’re ready.', resolved: false}
       : recap ? null : rememberOrRecall(story, session.state, intent);
   const result = memoryReply || (recap ? null : (resolveRootLead(story,session.state,intent) || resolveCultivation(story,session.state,intent))) || (recap ? {narration: session.state.memory.length
