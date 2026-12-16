@@ -1890,3 +1890,33 @@ test('authored exploration describes the scene without time and does not swallow
   await send('Observe the tally marks',/Tally marks in your handwriting/,1);
   assert.equal(data.state.clues.length,2);
 });
+
+test('root guidance distinguishes inborn grade, elemental techniques, and earned realms', async () => {
+  for (const [world,hint] of [['h',/not confirmed yet/],['h-fire',/Fire · High Grade.*Ember Thread/],
+    ['h-dual',/Fire and Water · Normal Grade.*Steam Spiral.*7 Qi/],['h-wood',/Wood · Normal Grade.*Vital Bloom/]]) {
+    const campaign=key(), load=async ()=>(await open(campaign,world)).data;
+    let data=await load();
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    const before=data.state;
+    await send('What does my spirit root do?');
+    assert.match(data.narration,hint);
+    assert.match(data.narration,/inborn potential, not your realm/);
+    assert.deepEqual(data.state,before);
+    if (world==='h') {
+      assert.doesNotMatch(data.narration,/Void|Ancient|Hollow Draw/);
+      for (const line of ['Inspect the pillar','Inspect the prism','Go to Sect Archive','Read folio seven']) await send(line);
+      data=await load();
+      const stats=data.state.stats, turn=data.state.turn;
+      await send('Ask Lin what does my spirit root do?');
+      assert.match(data.narration,/Lin is at the Testing Plaza/);
+      await send('What is the difference between root grade and realm?');
+      assert.match(data.narration,/Void · Ancient Grade.*Hollow Draw/);
+      assert.deepEqual(data.state.stats,stats);
+      assert.equal(data.state.turn,turn);
+    }
+  }
+});

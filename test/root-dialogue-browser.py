@@ -7,6 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 
 BASE = os.getenv('BASE_URL', 'http://127.0.0.1:3134').rstrip('/')
 UPGRADE = os.getenv('VERIFY_UPGRADE') == '1'
+ROOT_GUIDE = os.getenv('VERIFY_ROOT_GUIDE') == '1'
 PATHS = [
     ('h', 'star-shaped fracture', 'first test cannot identify', 'rootless', 'Dark-silver motes', 'Two instruments drew in light'),
     ('h-fire', 'red-gold flame', 'Fire · High Grade', 'folded inward', 'warms the jade from within', 'storing the heat'),
@@ -46,6 +47,11 @@ with sync_playwright() as pw:
         send('What is my spirit roots', root, 1)
         state = send('Go to him and ask about it', 'rootless' if UPGRADE else offer, 2)
         assert state['conversation']['offer'] == 'prism' and len(state['clues']) == 1
+        if ROOT_GUIDE:
+            hint = {'h':'root is not confirmed yet','h-fire':'Ember Thread',
+                    'h-dual':'Steam Spiral','h-wood':'Vital Bloom'}[world]
+            current = send('Ask Lin what does my spirit root do?', hint, 2)
+            assert current['conversation']['offer'] == 'prism'
         if UPGRADE:
             print('BEFORE_READY: pending Fire prism offer saved on v0.9.26', flush=True)
             for _ in range(100):
