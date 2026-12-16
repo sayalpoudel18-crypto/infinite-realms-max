@@ -51,9 +51,15 @@ with sync_playwright() as pw:
         result=send(line)
     assert 'pull' in result['state']['sceneEvents']
     assert 'ending' not in send('Set a course away from Orion?')['state']
+    assert 'someone else can still follow it' in send('Ask Eun what she thinks we should do')['narration']
+    brief=send('Share the warning with Eun',True)
+    assert brief['state']['turn']==8 and 'ending' not in brief['state']
+    page.reload()
+    assert 'You let me hear it instead' in send('Ask her why')['narration']
     result=send('Turn the ship away from Orion')
     expect(gm).to_contain_text('A New Heading',timeout=25000)
     assert result['state']['ending']['id']=='turn'
+    assert 'in the outgoing warning' in result['narration']
     assert not errors,errors
     ctx.close()
     browser.close()

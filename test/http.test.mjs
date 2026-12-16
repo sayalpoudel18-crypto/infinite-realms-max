@@ -1663,3 +1663,51 @@ test('planned training waits for a separate command and does not queue work afte
   assert.ok(data.state.turn>before.turn+1);
   assert.ok(data.state.stats.xp>before.stats.xp);
 });
+
+test('Orion’s navigator recalls an explicit briefing after reload on either ending', async () => {
+  for (const shared of [true,false]) for (const [command,result,payoff] of [
+    ['Turn the ship away from Orion','turn',/in the outgoing warning/],
+    ['Destroy the Orion beacon','beacon',/saved a copy of the warning/],
+  ]) {
+    const world='s', campaign=key();
+    let data=(await open(campaign,world)).data;
+    const send=async text=>{
+      const r=await story(campaign,data.revision,text,{world});
+      assert.equal(r.status,200,text);
+      return data=r.data;
+    };
+    await send('Share the warning with Eun');
+    assert.match(data.narration,/check the signal/);
+    assert.equal(data.state.turn,0);
+    assert.equal(data.state.npcKnowledge['Navigator Eun'],undefined);
+    for (const line of ['Analyze the signal','Go to lab','Run a voiceprint analysis in the lab',
+      'Go to bridge','Check the navigation chart','Go to cargo hold','Examine the survey beacons in the cargo hold']) await send(line);
+    await send('Tell Eun about the warning');
+    assert.match(data.narration,/on the bridge/);
+    assert.equal(data.state.npcKnowledge['Navigator Eun'],undefined);
+    await send('Go to bridge');
+    const before=data.state;
+    await send('Share the warning with Eun?');
+    assert.match(data.narration,/You haven’t shared it yet/);
+    assert.equal(data.state.npcKnowledge['Navigator Eun'],undefined);
+    await send('Ask Eun what she thinks we should do');
+    assert.match(data.narration,/someone else can still follow it/);
+    assert.equal(data.state.turn,before.turn);
+    assert.deepEqual(data.state.stats,before.stats);
+    assert.equal(data.state.ending,undefined);
+    if(shared) {
+      assert.ok(data.director.options.includes('Share the warning with Eun'));
+      await send('Tell Eun about the warning');
+      assert.match(data.narration,/hear your own voice say that/);
+      data=(await open(campaign,world)).data;
+      await send('Ask her why');
+      assert.match(data.narration,/You let me hear it instead/);
+      assert.equal(data.state.turn,before.turn);
+      assert.equal(data.state.ending,undefined);
+    }
+    if(result==='beacon') await send('Go to cargo hold');
+    await send(command);
+    assert.equal(data.state.ending?.id,result);
+    assert.equal(payoff.test(data.narration),shared);
+  }
+});
