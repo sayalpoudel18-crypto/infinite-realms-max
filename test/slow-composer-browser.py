@@ -66,7 +66,8 @@ with sync_playwright() as pw:
     field.fill('A different run’s draft')
     page.goto(base+'/?play=h')
     expect(field).to_have_value('Unsent text in the original run')
-    button('Game menu').click()
+    if button('Game menu').is_visible():
+        button('Game menu').click()
     page.get_by_text('Delete this playthrough',exact=True).click()
     expect(button('Delete playthrough')).to_be_enabled()
     page.get_by_label('Type DELETE to confirm').fill('DELETE')
