@@ -25,6 +25,7 @@ with sync_playwright() as pw:
         assert reply.value.ok,(message,reply.value.status)
         expect(field).to_be_enabled(timeout=18000)
         return reply.value.json()
+    if not upgrade: send('Investigate my spirit roots')
     send('Ask Jae to check the watch roster')
     page.reload()
     if upgrade:
@@ -41,9 +42,17 @@ with sync_playwright() as pw:
         page.reload()
         expect(page.locator('.sub')).to_contain_text('Turn 1')
         send('Ask Jae about the roster')
+    expected_turn=1 if upgrade else 2
+    if not upgrade:
+        for line in ['Go to him and ask about it','Walk over to him and ask about it']:
+            seen=send(line)
+            assert 'Nobody signed mine' in seen['narration'],seen['narration']
+            assert seen['state']['turn']==expected_turn
+            assert seen['state']['conversation']['person']=='Guard Jae'
+            assert 'offer' not in seen['state']['conversation']
     seen=send('Ask him why')
     assert 'Nobody signed mine' in seen['narration'],seen['narration']
-    assert seen['state']['turn']==1
+    assert seen['state']['turn']==expected_turn
     send('Tell Jae my name is Mira')
     page.reload()
     seen=send('Ask him what my name is')
@@ -51,7 +60,7 @@ with sync_playwright() as pw:
     seen=send('Ask Lin what my name is')
     assert 'Lin' in seen['narration'] and 'Mira' not in seen['narration'],seen['narration']
     assert ('Arin' if upgrade else 'haven’t told me your name') in seen['narration'],seen['narration']
-    assert seen['state']['turn']==1
+    assert seen['state']['turn']==expected_turn
     assert seen['state']['openingChoice']=='roster'
     assert not errors,errors
     ctx.close()

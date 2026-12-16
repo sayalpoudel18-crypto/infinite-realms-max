@@ -2080,3 +2080,28 @@ test('custom investigation distinguishes an object, a location and a future acti
   await send(witness);
   assert.match(current.narration,/page that survived/);
 });
+
+test('Hollow Star approach follow-ups keep Jae as the speaker after reload', async () => {
+  const campaign=key();
+  let current=(await open(campaign)).data;
+  const send=async message=>{
+    const r=await story(campaign,current.revision,message);
+    assert.equal(r.status,200,message);
+    return current=r.data;
+  };
+  await send('Investigate my spirit roots');
+  await send('Ask Jae to check the watch roster');
+  current=(await open(campaign)).data;
+  const before=structuredClone(current.state);
+  assert.equal(before.conversation.person,'Guard Jae');
+  for(const message of ['Go to him and ask about it','Walk over to him and ask about it','Ask him why']){
+    await send(message);
+    assert.match(current.narration,/Nobody signed mine/,message);
+    assert.deepEqual(current.state,before,message);
+  }
+  await send('Yes');
+  assert.deepEqual(current.state,before);
+  await send('Go to Lin and ask about it');
+  assert.equal(current.state.conversation.person,'Examiner Lin');
+  assert.equal(current.state.conversation.offer,'prism');
+});
