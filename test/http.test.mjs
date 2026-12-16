@@ -1863,3 +1863,30 @@ test('all three trials are named correctly and Spirit Core stops spending turns 
   assert.match(data.narration,/Qi settles/);
   assert.equal(data.state.progression.level,12);
 });
+
+test('authored exploration describes the scene without time and does not swallow targeted investigation', async () => {
+  const campaign=key(), world='t';
+  const load=async ()=>(await open(campaign,world)).data;
+  let data=await load();
+  const send=async (message,expected,spend=0)=>{
+    const previous=data.state.turn;
+    const r=await story(campaign,data.revision,message,{world});
+    assert.equal(r.status,200,message);
+    data=r.data;
+    assert.match(data.narration,expected,message);
+    assert.equal(data.state.turn,previous+spend,message);
+  };
+  await send('What do I see?',/Tower Lobby.*black glass.*Here: Warden Iri, Recruit Kade/s);
+  await send('Show me the map',/Tower Lobby.*Stairwell Landing.*Floor 2 Gate/s);
+  await send('How do I get to the stairs?',/Go to Stairwell Landing/);
+  await send('Journey to Floor 1',/already at.*Tower Lobby/);
+  assert.deepEqual(data.state.clues,[]);
+  await send('Observe the interface log',/Ninety-nine earlier attempts/,1);
+  await send('Journey to the stairwell',/You arrive at.*Stairwell Landing/,1);
+  data=await load();
+  await send('Describe my surroundings',/Stairwell Landing.*concrete landing.*Cold air/s);
+  assert.doesNotMatch(data.narration,/Warden Iri|Recruit Kade/);
+  await send('Where am I?',/You’re at.*Stairwell Landing/);
+  await send('Observe the tally marks',/Tally marks in your handwriting/,1);
+  assert.equal(data.state.clues.length,2);
+});
