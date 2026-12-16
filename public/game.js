@@ -612,8 +612,19 @@ function render() {
     if (confirmation !== 'DELETE') { status.textContent='Type DELETE exactly. Nothing was deleted.'; return; }
     if (game.busy || game.pending) { status.textContent='Wait for the current turn to finish.'; return; }
     game.busy=true; button.disabled=true; status.textContent='Deleting this playthrough…';
+    let refreshedMessage='';
     try {
       const {status:code,result}=await api('/api/campaign',{world:w.serverId??w.id,key:game.key,custom:w.custom,revision:game.data.revision,confirmation},'DELETE');
+      if (code===409) {
+        // Review the current save before allowing a fresh, explicit confirmation.
+        form.elements.confirmation.value='';
+        status.textContent='Nothing was deleted. Loading the latest scene…';
+        const latest=await api('/api/campaign',{world:w.serverId??w.id,key:game.key,custom:w.custom,resumeOnly:true});
+        if (latest.status!==200) throw Error(latest.result.error || 'Nothing was deleted. Reopen the playthrough to check the latest scene.');
+        game.data=latest.result;
+        refreshedMessage='Nothing was deleted. This scene changed on another device or tab. Review it, then type DELETE again only if you still want to erase the playthrough.';
+        return;
+      }
       if (code!==200 || !result.deleted) throw Error(result.error || 'Deletion could not be confirmed.');
       setDraft(game, '');
       openWorlds.delete(w.id);
@@ -630,7 +641,14 @@ function render() {
         storageWarning(localFailure ? 'Server playthrough deleted. This browser could not clear all local notes or links.' : 'Playthrough deleted. Pick the world again to start at the beginning.');
       }
     } catch (error) { status.textContent=error.message || 'Deletion could not be confirmed.'; }
-    finally { game.busy=false; button.disabled=false; }
+    finally {
+      game.busy=false;
+      button.disabled=false;
+      if (refreshedMessage && current===game) {
+        render();
+        $('delete-status').textContent=refreshedMessage;
+      }
+    }
   };
   $('make-backup').onsubmit = async event => {
     event.preventDefault();

@@ -94,10 +94,31 @@ def test(browser, device):
     receiver.get_by_role('button',name='Worlds',exact=True).click()
     receiver.get_by_role('button',name='Continue Path of the Hollow Star (linked save)',exact=True).click()
     expect(receiver.locator('.sub')).to_contain_text('Turn 1')
+    pending_note=receiver.get_by_role('textbox',name='Your message')
+    pending_note.fill('A draft in the restored tab')
+    # Another open copy advances the same save while the restored tab stays at Turn 1.
+    if device.get('is_mobile'): user.locator('#close-menu').click()
+    user.get_by_role('textbox',name='Your message').fill('Inspect the prism')
+    user.get_by_role('button',name='Send',exact=True).click()
+    expect(user.locator('.sub')).to_contain_text('Turn 2')
     panel(receiver,'delete')
     expect(receiver.locator('#delete-playthrough')).to_contain_text('on every device')
-    receiver.get_by_label('Type DELETE to confirm').fill('DELETE')
-    receiver.get_by_role('button',name='Delete playthrough',exact=True).click()
+    delete_button=receiver.get_by_role('button',name='Delete playthrough',exact=True)
+    confirm=receiver.get_by_label('Type DELETE to confirm')
+    expect(delete_button).to_be_enabled()
+    confirm.fill('DELETE')
+    with receiver.expect_response(lambda r:r.url.endswith('/api/campaign') and r.request.method=='DELETE') as conflict:
+        delete_button.click()
+    assert conflict.value.status==409
+    expect(receiver.locator('.sub')).to_contain_text('Turn 2')
+    expect(confirm).to_have_value('')
+    expect(pending_note).to_have_value('A draft in the restored tab')
+    expect(receiver.locator('#delete-status')).to_contain_text('Nothing was deleted')
+    expect(delete_button).to_be_enabled()
+    confirm.fill('DELETE')
+    with receiver.expect_response(lambda r:r.url.endswith('/api/campaign') and r.request.method=='DELETE') as deleted:
+        delete_button.click()
+    assert deleted.value.ok and deleted.value.json()['deleted']
     expect(receiver.locator('#storage-status')).to_contain_text('Playthrough deleted')
     receiver.get_by_role('button',name='Continue Path of the Hollow Star',exact=True).click()
     expect(receiver.locator('.sub')).to_contain_text('Turn 0')
