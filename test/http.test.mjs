@@ -1174,7 +1174,16 @@ test('Tower recruits have a motive, and optional trust visibly changes either en
       for (const text of ['Go to Stairwell Landing','Inspect the stairwell wall','Go to Tower Lobby',
         'Question Warden Iri','Go to Floor 2 Gate','Examine the seam in the Floor 2 gate']) await send(text);
       assert.ok(current.state.sceneEvents.includes('cull'));
-      if (ending==='confront') await send('Go to Tower Lobby');
+      if (ending==='confront') {
+        await send('Go to Tower Lobby');
+        if (route==='private') {
+          const afterCull=structuredClone(current.state);
+          assert.ok(!current.director.options.includes('Show Kade the attempt log'));
+          await send('Show Kade the attempt log');
+          assert.match(current.narration,/cull has started/);
+          assert.deepEqual(current.state,afterCull);
+        }
+      }
       await send(ending==='confront'?'Confront Warden Iri':'Open the door marked 0');
       assert.equal(current.state.ending?.id,ending,current.narration);
       assert.match(current.narration,
@@ -1977,4 +1986,33 @@ test('Lin carries the Chamber Trial method into the Chapter III inquiry without 
     await send('Seal the shared record');
     assert.equal(data.state.chapterThree.ending.title,'Under Two Keys');
   }
+});
+
+test('Tower lets players reconsider secrecy before the cull without duplicating trust', async () => {
+  const identity={world:'t',key:key()};
+  let current=(await post('/api/campaign',identity)).data;
+  const send=async message=>{
+    const r=await post('/api/story',{...identity,revision:current.revision,requestId:requestId(),message});
+    assert.equal(r.status,200,message);
+    return current=r.data;
+  };
+  await send('Read the interface log');
+  await send('Keep the log to yourself');
+  current=(await post('/api/campaign',{...identity,resumeOnly:true})).data;
+  assert.ok(current.director.options.includes('Show Kade the attempt log'));
+  const before=structuredClone(current.state);
+  await send('Should I show Kade the attempt log?');
+  assert.match(current.narration,/change your mind before the cull/);
+  assert.deepEqual(current.state,before);
+  await send('Show Kade the attempt log');
+  assert.match(current.narration,/waits for a nod/);
+  assert.equal(current.state.towerLog,'shared');
+  assert.equal(current.state.turn,before.turn+1);
+  const shared=structuredClone(current.state);
+  await send('Show Kade the attempt log');
+  assert.deepEqual(current.state,shared);
+  await send('Show Iri the attempt log');
+  assert.match(current.narration,/Kade has already seen it/);
+  await send('Keep the log to yourself');
+  assert.deepEqual(current.state,shared);
 });

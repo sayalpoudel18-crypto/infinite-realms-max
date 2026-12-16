@@ -53,6 +53,13 @@ with sync_playwright() as pw:
     assert 'Who should see the log?' in wrong_target['narration']
     result=send('Show Kade the attempt log?',False)
     assert result['state']['turn']==1
+    if not upgrade:
+        result=send('Keep the log to yourself',True)
+        assert result['state']['towerLog']=='private'
+        page.reload()
+        expect(page.locator('.sub')).to_contain_text('Turn 2',timeout=25000)
+        result=send('Should I show Kade the attempt log?')
+        assert 'change your mind' in result['narration'] and result['state']['turn']==2
     result=send('Show Kade the attempt log',True)
     assert result['state']['towerLog']=='shared'
     page.reload()
