@@ -50,9 +50,21 @@ with sync_playwright() as pw:
     page.reload()
     expect(gm).to_contain_text('writes the time of delivery',timeout=25000)
     for line in ['Compare the signature ink','Go to Ballroom Gallery','Listen to the gossip in the gallery',
-                 'Go to Chancellery Archive','Search the Chancellery archive','Go to Court Hearing',
-                 'Present the deeds and ink samples to the court']:
+                 'Go to Chancellery Archive','Search the Chancellery archive','Go to Court Hearing']:
         result=send(line)
+    if not upgrade:
+        saved_turn=result['state']['turn']
+        advice=send('Should I go to court or speak to Voss in private?')
+        assert 'without a public ruling' in advice['narration']
+        assert 'Odile has agreed' in advice['narration']
+        denied=send('Bring the deeds to Odile')
+        assert 'Nothing filed' in denied['narration']
+        assert denied['state']['turn']==saved_turn and 'ending' not in denied['state']
+        page.reload()
+        expect(gm).to_contain_text('Nothing filed')
+        result=send('I submit the evidence to the judges')
+    else:
+        result=send('Present the deeds and ink samples to the court')
     expect(gm).to_contain_text('makes him change',timeout=25000)
     assert result['state']['ending']['id']=='court'
     assert not errors,errors

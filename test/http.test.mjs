@@ -1339,8 +1339,8 @@ test('Villainess: Odile remembers context, optional testimony pays off, and an e
     ['Keep Odile out of it','private',/name never enters the record/,/not in the witness book/],
   ]) {
     for (const [id,where,end,payoff] of [
-      ['court','Go to Court Hearing','Present the deeds and ink samples to the court',publicEnd],
-      ['chancellor','Go to Ballroom Gallery','Confront Chancellor Voss privately',privateEnd],
+      ['court','Go to Court Hearing','I submit the evidence to the judges',publicEnd],
+      ['chancellor','Go to Ballroom Gallery','I meet Voss in private',privateEnd],
     ]) {
       const campaign=key();
       let current=(await open(campaign,'v')).data;
@@ -1351,6 +1351,8 @@ test('Villainess: Odile remembers context, optional testimony pays off, and an e
       };
       assert.match(current.turns[0].text,/ink is still wet/);
       await send(choice);
+      assert.match((await send('Should I go to court or speak to Voss in private?')).narration,/need the full proof/);
+      assert.match((await send('I submit the evidence to the judges')).narration,/need the full proof/);
       assert.equal(current.state.turn,0);
       assert.match((await send('Ask Odile who delivered the contract')).narration,/courier brought it/);
       current=(await open(campaign,'v')).data;
@@ -1373,6 +1375,15 @@ test('Villainess: Odile remembers context, optional testimony pays off, and an e
       for (const line of ['Compare the signature ink','Go to Ballroom Gallery','Listen to the gossip in the gallery','Go to Chancellery Archive','Search the Chancellery archive']) await send(line);
       assert.ok(current.state.sceneEvents.includes('hearing'));
       assert.match((await send('Go to Court Hearing')).narration,/opens the docket/);
+      const turn=current.state.turn;
+      const advice=await send('Should I go to court or speak to Voss in private?');
+      assert.match(advice.narration,/public record.*without a public ruling/);
+      assert.match(advice.narration,value==='private'?/keep Odile’s name out/:/agreed to say what she saw/);
+      assert.match((await send('Bring the deeds to Odile')).narration,/Nothing filed/);
+      assert.match((await send('File the evidence with the judges if Odile agrees')).narration,/Nothing filed/);
+      assert.match((await send('Confront Voss privately')).narration,/Ballroom Gallery/);
+      assert.equal(current.state.turn,turn);
+      assert.equal(current.state.ending,undefined);
       if (id!=='court') {
         await send(where);
         await send('Ask Chancellor Voss why');
