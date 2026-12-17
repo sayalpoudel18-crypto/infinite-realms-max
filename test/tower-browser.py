@@ -80,6 +80,9 @@ with sync_playwright() as pw:
     assert result['state']['ending']['id']=='door'
     if not upgrade:
         original_title='The Hundredth Floor'
+        other=ctx.new_page()
+        other.goto(base+'/?play=t')
+        expect(other.locator('.gm').last).to_contain_text('The Door Marked Zero')
         page.get_by_role('button',name='Replay as a separate game',exact=True).click(timeout=8000)
         expect(page.locator('.story-title')).to_contain_text('(new run)')
         expect(page.locator('.sub')).to_contain_text('Turn 0')
@@ -94,6 +97,23 @@ with sync_playwright() as pw:
         page.get_by_role('button',name='Worlds',exact=True).click()
         page.get_by_role('button',name='Continue '+original_title+' (new run)',exact=True).click()
         expect(page.locator('.sub')).to_contain_text('Turn 1')
+        other.get_by_role('button',name='Replay as a separate game',exact=True).click()
+        expect(other.locator('.sub')).to_contain_text('Turn 0')
+        def runs():
+            return page.evaluate("JSON.parse(localStorage.getItem('irm-v1-extra-runs')).map(w=>w.id)")
+        two=runs()
+        assert len(two)==2 and len(set(two))==2, 'Stale tab hid the first replay'
+        # The first tab still has the old list in memory. Deleting its run
+        # must not rewrite that old list over the second tab's new card.
+        page.get_by_role('button',name='Game menu',exact=True).click()
+        page.locator('[data-panel="delete"] summary').click()
+        page.get_by_label('Type DELETE to confirm').fill('DELETE')
+        page.get_by_role('button',name='Delete playthrough',exact=True).click()
+        expect(page.locator('#storage-status')).to_contain_text('Playthrough deleted')
+        assert runs()==[two[0]], 'Stale deletion hid the other replay'
+        other.reload()
+        expect(other.locator('.story-title')).to_contain_text('(new run)')
+        expect(other.locator('.sub')).to_contain_text('Turn 0')
     assert not errors,errors
     ctx.close()
     browser.close()

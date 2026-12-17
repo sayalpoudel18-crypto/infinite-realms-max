@@ -120,12 +120,25 @@ let copies = [];
 const restartKey = 'irm-v1-extra-runs';
 const isLinkedSave = w => w.linkedSave === true || /^run-[a-f0-9]{32}$/.test(w.id) &&
   w.title.endsWith(' (linked save)');
-try {
-  const saved = JSON.parse(readDevice(restartKey, '[]'));
-  if (Array.isArray(saved)) copies = saved.filter(w =>
+function readRunCards() {
+  const saved = JSON.parse(localStorage.getItem(restartKey) || '[]');
+  if (!Array.isArray(saved)) throw Error('The separate games list is unavailable.');
+  return saved.filter(w =>
     /^run-[a-f0-9]{32}$/.test(w?.id ?? '') && typeof w.serverId === 'string' &&
-    typeof w.title === 'string' && Array.isArray(w.genres)).slice(0, 32);
-} catch {}
+    typeof w.title === 'string' && Array.isArray(w.genres));
+}
+try { copies = readRunCards(); } catch {}
+function withRunCards(change) {
+  const update = () => {
+    copies = readRunCards();
+    return change(copies);
+  };
+  return navigator.locks ? navigator.locks.request(restartKey, update) : update();
+}
+function writeRunCards(next) {
+  localStorage.setItem(restartKey,JSON.stringify(next));
+  copies = next;
+}
 const allWorlds = () => [...worlds, ...(catalog?.worlds ?? []), ...customDrafts, ...expandedCopies, ...rootVariants, ...copies];
 
 function downloadBackup(text) {
@@ -137,14 +150,8 @@ function downloadBackup(text) {
 }
 async function restoreCampaign(payload) {
   if (payload.world.startsWith('p')) await loadCatalog();
-  const existing=allWorlds().find(w=>(w.serverId ?? w.id)===payload.world &&
-    (openWorlds.get(w.id)?.key ?? readDevice(keyName(w.id)))===payload.key);
   const preflight = await api('/api/campaign', {...payload,resumeOnly:true});
   if (preflight.status !== 200) throw Error(preflight.result.error || 'This saved campaign could not be found.');
-  if (existing) {
-    restoreOpen = false;
-    return play(existing.id, true);
-  }
   let w = allWorlds().find(x => x.id === payload.world);
   if (payload.world.startsWith('c-')) {
     const {status,result} = await api('/api/adventures', payload.custom);
@@ -152,38 +159,50 @@ async function restoreCampaign(payload) {
     w = {...result,custom:payload.custom};
   }
   if (!w) throw Error('That world is unavailable on this preview.');
-  if (copies.length >= 32) throw Error('This browser already has 32 separate runs. No save was changed.');
-  const id = 'run-' + hex(16);
-  const wCopy = {...w, id, serverId:payload.world, linkedSave:true, title:w.title + ' (linked save)'};
-  try {
-    localStorage.setItem(keyName(id),payload.key);
-    localStorage.setItem(restartKey,JSON.stringify([wCopy,...copies]));
-  } catch {
-    try { localStorage.removeItem(keyName(id)); } catch {}
-    throw Error('This browser could not store the restored save. Existing saves were not changed.');
-  }
-  copies = [wCopy,...copies];
+  const restoredId = await withRunCards(latest => {
+    const existing = allWorlds().find(card=>(card.serverId ?? card.id)===payload.world &&
+      (openWorlds.get(card.id)?.key ?? readDevice(keyName(card.id)))===payload.key);
+    if (existing) return existing.id;
+    if (latest.length >= 32) throw Error('This browser already has 32 separate runs. No save was changed.');
+    const id = 'run-' + hex(16);
+    const wCopy = {...w, id, serverId:payload.world, linkedSave:true, title:w.title + ' (linked save)'};
+    try {
+      localStorage.setItem(keyName(id),payload.key);
+      writeRunCards([wCopy,...latest]);
+      return id;
+    } catch {
+      try { localStorage.removeItem(keyName(id)); } catch {}
+      throw Error('This browser could not store the restored save. Existing saves were not changed.');
+    }
+  });
   restoreOpen = false;
-  await play(id, true);
+  await play(restoredId, true);
 }
-function launchSeparately(game, type) {
+async function launchSeparately(game, type) {
+  if (game.launchingCopy) return;
+  game.launchingCopy = true;
   const source = game.w;
   const id = 'run-' + hex(16);
-  const worldsAvailable = copies.length < 32;
-  if (!worldsAvailable) {
-    storageWarning('This browser already has 32 separate runs. Your current campaign was not changed.');
-    return;
-  }
   const variant = rootVariants.find(w=>w.id==='h-'+type);
   const fire = Boolean(variant);
   const next = {
     ...(fire ? variant : source), id, serverId: fire ? variant.id : (source.serverId ?? source.id), linkedSave:false,
     title: fire ? variant.title : source.title.replace(/ \((?:new run|linked save)\)$/, '') + ' (new run)',
   };
-  try { localStorage.setItem(restartKey, JSON.stringify([next, ...copies])); }
-  catch { storageWarning('The separate save could not be registered. Your current campaign was not changed.'); return; }
-  copies = [next, ...copies];
-  play(id);
+  try {
+    const added = await withRunCards(latest => {
+      if (current !== game) return false;
+      if (latest.length >= 32) {
+        storageWarning('This browser already has 32 separate runs. Your current campaign was not changed.');
+        return false;
+      }
+      writeRunCards([next,...latest]);
+      return true;
+    });
+    if (added && current === game) play(id);
+  } catch {
+    storageWarning('The separate save could not be registered. Your current campaign was not changed.');
+  } finally { game.launchingCopy = false; }
 }
 
 
@@ -230,6 +249,7 @@ const libraryFilters = {all:newFilters(),saved:newFilters()};
 const searchWords = value => String(value ?? '').normalize('NFKD').replace(/\p{M}/gu,'')
   .toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 function home() {
+  try { copies = readRunCards(); } catch { /* Keep the last readable list. */ }
   current = null;
   document.querySelector('header.top').inert = false;
   const card = w => {
@@ -755,11 +775,12 @@ function render() {
       if (code!==200 || !result.deleted) throw Error(result.error || 'Deletion could not be confirmed.');
       setDraft(game, '');
       openWorlds.delete(w.id);
-      if (copies.some(copy=>copy.id===w.id)) copies=copies.filter(copy=>copy.id!==w.id);
       let localFailure=false;
       try {
         localStorage.removeItem(keyName(w.id)); localStorage.removeItem(notesKey(w.id));
-        localStorage.setItem(restartKey,JSON.stringify(copies));
+        if (/^run-[a-f0-9]{32}$/.test(w.id)) await withRunCards(latest=>{
+          if (latest.some(copy=>copy.id===w.id)) writeRunCards(latest.filter(copy=>copy.id!==w.id));
+        });
         sessionStorage.removeItem(pendingName(w.id));
         localStorage.setItem('irm-pins',JSON.stringify(deck('pins').filter(x=>x!==w.id)));
       } catch { localFailure=true; }
