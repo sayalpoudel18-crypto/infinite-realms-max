@@ -54,9 +54,13 @@ with sync_playwright() as pw:
     reminder=send('What signal did we practice?')
     assert 'closed fist' in reminder['narration'] and reminder['state']['turn']==2
     for line in ['Go to Sealed Gate','Examine the mud at the gate','Go to Ventilation Corridor',
-                 'Inspect the vent grates','Go to Evacuation Shelter','Study the radio log',
-                 'Go to Ventilation Corridor']:
+                 'Inspect the vent grates','Go to Evacuation Shelter','Study the radio log']:
         result=send(line)
+    if not upgrade:
+        route=send('Ask Tomas if we should evacuate?')
+        assert 'carry the medicine' in route['narration'] and 'Ventilation Corridor' in route['narration']
+        assert route['state']==result['state']
+    result=send('Go to Ventilation Corridor')
     turn=result['state']['turn']
     question=send('What if we stay or leave?')
     assert 'single file' in question['narration']

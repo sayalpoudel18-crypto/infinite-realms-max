@@ -1378,7 +1378,16 @@ test('Afterfall explains the living voice and either signal changes the payoff f
       await send('What is the truth?');
       assert.match(current.narration,/copies what it hears/);
       assert.doesNotMatch(current.narration,/only.*dead|safest route.*clean/i);
-      const shelterState=current.state;
+      const shelterState=structuredClone(current.state);
+      for(const [phrase,fragment] of [
+        ['Ask Rook whether we should stay or leave',/Rook.*can’t take the beds.*single file/s],
+        ['Ask Tomas if we should evacuate?',/Tomas.*carry the medicine.*Ventilation Corridor/s],
+        ['Where do we decide whether to stay or leave?',/Ventilation Corridor/],
+      ]) {
+        await send(phrase);
+        assert.match(current.narration,fragment);
+        assert.deepEqual(current.state,shelterState);
+      }
       await send(action);
       assert.equal(current.state.ending,undefined);
       assert.equal(current.state.turn,shelterState.turn);
