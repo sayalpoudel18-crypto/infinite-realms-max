@@ -600,8 +600,21 @@ test('Hollow Star Chapter II has three endings, remembered promises and reloadab
     assert.equal(current.state.turn,courtTurn);
     assert.equal(current.state.chapterTwo.ending,null);
     for (const text of ['Go to the Sect Archive','Compare the night ledger','Go to the Bell Tower',
-      'Tell Mei I promise to keep her safe','Ask her what happened to the bell']) await send(text);
+      'Tell Mei I promise to keep her safe']) await send(text);
+    const beforeWitness=structuredClone(current.state);
+    for(const question of ['Should I ask Mei about the bell order?', 'Ask Mei about the bell order?','Ask Mei what the order said after I rest']){
+      await send(question);
+      assert.deepEqual(current.state,beforeWitness,question);
+    }
+    const evidenceQuestion=route.title==='Witness Under Seal' ? 'Ask Mei what the order said?' : 'Mei, what did the bell order say?';
+    await send(evidenceQuestion);
     assert.match(current.narration,/I’m trusting what you said/);
+    assert.equal(current.state.turn,beforeWitness.turn+1);
+    const afterWitness=structuredClone(current.state);
+    current=(await open(campaign)).data;
+    await send('Ask her why the bell was silent?');
+    assert.match(current.narration,/You have the duplicate/);
+    assert.deepEqual(current.state,afterWitness);
     const beforePromise = current.state.turn;
     await send('Promise Mei she is safe');
     assert.match(current.narration,/I remember what you said/);

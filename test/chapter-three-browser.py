@@ -34,8 +34,19 @@ with sync_playwright() as pw:
     for line in ['Inspect the pillar','Inspect the prism','Go to Sect Archive','Read folio seven',
                  'Go to Testing Plaza','Enter the Sealed Chamber','Inspect the chamber seal','Go to Testing Plaza',
                  'Tell Examiner Lin about the murder plan','Read Wen Ruo’s sealed letter','Go to Sect Archive',
-                 'Compare the night ledger','Go to Bell Tower','Ask Mei about the bell order','Go to Rain Court']:
+                 'Compare the night ledger','Go to Bell Tower']:
         send(line)
+    wait=send('Should I ask Mei about the bell order?')['state']
+    assert 'witness' not in wait['chapterTwo']['evidence']
+    assert send('Ask Mei what the order said after I rest')['state']==wait
+    response=send('Mei, what did the bell order say?')
+    assert 'witness' in response['state']['chapterTwo']['evidence']
+    assert response['state']['turn']==wait['turn']+1
+    page.reload()
+    response=send('Ask her why the bell was silent?')
+    assert 'You have the duplicate' in response['narration']
+    assert response['state']['turn']==wait['turn']+1
+    send('Go to Rain Court')
     before=send('Read my journal aloud in Rain Court')['state']
     assert before['chapterTwo']['ending'] is None
     page.reload()
