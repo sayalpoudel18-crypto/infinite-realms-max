@@ -2235,3 +2235,38 @@ test('adventure recaps report recorded evidence and the next lead without taking
     }
   }
 });
+
+test('rest questions predict capped recovery and never spend a turn', async () => {
+  const campaign=key();
+  let current=(await open(campaign,'h-fire')).data;
+  const send=async message=>{
+    const r=await story(campaign,current.revision,message,{world:'h-fire'});
+    assert.equal(r.status,200,message);
+    return current=r.data;
+  };
+  const start=structuredClone(current.state);
+  await send('Should I rest?');
+  assert.deepEqual(current.state,start);
+  assert.match(current.narration,/already full/);
+  await send('Cultivate');
+  current=(await open(campaign,'h-fire')).data;
+  const tired=structuredClone(current.state);
+  for(const message of ['What happens if I rest?','How much energy does resting restore?','Will resting restore my Qi?','Rest?']){
+    await send(message);
+    assert.deepEqual(current.state,tired,message);
+    assert.match(current.narration,/recover 4 energy and 0 HP/);
+    assert.match(current.narration,/1 turn.*does not restore Qi/);
+  }
+  await send('Rest');
+  assert.equal(current.state.turn,tired.turn+1);
+  assert.equal(current.state.stats.energy,tired.stats.energy+4);
+  assert.equal(current.state.stats.qi,tired.stats.qi);
+  assert.match(current.narration,/recover 4 energy and 0 HP/i);
+  for(let i=0;i<7;i++) await send('Cultivate');
+  const depleted=structuredClone(current.state);
+  await send('How much energy will I get back if I rest?');
+  assert.match(current.narration,/recover 24 energy/);
+  assert.deepEqual(current.state,depleted);
+  await send('Rest');
+  assert.equal(current.state.stats.energy,depleted.stats.energy+24);
+});

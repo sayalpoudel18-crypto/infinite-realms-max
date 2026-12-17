@@ -53,6 +53,8 @@ with sync_playwright() as pw:
         expect(page.locator('.sub')).to_contain_text('Turn 1')
 
     if not upgrade:
+        fresh=send('Should I rest?')
+        assert 'already full' in fresh['narration'] and fresh['state']['turn']==0
         estimate=send('How many times do I have to cultivate?')
         assert '3 cultivation turns left' in estimate['narration'] and estimate['state']['turn']==0
         skill=send('What does Ember Thread do?')
@@ -79,6 +81,11 @@ with sync_playwright() as pw:
     assert ready['state']['progression']['level']==3 and ready['state']['stats']['qi']==100
     assert ready['state']['stats']['energy']==8 and ready['state']['turn']==25
     if not upgrade:
+        page.reload()
+        expect(page.locator('.sub')).to_contain_text('Turn 25')
+        rest=send('Will resting restore my Qi?')
+        assert 'recover 24 energy and 0 HP' in rest['narration'] and 'does not restore Qi' in rest['narration']
+        assert rest['state']==ready['state']
         report=send('How much more training do I need?')
         assert 'No more cultivation needed' in report['narration'] and report['state']==ready['state']
     expect(actions.get_by_role('button',name='Break through',exact=True)).to_be_visible()
