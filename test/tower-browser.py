@@ -64,8 +64,17 @@ with sync_playwright() as pw:
     assert result['state']['towerLog']=='shared'
     page.reload()
     expect(gm).to_contain_text('Were any of them with her?',timeout=25000)
-    for line in ['Go to Stairwell Landing','Inspect the stairwell wall','Go to Tower Lobby','Question Warden Iri',
-                 'Go to Floor 2 Gate','Examine the seam in the Floor 2 gate','Open the door marked 0']:
+    for line in ['Go to Stairwell Landing','Inspect the stairwell wall','Go to Tower Lobby']:
+        result=send(line)
+    if not upgrade:
+        turn=result['state']['turn']
+        question=send('Tell Kade about the tally marks?')
+        assert 't2' not in question['state']['npcKnowledge'].get('Recruit Kade',[])
+        result=send('Tell Kade about the tally marks',True)
+        assert 'You describe the scratches' in result['narration'] and result['state']['turn']==turn
+        page.reload()
+        assert 'marks you told me about' in send('Ask him what the marks mean')['narration']
+    for line in ['Question Warden Iri','Go to Floor 2 Gate','Examine the seam in the Floor 2 gate','Open the door marked 0']:
         result=send(line)
     expect(gm).to_contain_text('knock twice',timeout=25000)
     assert result['state']['ending']['id']=='door'

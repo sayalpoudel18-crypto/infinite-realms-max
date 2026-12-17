@@ -2132,3 +2132,30 @@ test('Hollow Star approach follow-ups keep Jae as the speaker after reload', asy
   assert.equal(current.state.conversation.person,'Examiner Lin');
   assert.equal(current.state.conversation.offer,'prism');
 });
+
+test('Tower: Kade remembers only evidence the player actually tells him', async () => {
+  const identity={world:'t',key:key()};
+  let current=(await post('/api/campaign',identity)).data;
+  const send=async message=>{
+    const r=await post('/api/story',{...identity,revision:current.revision,requestId:requestId(),message});
+    assert.equal(r.status,200,message);
+    return current=r.data;
+  };
+  const known=()=>current.state.npcKnowledge['Recruit Kade']??[];
+  assert.match((await send('Tell Kade about the tally marks')).narration,/haven’t found any tally marks/);
+  assert.equal(current.state.turn,0);
+  for (const action of ['Read the interface log','Keep the log to yourself','Go to Stairwell Landing',
+      'Inspect the stairwell wall','Go to Tower Lobby']) await send(action);
+  const turn=current.state.turn;
+  await send('Tell Kade about the tally marks?');
+  assert.ok(!known().includes('t2'));
+  assert.match((await send('Tell Kade about the tally marks')).narration,/You describe the scratches.*Iri/s);
+  assert.deepEqual(known(),['t2']);
+  assert.equal(current.state.towerLog,'private');
+  assert.equal(current.state.turn,turn);
+  current=(await post('/api/campaign',{...identity,resumeOnly:true})).data;
+  assert.match((await send('Ask him what the marks mean')).narration,/marks you told me about/);
+  await send('Tell Kade about the tally marks');
+  assert.deepEqual(known(),['t2']);
+  assert.equal(current.state.turn,turn);
+});
