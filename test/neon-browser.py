@@ -46,10 +46,17 @@ with sync_playwright() as pw:
     page.reload()
     expect(page.locator('.sub')).to_contain_text('Turn 1',timeout=30000)
     assert 'complaint' in send('Ask him why')['narration']
+    if not upgrade:
+        options=send('Ask Pike whether I should sign the report')
+        assert 'copy to dispatch' in options['narration']
+        assert options['state']['turn']==1 and 'neonReport' not in options['state']
     result=send('Sign the camera discrepancy report',True)
     assert result['state']['neonReport']=='signed'
     page.reload()
     expect(gm).to_contain_text('sends a copy to dispatch',timeout=25000)
+    if not upgrade:
+        status=send('What if I sign the report?')
+        assert 'already has your signed copy' in status['narration'] and status['state']['turn']==2
     for line in ['Examine the ceiling duct','Go to Tower Lobby','Check the elevator access logs',
                  'Go to Service Roof','Search the service roof','Go to Crime Scene 14']:
         result=send(line)

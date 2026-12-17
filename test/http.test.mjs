@@ -1274,6 +1274,7 @@ test('Neon City tracks Pike, distinguishes signed and private reports, and pays 
       };
       assert.match(current.turns[0].text,/Pike.*every box/s);
       await send(choice);
+      assert.match((await send('Should I sign the camera discrepancy report?')).narration,/Check the footage first/);
       assert.match((await send('I give Pike the recorder')).narration,/Finish collecting the evidence/);
       assert.equal(current.state.turn,0);
       assert.equal(current.state.neonReport,undefined);
@@ -1283,12 +1284,20 @@ test('Neon City tracks Pike, distinguishes signed and private reports, and pays 
       assert.equal(current.state.turn,0);
       await send('Inspect the camera footage');
       assert.ok(current.director.options.includes(choice));
-      await send('Should I sign the camera discrepancy report?');
+      const beforeReport=structuredClone(current.state);
+      for(const question of ['Should I sign the camera discrepancy report?','Sign the report?','Ask Pike whether I should sign the report']){
+        await send(question);
+        assert.match(current.narration,/copy to dispatch.*keep.*comparison to yourself/);
+        assert.deepEqual(current.state,beforeReport);
+      }
       assert.equal(current.state.turn,1);
       assert.equal(current.state.neonReport,undefined);
       await send(choice);
       assert.equal(current.state.turn,2);
       assert.equal(current.state.neonReport,expected);
+      current=(await open(campaign,'n')).data;
+      assert.match((await send('What if I sign the report?')).narration,expected==='signed' ? /already has your signed copy/ : /already chose to leave that box blank/);
+      assert.equal(current.state.turn,2);
       assert.deepEqual(current.state.npcKnowledge['Officer Pike'] ?? [],knowledge);
       await send(choice);
       assert.equal(current.state.turn,2);
