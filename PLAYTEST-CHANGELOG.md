@@ -1,3 +1,12 @@
+# Infinite Realms Max playtest v0.9.35
+
+Staged candidate; not deployed. Includes all earlier listed changes.
+
+- **Cultivation:** Ask how much training remains or what a specific technique does. The answer reflects your current Qi, energy, affinity, realm, and mastery. Asking never casts a technique or advances time.
+- **Afterfall and the Tower:** Compare the shelter's signals and recall the one you practiced. Tell Kade about the tally marks without giving him your private attempt log.
+- **Exploration:** Ask where you were or say “Go back” to revisit your previous stop. A question never moves you.
+- **Custom stories and guest saves:** Refreshing a custom story returns to the same scene and draft. Creating a new adventure doesn't hide older campaigns. If browser storage fails, the game explains how to retry without starting a replacement.
+
 # Infinite Realms Max playtest v0.9.34
 
 Staged candidate; not deployed. Includes the full v0.9.32 and v0.9.33 bundles below.
