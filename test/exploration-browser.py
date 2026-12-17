@@ -22,6 +22,7 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
         expect(box).to_have_value('')
         expect(page.locator('.sub')).to_contain_text(f'Turn {turn}')
 
+    send('Catch me up', 'No clues found yet', 0)
     send('What do I see?', 'Here: Warden Iri, Recruit Kade', 0)
     send('Show me the map', 'Places you can visit', 0)
     send('How do I get to the stairs?', 'Go to Stairwell Landing', 0)
@@ -36,5 +37,9 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
     send('Go back', 'You arrive at Tower Lobby', 4)
     page.reload()
     send('Return to the last place', 'You arrive at Stairwell Landing', 5)
+    send('What did I just find?', 'Tally marks in your handwriting', 5)
+    expect(story).not_to_contain_text('Ninety-nine earlier attempts')
+    send('Remind me what happened', '2 clues recorded', 5)
+    expect(story).to_contain_text('Next:')
     assert not errors, errors
     print('iPhone WebKit: guest map, surroundings, travel, saved location and targeted investigation passed')

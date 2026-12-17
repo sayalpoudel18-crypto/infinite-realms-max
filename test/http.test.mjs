@@ -2193,3 +2193,45 @@ test('Tower: Kade remembers only evidence the player actually tells him', async 
   assert.deepEqual(known(),['t2']);
   assert.equal(current.state.turn,turn);
 });
+
+test('adventure recaps report recorded evidence and the next lead without taking a turn', async () => {
+  const custom={genre:'Fantasy',setting:'Paper Moon',hero:'Kai',companion:'Tess'};
+  const {data:preview}=await post('/api/adventures',custom);
+  for(const world of ['t','n',preview.id]){
+    const identity={world,key:key(),...(world===preview.id ? {custom} : {})};
+    let current=(await post('/api/campaign',identity)).data;
+    const send=async message=>{
+      const r=await post('/api/story',{...identity,revision:current.revision,requestId:requestId(),message});
+      assert.equal(r.status,200,message);
+      return current=r.data;
+    };
+    const opening=structuredClone(current.state);
+    await send('Catch me up');
+    assert.deepEqual(current.state,opening);
+    assert.match(current.narration,/No clues found yet/);
+    assert.ok(current.narration.includes(current.director.options[0]),current.narration);
+    for(let i=0;i<8&&current.state.clues.length<2;i++) await send(current.director.options[0]);
+    assert.equal(current.state.clues.length,2);
+    current=(await post('/api/campaign',{...identity,resumeOnly:true})).data;
+    const before=structuredClone(current.state);
+    await send('What did I just find?');
+    assert.deepEqual(current.state,before);
+    assert.ok(current.narration.includes(before.clues.at(-1)),current.narration);
+    assert.ok(!current.narration.includes(before.clues[0]),current.narration);
+    await send('Remind me what happened');
+    assert.deepEqual(current.state,before);
+    assert.ok(current.narration.includes(current.director.options[0]),current.narration);
+    assert.match(current.narration,/2 clues recorded/);
+    await send('Show my clues');
+    for(const clue of before.clues) assert.ok(current.narration.includes(clue),current.narration);
+    if(world===preview.id){
+      for(let i=0;i<10&&!current.state.ending;i++) await send(current.director.options[0]);
+      assert.ok(current.state.ending,current.narration);
+      const finished=structuredClone(current.state);
+      await send('Recap the story');
+      assert.deepEqual(current.state,finished);
+      assert.ok(current.narration.includes(finished.ending.title),current.narration);
+      assert.doesNotMatch(current.narration,/Next:/);
+    }
+  }
+});
