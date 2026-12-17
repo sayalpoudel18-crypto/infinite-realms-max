@@ -549,6 +549,25 @@ function appendStoryTurns(feed,nextFeed) {
   feed.append(...fresh.slice(keep));
 }
 
+function preserveReadingPosition(feed, preferRowStart = false) {
+  const oldScroll=feed.scrollTop, top=feed.getBoundingClientRect().top;
+  const followLatest=feed.scrollHeight-feed.clientHeight-oldScroll<=24;
+  const rows = followLatest ? [] : [...feed.children];
+  // On a font change, prefer a passage that begins near the top, not a sliver of the previous reply.
+  const nearbyStart = preferRowStart && rows.find(row => {
+    const start = row.getBoundingClientRect().top;
+    return start >= top && start <= top + 32;
+  });
+  const anchor = nearbyStart || rows.find(row=>row.getBoundingClientRect().bottom>top);
+  const offset=anchor ? anchor.getBoundingClientRect().top-top : 0;
+  return () => {
+    if (followLatest) feed.scrollTop=feed.scrollHeight;
+    else if (anchor?.parentElement===feed) {
+      feed.scrollTop+=anchor.getBoundingClientRect().top-feed.getBoundingClientRect().top-offset;
+    } else feed.scrollTop=oldScroll;
+  };
+}
+
 function paintStory(game, markup) {
   const app = $('app');
   const composer = app.querySelector('.composer');
@@ -562,10 +581,7 @@ function paintStory(game, markup) {
   const next = fresh.content.querySelector('.composer');
   const story = composer.parentElement;
   const feed=story.querySelector('#feed'), nextFeed=fresh.content.querySelector('#feed');
-  const oldScroll=feed.scrollTop, top=feed.getBoundingClientRect().top;
-  const followLatest=feed.scrollHeight-feed.clientHeight-oldScroll<=24;
-  const anchor=followLatest ? null : [...feed.children].find(row=>row.getBoundingClientRect().bottom>top);
-  const offset=anchor ? anchor.getBoundingClientRect().top-top : 0;
+  const restoreReadingPosition=preserveReadingPosition(feed);
   for (const part of [...story.children]) if (part!==feed && part!==composer) part.remove();
   let afterFeed=false;
   for (const part of [...next.parentElement.children]) {
@@ -583,12 +599,7 @@ function paintStory(game, markup) {
   composer.querySelector('.cbar').replaceWith(next.querySelector('.cbar'));
   composer.querySelector('.rejected-draft').replaceWith(next.querySelector('.rejected-draft'));
   app.querySelector('.game-tools').replaceWith(fresh.content.querySelector('.game-tools'));
-  return () => {
-    if (followLatest) feed.scrollTop=feed.scrollHeight;
-    else if (anchor?.parentElement===feed) {
-      feed.scrollTop+=anchor.getBoundingClientRect().top-feed.getBoundingClientRect().top-offset;
-    } else feed.scrollTop=oldScroll;
-  };
+  return restoreReadingPosition;
 }
 function composerField(game) {
   const field = $('msg');
@@ -828,7 +839,10 @@ function render() {
     const apply = () => { $('feed').dataset[key] = setting.value; };
     apply();
     setting.onchange = () => {
-      apply(); try { localStorage.setItem('irm-reading-' + key, setting.value); } catch {}
+      const restore = preserveReadingPosition($('feed'), true);
+      apply();
+      restore();
+      try { localStorage.setItem('irm-reading-' + key, setting.value); } catch {}
     };
   }
   if ($('expanded')) $('expanded').onclick = () => play(w.id + '-full');
