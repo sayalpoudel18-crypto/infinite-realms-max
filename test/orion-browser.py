@@ -46,7 +46,17 @@ with sync_playwright() as pw:
     page.reload()
     expect(page.locator('.sub')).to_contain_text('Turn 2',timeout=30000)
     assert 'no independent clock' in send('Ask it why')['narration']
-    for line in ['Run a voiceprint analysis in the lab','Go to bridge','Check the navigation chart',
+    if not upgrade:
+        assert 'not run the voiceprint' in send('Ask HORIZON about the voiceprint')['narration']
+    send('Run a voiceprint analysis in the lab')
+    if not upgrade:
+        assert 'aged by decades' in send('Ask HORIZON about the voiceprint')['narration']
+        page.reload()
+        expect(page.locator('.sub')).to_contain_text('Turn 3')
+        assert 'compared the rhythm' in send('Ask it how')['narration']
+        send('Ask HORIZON about the timestamp')
+        assert 'no independent clock' in send('Ask it why')['narration']
+    for line in ['Go to bridge','Check the navigation chart',
                  'Go to cargo hold','Examine the survey beacons in the cargo hold','Go to bridge']:
         result=send(line)
     assert 'pull' in result['state']['sceneEvents']

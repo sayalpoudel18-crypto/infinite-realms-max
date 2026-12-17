@@ -1463,7 +1463,17 @@ test('Orion understands alternate headings, explains the timestamp, and never ch
     assert.match((await send('Ask HORIZON about the timestamp')).narration,/The signature is valid/);
     current=(await open(campaign,'s')).data;
     assert.match((await send('Ask it why')).narration,/no independent clock/);
-    for (const line of ['Run a voiceprint analysis in the lab','Go to bridge','Check the navigation chart','Go to cargo hold','Examine the survey beacons in the cargo hold']) await send(line);
+    const noScan=await send('Ask HORIZON about the voiceprint');
+    assert.match(noScan.narration,/not run the voiceprint/);
+    assert.equal(noScan.state.turn,2);
+    await send('Run a voiceprint analysis in the lab');
+    assert.match((await send('Ask HORIZON about the voiceprint')).narration,/aged by decades/);
+    current=(await open(campaign,'s')).data;
+    assert.match((await send('Ask it how')).narration,/compared the rhythm/);
+    assert.equal(current.state.turn,3);
+    await send('Ask HORIZON about the timestamp');
+    assert.match((await send('Ask it why')).narration,/no independent clock/);
+    for (const line of ['Go to bridge','Check the navigation chart','Go to cargo hold','Examine the survey beacons in the cargo hold']) await send(line);
     assert.equal(current.state.turn,7);
     if (final==='Destroy the Orion beacon') {
       await send(final+'?');
