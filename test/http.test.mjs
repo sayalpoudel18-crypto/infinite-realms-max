@@ -1580,6 +1580,10 @@ test('training session charges the same drills and stops before a stage, low ene
     for(const line of ['Train to the next stage?','Do not train to the next stage','Train to the next stage; Rest']) {
       assert.equal((await burst.send(line)).state.turn,0);
     }
+    const beforeAdvice=structuredClone(burst.data.state);
+    const advice=await burst.send('How many times do I have to cultivate?');
+    assert.match(advice.narration,/3 cultivation turns left/);
+    assert.deepEqual(advice.state,beforeAdvice);
     const revision=burst.data.revision,id=requestId();
     const first=await burst.send('Train to the next stage',id);
     assert.match(first.narration,/train for 3 turns/);
@@ -1594,6 +1598,10 @@ test('training session charges the same drills and stops before a stage, low ene
   const dual=await run('h-dual');
   for(let i=0;i<3;i++) await dual.send('Train to the next stage');
   assert.deepEqual([dual.data.state.progression.level,dual.data.state.stats.qi,dual.data.state.stats.energy],[3,49,0]);
+  const lowEnergy=structuredClone(dual.data.state);
+  const lowAdvice=await dual.send('Ask Lin how many times do I need to cultivate');
+  assert.match(lowAdvice.narration,/8 cultivation turns left.*Prism Trial.*out of training energy.*Finish the prism test first/s);
+  assert.deepEqual(lowAdvice.state,lowEnergy);
   await dual.send('Investigate my spirit roots');
   await dual.send('Ask Examiner Lin about the prism');
   assert.equal(dual.data.state.cultivation.training.canBatch,false);
@@ -1608,6 +1616,9 @@ test('training session charges the same drills and stops before a stage, low ene
   assert.equal(full.state.progression.level,3);
   assert.equal(full.state.stats.qi,100);
   assert.match(full.narration,/Prism Trial/);
+  const noMore=await dual.send('How much more training do I need?');
+  assert.match(noMore.narration,/No more cultivation needed.*Prism Trial/s);
+  assert.deepEqual(noMore.state,full.state);
   const again=await dual.send('Train to the next stage');
   assert.equal(again.state.turn,full.state.turn);
   assert.deepEqual(again.state.stats,full.state.stats);

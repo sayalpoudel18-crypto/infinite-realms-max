@@ -53,6 +53,8 @@ with sync_playwright() as pw:
         expect(page.locator('.sub')).to_contain_text('Turn 1')
 
     if not upgrade:
+        estimate=send('How many times do I have to cultivate?')
+        assert '3 cultivation turns left' in estimate['narration'] and estimate['state']['turn']==0
         plan=send('Use Ember Thread after I rest')
         assert 'No action taken' in plan['narration'] and plan['state']['turn']==0
         assert not plan['state'].get('techniqueMastery')
@@ -71,6 +73,9 @@ with sync_playwright() as pw:
     ready=send('Train to the next stage')
     assert ready['state']['progression']['level']==3 and ready['state']['stats']['qi']==100
     assert ready['state']['stats']['energy']==8 and ready['state']['turn']==25
+    if not upgrade:
+        report=send('How much more training do I need?')
+        assert 'No more cultivation needed' in report['narration'] and report['state']==ready['state']
     expect(actions.get_by_role('button',name='Break through',exact=True)).to_be_visible()
     send(button=actions.get_by_role('button',name='Break through',exact=True))
     expect(actions.get_by_role('button',name='Take the Prism Trial with Lin',exact=True)).to_be_visible()
