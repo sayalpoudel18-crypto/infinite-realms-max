@@ -15,6 +15,7 @@ let current;
 let legacy;
 let catalog;
 let catalogError = '';
+let guestPresetId = '';
 let browse = false;
 let savedOnly = false;
 let creatorOpen = false;
@@ -212,7 +213,27 @@ async function loadCatalog() {
     const {status, result} = await api('/api/adventures');
     if (status !== 200 || !Array.isArray(result.worlds)) throw Error('Could not load the adventure library.');
     catalog = result;
+    catalogError = '';
   } catch { catalogError = 'Could not load the adventure library. Try opening it again.'; }
+}
+
+async function openGuestPreset() {
+  const status = $('guest-preset-status'), retry = $('guest-preset-retry');
+  const id = guestPresetId;
+  if (!status || !retry || !id || retry.disabled) return;
+  retry.disabled = true;
+  status.textContent = 'Opening your guest adventure…';
+  await loadCatalog();
+  // A late response must not replace a different story the guest just chose.
+  if (!status.isConnected || current || guestPresetId !== id) return;
+  if (catalog && allWorlds().some(w => w.id === id)) {
+    await play(id);
+    return;
+  }
+  status.textContent = catalog ? 'This guest adventure isn’t in the library. Retry this link, or pick another story below.'
+    : 'The adventure library couldn’t load. Retry this link, or pick another story below.';
+  catalog = undefined;
+  retry.disabled = false;
 }
 
 function storageWarning(message) {
@@ -270,6 +291,9 @@ function home() {
     <p>${savedOnly ? 'Return to a story where you left off on this device.' : 'Pick a story. Tap a choice or type what you want to do. No sign-in needed.'}</p>
     <div class="discover-actions"><button class="btn" id="open-library">Search & discover</button><button class="btn" id="saved-view" aria-pressed="${savedOnly}">${myGames}</button>
     <button class="btn" id="show-restore" aria-expanded="${restoreOpen}">Open transferred save</button><button class="btn" id="show-roots" aria-expanded="${rootsOpen}">Choose a spirit root</button><button class="btn pri" id="show-creator" aria-expanded="${creatorOpen}">New game</button></div></section>
+    ${guestPresetId ? `<section class="panel discovery" aria-labelledby="guest-preset-title"><h2 id="guest-preset-title">Guest adventure</h2>
+      <p id="guest-preset-status" role="status">Open the story from your guest link.</p>
+      <button class="btn" id="guest-preset-retry" type="button">Retry guest link</button></section>` : ''}
     ${rootsOpen ? `<section class="panel discovery" id="root-options"><h2>Choose your cultivation path</h2>
       <p class="muted">Each path has its own save. Your other games stay where they are.</p>
       <button class="btn pri" type="button" data-root="h-dual">Fire and Water · Normal Grade</button>
@@ -298,6 +322,7 @@ function home() {
     </div><p id="library-results" class="library-results" role="status"></p>` : ''}
     <h2 class="section-title">${heading}</h2><div class="grid" id="world-list"></div>
     <div class="browse-footer"><button class="btn" id="browse" aria-expanded="${browse}">${browse ? 'Show original worlds' : 'Browse and create adventures'}</button></div></div>`;
+  if ($('guest-preset-retry')) $('guest-preset-retry').onclick = openGuestPreset;
   const filters = libraryFilters[savedOnly ? 'saved' : 'all'];
   const queryInput = $('filter'), genreSelect = $('genre-filter'), sortSelect = $('adventure-sort'), reset = $('clear-filters');
   if (queryInput) {
@@ -454,6 +479,7 @@ async function readKey(id, allowCreate) {
 async function play(id, resumeOnly = false) {
   const w = allWorlds().find(w => w.id === id);
   if (!w) return;
+  guestPresetId = '';
   let game = openWorlds.get(id);
   if (!game) {
     game = {w, draft: ''};
@@ -959,6 +985,7 @@ async function send(game, quickMessage) {
 }
 
 function goToWorlds() {
+  guestPresetId = '';
   const url = new URL(location.href);
   if (url.searchParams.has('play') || history.state?.localResumeId || history.state?.customResumeId) {
     url.searchParams.delete('play');
@@ -968,16 +995,16 @@ function goToWorlds() {
 }
 narrowGame.addEventListener('change', () => { if (!narrowGame.matches && $('game-tools')) current?.closeNarrowMenu?.(); });
 $('worlds').onclick = goToWorlds;
-home();
 const guestId = publicWorldId(new URLSearchParams(location.search).get('play') ?? '');
 const localResume = history.state?.localResumeId ?? history.state?.customResumeId;
+guestPresetId = guestId.startsWith('p') ? guestId : '';
+home();
 if ([...customDrafts,...copies].some(w=>w.id===localResume)) {
   play(localResume, true);
+} else if (guestPresetId) {
+  openGuestPreset();
 } else if (guestId) {
-  if (guestId.startsWith('p')) loadCatalog().then(() => {
-    if (!current && allWorlds().some(w => w.id === guestId)) play(guestId);
-  });
-  else play(guestId);
+  play(guestId);
 }
 api('/api/health').then(({result}) => {
   $('st').textContent = result.storageConfigured ? '● Ready' : '● Campaign storage unavailable';
