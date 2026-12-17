@@ -71,12 +71,20 @@ with sync_playwright() as pw:
         expect(field).to_have_value('')
         return got.value.json()
 
+    if not upgrade:
+        info = send('Can I break through now?')
+        assert 'ready for the Prism Trial' in info['narration']
+        assert info['state']['turn']==25 and not info['state'].get('prismOffer')
     current = send('Cultivate')
     assert not current['resolved'] and current['state']['stats']['energy'] == 8
     expect(gm).to_contain_text('ready for the Prism Trial')
     for line in ['Use Ember Thread', 'Use Still Breath', 'Use Still Breath']:
         current = send(line)
     assert current['state']['stats']['qi'] == 100 and current['state']['stats']['energy'] == 0
+    if not upgrade:
+        blocked = send('Break through?')
+        assert 'Rest to reach 4 energy' in blocked['narration']
+        assert blocked['state']==current['state']
     expect(actions.get_by_role('button', name='Rest', exact=True)).to_be_visible()
     expect(actions.get_by_role('button', name='Break through', exact=True)).to_have_count(0)
     page.get_by_role('button', name='Game menu', exact=True).click()

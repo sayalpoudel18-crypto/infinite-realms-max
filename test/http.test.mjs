@@ -1647,6 +1647,9 @@ test('training session charges the same drills and stops before a stage, low ene
   for(let i=0;i<3;i++) await dual.send('Train to the next stage');
   assert.deepEqual([dual.data.state.progression.level,dual.data.state.stats.qi,dual.data.state.stats.energy],[3,49,0]);
   const lowEnergy=structuredClone(dual.data.state);
+  const notReady=await dual.send('Can I break through now?');
+  assert.match(notReady.narration,/Finish the prism test first.*51 more Qi.*Rest to reach 4 energy/);
+  assert.deepEqual(notReady.state,lowEnergy);
   const lowAdvice=await dual.send('Ask Lin how many times do I need to cultivate');
   assert.match(lowAdvice.narration,/8 cultivation turns left.*Prism Trial.*out of training energy.*Finish the prism test first/s);
   assert.deepEqual(lowAdvice.state,lowEnergy);
@@ -1664,6 +1667,9 @@ test('training session charges the same drills and stops before a stage, low ene
   assert.equal(full.state.progression.level,3);
   assert.equal(full.state.stats.qi,100);
   assert.match(full.narration,/Prism Trial/);
+  const readiness=await dual.send('Ask Lin if I can break through now');
+  assert.match(readiness.narration,/ready for the Prism Trial/);
+  assert.deepEqual(readiness.state,full.state);
   const noMore=await dual.send('How much more training do I need?');
   assert.match(noMore.narration,/No more cultivation needed.*Prism Trial/s);
   assert.deepEqual(noMore.state,full.state);
