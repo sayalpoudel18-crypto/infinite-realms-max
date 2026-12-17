@@ -32,5 +32,9 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
     send('What can I see here?', 'A concrete landing', 2)
     expect(story).not_to_contain_text('Recruit Kade')
     send('Observe the tally marks', 'Tally marks in your handwriting', 3)
+    send('Go back?', 'Your previous stop was Tower Lobby', 3)
+    send('Go back', 'You arrive at Tower Lobby', 4)
+    page.reload()
+    send('Return to the last place', 'You arrive at Stairwell Landing', 5)
     assert not errors, errors
     print('iPhone WebKit: guest map, surroundings, travel, saved location and targeted investigation passed')

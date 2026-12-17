@@ -1942,6 +1942,7 @@ test('authored exploration describes the scene without time and does not swallow
   await send('Show me the map',/Tower Lobby.*Stairwell Landing.*Floor 2 Gate/s);
   await send('How do I get to the stairs?',/Go to Stairwell Landing/);
   await send('Journey to Floor 1',/already at.*Tower Lobby/);
+  await send('Go back',/haven’t left your starting place/);
   assert.deepEqual(data.state.clues,[]);
   await send('Observe the interface log',/Ninety-nine earlier attempts/,1);
   await send('Journey to the stairwell',/You arrive at.*Stairwell Landing/,1);
@@ -1951,6 +1952,22 @@ test('authored exploration describes the scene without time and does not swallow
   await send('Where am I?',/You’re at.*Stairwell Landing/);
   await send('Observe the tally marks',/Tally marks in your handwriting/,1);
   assert.equal(data.state.clues.length,2);
+  await send('Where was I before this?',/previous stop was.*Tower Lobby/);
+  await send('Go back?',/previous stop was.*Tower Lobby/);
+  assert.equal(data.state.location,'Stairwell Landing');
+  await send('Go back',/You arrive at.*Tower Lobby/,1);
+  data=await load();
+  await send('Return to the last place',/You arrive at.*Stairwell Landing/,1);
+  assert.equal(data.state.clues.length,2);
+
+  const {authored}=await import('../lib/authored.js');
+  const {startAdventure,resolveAdventure}=await import('../lib/adventure.js');
+  const old=startAdventure(authored.t);
+  old.state.location='stair';
+  old.state.turn=2;
+  old.state.timeline=[{turn:1,action:'investigate',location:'lobby'},{turn:2,action:'travel',location:'stair'}];
+  assert.match(resolveAdventure(authored.t,old,{text:'go back',type:'action',action:'travel'}).narration,/You arrive at.*Tower Lobby/);
+  assert.equal(old.state.location,'lobby');
 });
 
 test('root guidance distinguishes inborn grade, elemental techniques, and earned realms', async () => {
