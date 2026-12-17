@@ -1,4 +1,19 @@
-# Infinite Realms Max playtest v0.9.33
+# Infinite Realms Max playtest v0.9.34
+
+Staged candidate; not deployed. Includes the full v0.9.32 and v0.9.33 bundles below.
+
+- **Hollow Star:** Walking up to ask a follow-up keeps the right person in the conversation, even after reload. Lin remembers your Chamber Trial approach in the later inquiry. Rain Court waits for an actual decision before ending Chapter II.
+- **The Tower:** You can change your mind and show Kade the attempt log before the cull. After he sees it, putting it away won't undo what he knows.
+- **Custom and preset adventures:** Investigating the wrong object won't award evidence, future plans don't spend turns, and delivering evidence to your companion won't pick a finale.
+- **Phone and saves:** The game menu keeps keyboard focus inside and returns focus on close. Local notes preserve their formatting. If the browser can't save a note, the text stays available in that tab with a warning. Explicitly starting over after deletion doesn't bring back old notes.
+
+## Preview release checklist
+
+1. Verify that both preview hosting and the specific save database are on no-charge plans. Don't start or change a plan.
+2. Verify the immutable preview in a fresh guest session. Confirm the version and storage health, complete a typed story path, and check composer draft recovery.
+3. On the stable playtest alias, start a synthetic save on the currently served build, then verify that the same save reloads after moving the playtest alias. Record its previous deployment first so a failed check can be rolled back. Leave production aliases untouched.
+
+## Infinite Realms Max playtest v0.9.33
 
 Prepared for local QA; not a public release. This build includes the v0.9.32 draft-recovery, quoted-dialogue, and conditional-training fixes.
 
