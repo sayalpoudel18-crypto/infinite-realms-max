@@ -78,6 +78,22 @@ with sync_playwright() as pw:
         result=send(line)
     expect(gm).to_contain_text('knock twice',timeout=25000)
     assert result['state']['ending']['id']=='door'
+    if not upgrade:
+        original_title='The Hundredth Floor'
+        page.get_by_role('button',name='Replay as a separate game',exact=True).click(timeout=8000)
+        expect(page.locator('.story-title')).to_contain_text('(new run)')
+        expect(page.locator('.sub')).to_contain_text('Turn 0')
+        send('Read the interface log',True)
+        page.reload()
+        expect(page.locator('.story-title')).to_contain_text('(new run)')
+        expect(page.locator('.sub')).to_contain_text('Turn 1')
+        page.get_by_role('button',name='Worlds',exact=True).click()
+        page.get_by_role('button',name='Continue '+original_title,exact=True).click()
+        expect(gm).to_contain_text('The Door Marked Zero')
+        expect(gm).to_contain_text('knock twice')
+        page.get_by_role('button',name='Worlds',exact=True).click()
+        page.get_by_role('button',name='Continue '+original_title+' (new run)',exact=True).click()
+        expect(page.locator('.sub')).to_contain_text('Turn 1')
     assert not errors,errors
     ctx.close()
     browser.close()

@@ -478,10 +478,10 @@ async function play(id, resumeOnly = false) {
     game.deleted = false;
     game.data = result;
     if (game.pending) await submit(game, game.pending);
-    if (current === game && game.data && /^c-[a-f0-9]{32}$/.test(id)) {
+    if (current === game && game.data && /^(?:c|run)-[a-f0-9]{32}$/.test(id)) {
       // Keep only a local card ID in this tab’s history, never its secret
       // key or a public URL. Reloading may resume, but cannot start a save.
-      try { history.replaceState({customResumeId:id}, ''); } catch {}
+      try { history.replaceState({localResumeId:id}, ''); } catch {}
     }
   } catch (error) {
     if (game.resumeOnly) game.data = null;
@@ -610,6 +610,7 @@ function render() {
   }
   const {state: s, turns, director} = data;
   const a = s.stats;
+  const replay = s.ending && !s.cultivation && !data.launch;
   const evidence = discoveredEvidence(s);
   const share = publicWorldLink(w.serverId ?? w.id);
   const restoreFeedScroll=paintStory(game, `<div class="game"><section class="story"><div class="head">
@@ -618,6 +619,7 @@ function render() {
     <button type="button" class="btn menu-toggle" id="game-menu" aria-expanded="${game.menuOpen ? 'true' : 'false'}" aria-controls="game-tools">Game menu</button></div>
     <div id="feed" class="feed" role="log" aria-label="Story transcript" tabindex="0">${turns.map(t => `<div class="turn ${t.who === 'gm' ? 'gm' : 'you'}"><div class="who">${t.who === 'gm' ? 'Game Master' : 'You'}</div>${fmt(t.text)}</div>`).join('')}</div>
     ${data.launch && ['fire','dual','wood','restart'].includes(data.launch) ? `<div class="sug"><button type="button" class="btn pri" id="start-separate" ${busy || pending ? 'disabled' : ''}>${data.launch === 'wood' ? 'Start a separate Wood-root run' : data.launch === 'dual' ? 'Start a separate Fire and Water run' : data.launch === 'fire' ? 'Start a separate fire-root run' : 'Start a separate run'}</button></div>` : ''}
+    ${replay ? `<div class="sug"><button type="button" class="btn" id="replay-separate" ${busy || pending ? 'disabled' : ''}>Replay as a separate game</button><span class="muted">Your finished story stays saved.</span></div>` : ''}
     <div class="sug">${director.options.map(x => `<button class="pick" ${busy || pending ? 'disabled' : ''} data-v="${esc(x)}" aria-label="${esc(x)}">${esc(choiceLabel(x))}</button>`).join('')}</div>
     <div class="composer"><div class="composer-status">${message}${pending ? '<p class="muted pending-preview">Waiting for confirmation: '+esc(pending.message.slice(0,120))+(pending.message.length>120?'…':'')+'</p>' : ''}<p class="choice-notice muted" id="choice-notice" role="status"></p></div><textarea id="msg" aria-label="Your message" ${game.loading ? 'disabled' : ''} maxlength="2500" placeholder="What do you do or say?" autocomplete="off">${esc(game.draft)}</textarea>
     <div class="cbar"><button class="btn quick" data-v="Show me my stats" ${busy || pending ? 'disabled' : ''}>Stats</button>
@@ -678,6 +680,7 @@ function render() {
   bindArchive(w.id);
   $('back').onclick = goToWorlds;
   if ($('start-separate')) $('start-separate').onclick = () => launchSeparately(game, data.launch);
+  if ($('replay-separate')) $('replay-separate').onclick = () => launchSeparately(game, 'restart');
   const tools = $('game-tools');
   const openGameMenu = (open, restoreFocus = true) => {
     game.menuOpen = Boolean(open && narrowGame.matches);
@@ -922,7 +925,7 @@ async function send(game, quickMessage) {
 
 function goToWorlds() {
   const url = new URL(location.href);
-  if (url.searchParams.has('play') || history.state?.customResumeId) {
+  if (url.searchParams.has('play') || history.state?.localResumeId || history.state?.customResumeId) {
     url.searchParams.delete('play');
     try { history.replaceState(null, '', url); } catch {}
   }
@@ -932,9 +935,9 @@ narrowGame.addEventListener('change', () => { if (!narrowGame.matches && $('game
 $('worlds').onclick = goToWorlds;
 home();
 const guestId = publicWorldId(new URLSearchParams(location.search).get('play') ?? '');
-const customResume = history.state?.customResumeId;
-if (customDrafts.some(w=>w.id===customResume)) {
-  play(customResume, true);
+const localResume = history.state?.localResumeId ?? history.state?.customResumeId;
+if ([...customDrafts,...copies].some(w=>w.id===localResume)) {
+  play(localResume, true);
 } else if (guestId) {
   if (guestId.startsWith('p')) loadCatalog().then(() => {
     if (!current && allWorlds().some(w => w.id === guestId)) play(guestId);
