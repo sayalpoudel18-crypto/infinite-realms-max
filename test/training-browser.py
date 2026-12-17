@@ -55,6 +55,11 @@ with sync_playwright() as pw:
     if not upgrade:
         estimate=send('How many times do I have to cultivate?')
         assert '3 cultivation turns left' in estimate['narration'] and estimate['state']['turn']==0
+        skill=send('What does Ember Thread do?')
+        assert '12 Qi, 2 energy' in skill['narration'] and 'Ready now' in skill['narration']
+        assert skill['state']==estimate['state']
+        blocked=send('Can I use Steam Spiral?')
+        assert 'requires Fire and Water' in blocked['narration'] and blocked['state']==estimate['state']
         plan=send('Use Ember Thread after I rest')
         assert 'No action taken' in plan['narration'] and plan['state']['turn']==0
         assert not plan['state'].get('techniqueMastery')

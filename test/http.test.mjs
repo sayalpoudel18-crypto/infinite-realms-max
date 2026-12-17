@@ -750,7 +750,12 @@ test('techniques have real costs and locked or informational requests do not tic
   await apply('What’s my power level?');
   assert.match(current.narration,/Level 1 · Power 10/);
   await apply('Can I use Ember Thread?');
-  assert.match(current.narration,/Ember Thread.*12 Qi/s);
+  assert.match(current.narration,/Ember Thread.*12 Qi.*Ready now/s);
+  assert.doesNotMatch(current.narration,/Stillwater Veil/);
+  await apply('When can I use Steam Spiral?');
+  assert.match(current.narration,/Steam Spiral.*Unlocks at Qi Condensation.*22 Qi/s);
+  assert.equal(current.state.turn,0);
+  assert.deepEqual(current.state.stats,before);
   await apply('Use Steam Spiral');
   assert.match(current.narration,/unlocks at Qi Condensation/);
   assert.equal(current.state.turn,0);
@@ -764,6 +769,9 @@ test('techniques have real costs and locked or informational requests do not tic
   assert.equal(current.state.cultivation.shield,true);
   assert.equal(current.state.stats.qi,before.qi-22);
   const shieldTurn=current.state.turn;
+  await apply('Should I cast Stillwater Veil again?');
+  assert.match(current.narration,/shield is already up/);
+  assert.equal(current.state.turn,shieldTurn);
   await apply('Use Stillwater Veil');
   assert.equal(current.state.turn,shieldTurn);
   assert.deepEqual((await post('/api/campaign',identity)).data.state,current.state);
@@ -1848,6 +1856,13 @@ test('technique plans do not drain resources and mastery discounts persist witho
   }
   const profile=data.state.cultivation.techniques.find(t=>t.name==='Ember Thread');
   assert.deepEqual([profile.mastery,profile.qi,profile.energy],['Mastered',10,1]);
+  const mastered=structuredClone(data.state);
+  await send('What does Ember Thread cost?');
+  assert.match(data.narration,/10 Qi, 1 energy.*Mastered/);
+  assert.deepEqual(data.state,mastered);
+  await send('Can I use Steam Spiral?');
+  assert.match(data.narration,/Steam Spiral requires Fire and Water/);
+  assert.deepEqual(data.state,mastered);
 });
 
 test('all three trials are named correctly and Spirit Core stops spending turns at its cap', async () => {
