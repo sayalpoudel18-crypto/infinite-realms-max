@@ -34,9 +34,15 @@ with sync_playwright() as pw:
     for line in ['Inspect the pillar','Inspect the prism','Go to Sect Archive','Read folio seven',
                  'Go to Testing Plaza','Enter the Sealed Chamber','Inspect the chamber seal','Go to Testing Plaza',
                  'Tell Examiner Lin about the murder plan','Read Wen Ruo’s sealed letter','Go to Sect Archive',
-                 'Compare the night ledger','Go to Bell Tower','Ask Mei about the bell order','Go to Rain Court',
-                 'Make a deal with Sui to open the south gate']:
+                 'Compare the night ledger','Go to Bell Tower','Ask Mei about the bell order','Go to Rain Court']:
         send(line)
+    before=send('Read my journal aloud in Rain Court')['state']
+    assert before['chapterTwo']['ending'] is None
+    page.reload()
+    for line in ['Tell Sui about the south gate','Publish the evidence after I speak with Mei']:
+        result=send(line)
+        assert result['state']==before,line
+    send('Make a deal with Sui to open the south gate')
     send('Continue to Chapter III', shortcut=True)
     expect(gm).to_contain_text('Wayside Shelter')
     send('Ask Mei for the gate tally', shortcut=True)

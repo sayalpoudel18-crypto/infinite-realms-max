@@ -611,19 +611,30 @@ test('Hollow Star Chapter II has three endings, remembered promises and reloadab
     assert.match(current.narration,/Story so far/);
     assert.equal(current.state.turn,beforeEvidence);
     await send('Go to ' + route.location);
+    current=(await open(campaign)).data;
     const beforeChoice=current.state.turn;
+    const beforeDecision=structuredClone(current.state);
+    const unrelated=route.location==='Rain Court' ? [
+      'Read my journal aloud in Rain Court','Tell Sui about the south gate','Read the evidence to Sui in Rain Court',
+      'Publish the evidence after I speak with Mei',
+    ] : ['Give Lin a new lamp','Hand Wen the evidence for Lin','Hand the proof to Lin after I rest'];
+    for(const line of unrelated){
+      await send(line);
+      assert.deepEqual(current.state,beforeDecision,line);
+    }
     await send('What if I ' + route.text.toLowerCase() + '?');
     await send('Read the evidence');
     assert.equal(current.state.turn,beforeChoice);
     assert.equal(current.state.chapterTwo.ending,null);
-    await send(route.text);
+    const decision=route.location==='Testing Plaza' ? 'Hand the proof to Lin' : route.outer===3 ? 'Read the two ledgers aloud to everyone' : route.text;
+    await send(decision);
     assert.equal(current.state.chapterTwo.ending.title,route.title);
     assert.match(current.narration, /You remembered/);
     assert.equal(current.state.factions.find(f => f.name==='Outer Disciples').standing,route.outer);
     assert.equal(current.state.factions.find(f => f.name==='Inner Council').standing,route.council);
     const saved = (await open(campaign)).data;
     assert.equal(saved.state.chapterTwo.ending.title,route.title);
-    await send(route.text);
+    await send(decision);
     assert.equal(current.state.turn,saved.state.turn);
     assert.equal(current.state.stats.xp,saved.state.stats.xp);
   }
