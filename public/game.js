@@ -198,13 +198,13 @@ function storageWarning(message) {
   $('storage-status').textContent = message;
 }
 try {
-  const raw = localStorage.getItem('ir-v09');
+  const raw = readDevice('ir-v09');
   if (raw) {
     legacy = JSON.parse(raw);
     if (!legacy || typeof legacy !== 'object' || Array.isArray(legacy)) throw Error();
   }
 } catch {
-  storageWarning('The previous device save could not be read. Its original data is still stored under ir-v09.');
+  storageWarning('An older device save could not be read. This game did not change it.');
 }
 
 async function api(path, body, method = body ? 'POST' : 'GET') {
@@ -402,12 +402,15 @@ function home() {
 
 async function readKey(id, allowCreate) {
   const access = () => {
-    const previous = localStorage.getItem(keyName(id));
+    let previous;
+    try { previous = localStorage.getItem(keyName(id)); }
+    catch { throw Error('This browser couldn’t read your playthrough. Nothing was changed. Allow site storage, then retry loading.'); }
     if (previous !== null && !/^[a-f0-9]{64}$/.test(previous)) throw Error('The device campaign key is damaged. Restore it from a browser backup before continuing.');
     if (previous) return previous;
     if (!allowCreate) throw Error('This device is missing the key for that playthrough. Open the original transfer file again.');
     const key = hex(32);
-    localStorage.setItem(keyName(id), key);
+    try { localStorage.setItem(keyName(id), key); }
+    catch { throw Error('This browser couldn’t store a new playthrough. No new game was started. Allow site storage or free up space, then retry loading.'); }
     return key;
   };
   return navigator.locks ? navigator.locks.request(keyName(id), access) : access();
