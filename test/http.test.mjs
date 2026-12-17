@@ -1328,10 +1328,15 @@ test('Afterfall explains the living voice and either signal changes the payoff f
       assert.equal(current.state.turn,0);
       assert.match((await send('Listen to the recording of the voice')).narration,/copy the way a living person sounds/);
       assert.ok(current.director.options.includes(plan));
-      await send(plan+'?');
+      assert.match((await send(plan+'?')).narration,/Rook’s signals work without voices.*Tomas’s roll call/s);
       assert.equal(current.state.afterfallSignal,undefined);
+      assert.equal(current.state.turn,1);
       await send(plan);
       assert.equal(current.state.afterfallSignal,keyName);
+      assert.equal(current.state.turn,2);
+      current=(await open(campaign,'a')).data;
+      assert.match((await send('What signal did we practice?')).narration,
+        keyName==='hands' ? /closed fist.*stop/s : /cot numbers.*see his face/s);
       assert.equal(current.state.turn,2);
       await send(plan);
       assert.equal(current.state.turn,2);

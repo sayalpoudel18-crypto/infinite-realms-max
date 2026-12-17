@@ -45,10 +45,14 @@ with sync_playwright() as pw:
     page.reload()
     expect(page.locator('.sub')).to_contain_text('Turn 1',timeout=30000)
     assert 'said Father' in send('Ask him why')['narration']
+    comparison=send('Should we use hand signals or let Tomas call the roll?')
+    assert 'Tomas’s roll call' in comparison['narration'] and comparison['state']['turn']==1
     result=send('Practice Rook’s hand signals',True)
     assert result['state']['afterfallSignal']=='hands'
     page.reload()
     expect(gm).to_contain_text('two people still coming',timeout=25000)
+    reminder=send('What signal did we practice?')
+    assert 'closed fist' in reminder['narration'] and reminder['state']['turn']==2
     for line in ['Go to Sealed Gate','Examine the mud at the gate','Go to Ventilation Corridor',
                  'Inspect the vent grates','Go to Evacuation Shelter','Study the radio log',
                  'Go to Ventilation Corridor']:
