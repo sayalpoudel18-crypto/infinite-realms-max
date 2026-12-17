@@ -48,7 +48,10 @@ test('home, health and actual served browser modules', async () => {
   for (const path of ['/game.js', '/worlds.js']) assert.equal((await fetch(base + path)).status, 200);
   const health = await fetch(base + '/api/health');
   assert.equal(health.status, 200);
-  assert.equal((await health.json()).ai, 'deterministic');
+  const status = await health.json();
+  const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(status.ai, 'deterministic');
+  assert.equal(status.version, manifest.version);
   assert.equal((await fetch(base + '/unknown')).status, 404);
 });
 

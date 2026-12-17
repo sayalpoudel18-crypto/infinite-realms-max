@@ -1,3 +1,14 @@
+# Infinite Realms Max playtest v0.9.36
+
+Staged candidate; not deployed. Includes all earlier changes and supersedes v0.9.35 for the next preview.
+
+- **Endings are deliberate:** Asking about an ending, adding a question mark to its action, or saying you'll do it later no longer picks it in the shared adventure engine.
+- **Replay without losing the original:** Finished adventures can be replayed as separate runs. A second tab doesn't hide a replay created in the first, and deleting one run keeps the other.
+- **Pick up where you left off:** “Catch me up” gives your current location, latest clue and next lead. “What did I just find?” shows only the last clue. Neither advances the story or reveals undiscovered clues.
+- **Hollow Star and Orion:** Rest questions use your current HP and energy to preview recovery without spending a turn. HORIZON remembers whether you were talking about the voiceprint or timestamp after a reload.
+
+Preview release is gated on the no-charge hosting and storage checks below. No production alias changes.
+
 # Infinite Realms Max playtest v0.9.35
 
 Staged candidate; not deployed. Includes all earlier listed changes.
