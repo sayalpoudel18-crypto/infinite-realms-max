@@ -2084,6 +2084,7 @@ test('custom finales require the actual recipient or story target, not a single 
       'Send the evidence to the press', 'Front Page'],
     ['Horror', ['Burn my spare shirt', 'Seal my bag'],
       'Destroy the journal', 'The Bargain Broken'],
+    ['Slice of Life', [], null, 'A Fair Trade'],
   ]) {
     const custom={genre,setting:'Paper Moon',hero:'Kai',companion:'Tess'};
     const {data:preview}=await post('/api/adventures',custom);
@@ -2098,11 +2099,12 @@ test('custom finales require the actual recipient or story target, not a single 
     assert.equal(current.state.clues.length,4,genre);
     current=(await post('/api/campaign',{...identity,resumeOnly:true})).data;
     const before=structuredClone(current.state);
-    for(const message of unrelated){
+    const command=finish ?? current.director.options[0];
+    for(const message of [...unrelated,command+'?',command+' after I rest',command+' once we have talked']){
       await send(message);
       assert.deepEqual(current.state,before,message);
     }
-    await send(finish);
+    await send(command);
     assert.equal(current.state.ending?.title,ending,current.narration);
   }
 });

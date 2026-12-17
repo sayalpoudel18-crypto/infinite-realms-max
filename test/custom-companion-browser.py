@@ -61,6 +61,7 @@ with sync_playwright() as play, play.webkit.launch() as browser:
         expect(page.get_by_role('textbox', name='Your message')).to_be_enabled()
     expect(page.get_by_role('button', name='Take the proof to the authorities', exact=True)).to_be_visible()
     send(page, 'Give Tess the evidence', 'Choose how to end the story', 6)
+    send(page, 'Hand the ledger to the magistrate?', 'Choose how to end the story', 6)
     send(page, 'Hand the ledger to the magistrate', 'Justice by the Book', 7)
     page.reload()
     if not page.get_by_role('textbox', name='Your message').is_visible():
