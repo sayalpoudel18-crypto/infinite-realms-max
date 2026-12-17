@@ -43,14 +43,15 @@ with sync_playwright() as play, play.webkit.launch() as browser:
     send(page, 'Ask Tess what should we do next', 'Let’s go to Old Library', 1)
     send(page, 'Go to Old Library', 'You arrive at', 2)
 
-    page.reload()
-    play_button = page.get_by_role('button', name='Continue Paper Moon', exact=True)
-    if play_button.is_visible():
-        play_button.click()
-    elif not page.get_by_role('textbox', name='Your message').is_visible():
-        page.locator('#saved-view').click()
-        play_button.click()
+    draft = page.get_by_role('textbox', name='Your message')
+    draft.fill('Ask Tess about the next clue')
+    with page.expect_response(lambda r: r.url.endswith('/api/campaign') and r.request.method=='POST', timeout=9000) as resumed:
+        page.reload()
+    assert resumed.value.request.post_data_json['resumeOnly'] is True
+    assert '?' not in page.url, page.url
     expect(page.locator('.sub')).to_contain_text('Turn 2')
+    expect(draft).to_have_value('Ask Tess about the next clue')
+    play_button = page.get_by_role('button', name='Continue Paper Moon', exact=True)
     send(page, 'Ask her what my name is', 'You told me your name is Arin', 2)
     send(page, 'Ask Tess what should we do next', 'Study the scrolls in the Old Library', 2)
 
@@ -83,6 +84,7 @@ with sync_playwright() as play, play.webkit.launch() as browser:
     expect(page.locator('.gm').last).to_contain_text('The Next Moon')
     page.get_by_role('button',name='Worlds',exact=True).click()
     page.reload()
+    expect(draft).to_have_count(0)
     page.locator('#saved-view').click()
     expect(play_button).to_be_visible()
     play_button.click()

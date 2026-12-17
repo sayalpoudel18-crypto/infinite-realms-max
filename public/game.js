@@ -478,6 +478,11 @@ async function play(id, resumeOnly = false) {
     game.deleted = false;
     game.data = result;
     if (game.pending) await submit(game, game.pending);
+    if (current === game && game.data && /^c-[a-f0-9]{32}$/.test(id)) {
+      // Keep only a local card ID in this tab’s history, never its secret
+      // key or a public URL. Reloading may resume, but cannot start a save.
+      try { history.replaceState({customResumeId:id}, ''); } catch {}
+    }
   } catch (error) {
     if (game.resumeOnly) game.data = null;
     game.error = error.message || 'Could not load the campaign.';
@@ -916,14 +921,21 @@ async function send(game, quickMessage) {
 }
 
 function goToWorlds() {
-  if (new URLSearchParams(location.search).has('play')) history.replaceState(null, '', location.pathname);
+  const url = new URL(location.href);
+  if (url.searchParams.has('play') || history.state?.customResumeId) {
+    url.searchParams.delete('play');
+    try { history.replaceState(null, '', url); } catch {}
+  }
   home();
 }
 narrowGame.addEventListener('change', () => { if (!narrowGame.matches && $('game-tools')) current?.closeNarrowMenu?.(); });
 $('worlds').onclick = goToWorlds;
 home();
 const guestId = publicWorldId(new URLSearchParams(location.search).get('play') ?? '');
-if (guestId) {
+const customResume = history.state?.customResumeId;
+if (customDrafts.some(w=>w.id===customResume)) {
+  play(customResume, true);
+} else if (guestId) {
   if (guestId.startsWith('p')) loadCatalog().then(() => {
     if (!current && allWorlds().some(w => w.id === guestId)) play(guestId);
   });
