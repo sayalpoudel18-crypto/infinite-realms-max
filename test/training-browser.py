@@ -62,6 +62,9 @@ with sync_playwright() as pw:
         assert skill['state']==estimate['state']
         blocked=send('Can I use Steam Spiral?')
         assert 'requires Fire and Water' in blocked['narration'] and blocked['state']==estimate['state']
+        comparison=send('What’s the difference between Ember Thread and Steam Spiral?')
+        assert '12 Qi, 2 energy' in comparison['narration'] and 'Steam Spiral requires Fire and Water' in comparison['narration']
+        assert 'Still Breath' not in comparison['narration'] and comparison['state']==estimate['state']
         plan=send('Use Ember Thread after I rest')
         assert 'No action taken' in plan['narration'] and plan['state']['turn']==0
         assert not plan['state'].get('techniqueMastery')

@@ -1904,6 +1904,9 @@ test('technique plans do not drain resources and mastery discounts persist witho
   await send('Can I use Steam Spiral?');
   assert.match(data.narration,/Steam Spiral requires Fire and Water/);
   assert.deepEqual(data.state,mastered);
+  await send('Compare Ember Thread and Steam Spiral');
+  assert.match(data.narration,/10 Qi, 1 energy.*Mastered.*Steam Spiral requires Fire and Water/s);
+  assert.deepEqual(data.state,mastered);
 });
 
 test('all three trials are named correctly and Spirit Core stops spending turns at its cap', async () => {
@@ -2310,4 +2313,46 @@ test('rest questions predict capped recovery and never spend a turn', async () =
   assert.deepEqual(current.state,depleted);
   await send('Rest');
   assert.equal(current.state.stats.energy,depleted.stats.energy+24);
+});
+
+test('technique comparisons answer both named moves without casting either', async () => {
+  for (const world of ['h-fire','h-dual','h-wood']) {
+    const campaign=key();
+    const load=async()=>(await open(campaign,world)).data;
+    let current=await load();
+    const send=async message=>{
+      const r=await story(campaign,current.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return current=r.data;
+    };
+    const first=structuredClone(current.state);
+    await send('What’s the difference between Ember Thread and Steam Spiral?');
+    assert.deepEqual(current.state,first);
+    assert.doesNotMatch(current.narration,/Still Breath/);
+    assert.match(current.narration,/Ember Thread.*Steam Spiral/s);
+    if(world==='h-wood') assert.match(current.narration,/Ember Thread requires Fire.*Steam Spiral requires Fire and Water/s);
+    if(world==='h-fire') assert.match(current.narration,/12 Qi, 2 energy.*Steam Spiral requires Fire and Water/s);
+    if(world!=='h-dual') continue;
+    assert.match(current.narration,/Steam Spiral.*Unlocks at Qi Condensation/s);
+    for(const line of ['Inspect the pillar','Inspect the prism']) await send(line);
+    for(let i=0;i<12 && !(current.state.progression.level===3&&current.state.cultivation.next.ready);i++)
+      await send(current.state.stats.energy<4?'Rest':'Train to the next stage');
+    await send('Take the Prism Trial independently');
+    assert.equal(current.state.progression.level,4);
+    await send('How does Steam Spiral compare with Ember Thread?');
+    assert.match(current.narration,/Steam Spiral.*Cultivate first/s);
+    while(current.state.stats.qi<22 || current.state.stats.energy<6)
+      await send(current.state.stats.energy<6?'Rest':'Cultivate');
+    current=await load();
+    const ready=structuredClone(current.state);
+    await send('Ask Lin to compare Steam Spiral and Ember Thread');
+    assert.match(current.narration,/Steam Spiral.*22 Qi, 6 energy.*Ready now.*Ember Thread.*12 Qi, 2 energy.*Ready now/s);
+    assert.deepEqual(current.state,ready);
+    await send('Use Steam Spiral');
+    assert.equal(current.state.turn,ready.turn+1);
+    assert.equal(current.state.stats.qi,ready.stats.qi-22);
+    assert.equal(current.state.stats.energy,ready.stats.energy-6);
+    assert.equal(current.state.stats.xp,ready.stats.xp+3);
+    assert.equal(current.state.trainingShield,true);
+  }
 });
