@@ -1,3 +1,14 @@
+# Infinite Realms Max playtest v0.9.37
+
+Staged candidate; not deployed. Includes all earlier changes and supersedes v0.9.36 for the next preview.
+
+- **Know what you can do:** Ask whether you can break through or compare two techniques. Answers use your current requirements, root, and mastery. Questions don’t start trials, cast techniques, or spend turns.
+- **Talk through decisions:** Mei answers direct questions without acting on future plans. Pike explains the camera report before you sign. Afterfall’s survivors explain whether they’d stay or leave, and where the decision happens.
+- **Recover a guest link:** If the adventure library doesn’t load, retry the story from its link without starting another save.
+- **Keep your place:** Changing story font or text size on a phone keeps the passage you were reading.
+
+Preview release is gated on the no-charge hosting and storage checks below. No production alias changes.
+
 # Infinite Realms Max playtest v0.9.36
 
 Staged candidate; not deployed. Includes all earlier changes and supersedes v0.9.35 for the next preview.
