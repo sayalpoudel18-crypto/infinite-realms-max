@@ -1,4 +1,4 @@
-"""Mobile WebKit: create, play, and reload a custom story as an anonymous guest."""
+"""Mobile WebKit: create, play, and keep custom stories as an anonymous guest."""
 import os
 
 from playwright.sync_api import expect, sync_playwright
@@ -67,8 +67,30 @@ with sync_playwright() as play, play.webkit.launch() as browser:
         play_button.click()
     expect(page.locator('.gm').last).to_contain_text('Justice by the Book')
 
+    # The 25th custom world must not hide the oldest real campaign.
+    page.evaluate("""() => {
+        const key='irm-v1-customs', [old]=JSON.parse(localStorage.getItem(key));
+        const fillers=Array.from({length:23},(_,i)=>({...old,id:'c-'+(i+1).toString(16).padStart(32,'0'),title:'Filler '+i}));
+        localStorage.setItem(key,JSON.stringify([...fillers,old]));
+    }""")
+    page.get_by_role('button',name='Worlds',exact=True).click()
+    page.reload()
+    page.locator('#show-creator').click()
+    page.locator('#create-adventure select[name=genre]').select_option('Fantasy')
+    page.get_by_label('Setting',exact=True).fill('The Next Moon')
+    page.get_by_label('Hero',exact=True).fill('Nia')
+    page.get_by_role('button',name='Create adventure',exact=True).click()
+    expect(page.locator('.gm').last).to_contain_text('The Next Moon')
+    page.get_by_role('button',name='Worlds',exact=True).click()
+    page.reload()
+    page.locator('#saved-view').click()
+    expect(play_button).to_be_visible()
+    play_button.click()
+    expect(page.locator('.sub')).to_contain_text('Turn 7')
+    expect(page.locator('.gm').last).to_contain_text('Justice by the Book')
+
     guest = second.new_page()
     create(guest)
     send(guest, 'Ask Tess what my name is', 'You haven’t told me your name yet', 0)
     assert not errors, errors
-    print('iPhone WebKit: custom creation, companion advice, travel, reload, and independent guest memory passed')
+    print('iPhone WebKit: custom creation, companion advice, travel, reload, 25th-card retention, and guest isolation passed')

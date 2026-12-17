@@ -106,11 +106,14 @@ function downloadStory(game) {
   const a = document.createElement('a'); a.href = url; a.download = 'infinite-realms-' + game.w.id + '.txt';
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
+const customDraftKey = 'irm-v1-customs';
 let customDrafts = [];
-try {
-  const stored = JSON.parse(localStorage.getItem('irm-v1-customs') || '[]');
-  if (Array.isArray(stored)) customDrafts = stored.filter(x => /^c-[a-f0-9]{32}$/.test(x?.id ?? '') && Array.isArray(x.genres) && x.custom && typeof x.title === 'string').slice(0, 24);
-} catch {}
+function readCustomDrafts() {
+  const stored = JSON.parse(localStorage.getItem(customDraftKey) || '[]');
+  if (!Array.isArray(stored)) throw Error('The custom adventure list is unavailable.');
+  return stored.filter(x => /^c-[a-f0-9]{32}$/.test(x?.id ?? '') && Array.isArray(x.genres) && x.custom && typeof x.title === 'string');
+}
+try { customDrafts = readCustomDrafts(); } catch {}
 const expandedCopies = worlds.filter(w => /^[tnvas]$/.test(w.id)).map(w =>
   ({...w, id: w.id + '-full', title: w.title + ' (expanded)'}));
 let copies = [];
@@ -389,9 +392,21 @@ function home() {
       const custom = Object.fromEntries(new FormData(form));
       const {status, result} = await api('/api/adventures', custom);
       if (status !== 200) throw Error(result.error);
-      const drafts = [{...result, custom}, ...customDrafts.filter(w => w.id !== result.id)].slice(0, 24);
-      localStorage.setItem('irm-v1-customs', JSON.stringify(drafts));
-      customDrafts = drafts;
+      const keepAdventure = () => {
+        if (!form.isConnected) return false;
+        try {
+          // Merge with the latest list, not the copy from when this tab opened.
+          // A new card must never displace a playable older campaign.
+          const drafts = [{...result, custom}, ...readCustomDrafts().filter(w => w.id !== result.id)];
+          localStorage.setItem(customDraftKey, JSON.stringify(drafts));
+          customDrafts = drafts;
+          return true;
+        } catch {
+          throw Error('This browser couldn’t save the new adventure. Your other adventures were not changed.');
+        }
+      };
+      const stored = navigator.locks ? await navigator.locks.request(customDraftKey, keepAdventure) : keepAdventure();
+      if (!stored || !form.isConnected) return;
       creatorOpen = false;
       await play(result.id);
     } catch (error) {
