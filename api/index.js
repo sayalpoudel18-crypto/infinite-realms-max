@@ -51,7 +51,7 @@ function view(world, session) {
   const {state, revision, turns} = session;
   const story = state.storyModel === 'authored-v1' ? authored[world.id] : world;
   const options = story.custom || story.authored ? adventureOptions(story, state) : suggestions(story, state);
-  const label = story.authored ? story.locations[state.location].name : state.location;
+  const label = story.locations?.[state.location]?.name ?? state.location;
   const root=rootProfile(story,state);
   return {state: {...state, location: label, ...(root ? {spiritRoot:root,cultivation:cultivationProfile(story,state)} : {})}, revision, turns, director: {options, recommendedNext: options[0]}};
 

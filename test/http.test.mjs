@@ -2454,6 +2454,11 @@ test('every public preset reaches both of its own endings and keeps the choice a
         assert.equal(current.state.ending,undefined,title);
       }
       assert.equal(current.state.clues.length,4,title);
+      if (world==='p6' && ending==='a') {
+        assert.equal(current.director.options[0],'Go to Training Floor');
+        await send(current.director.options[0]);
+        assert.equal(current.state.ending,undefined);
+      }
       const choice=current.director.options[index], turn=current.state.turn;
       assert.ok(choice,title+': missing ending '+ending);
       const before=structuredClone(current.state);
@@ -2602,5 +2607,65 @@ test('Blackwood Manor lets Wynn weigh the journal without committing to either e
     await send(current.director.options[index]);
     assert.match(current.narration,tradeoff);
     assert.equal(current.state.ending.id,index===0?'a':'b');
+  }
+});
+
+test('Action adventures require an actual duel challenge; Iron Gate also requires the floor', async () => {
+  const custom = {genre:'Action',setting:'Copper Spire',hero:'Ari',companion:'Ren'};
+  const customWorld=(await post('/api/adventures',custom)).data.id;
+  for (const [world,choice] of [['p6','a'],['p6','b'],['p5','a'],[customWorld,'a']]) {
+    const identity={world,key:key(),...(world===customWorld?{custom}:{})};
+    let current=(await post('/api/campaign',identity)).data;
+    const send=async message=>{
+      const {status,data}=await post('/api/story',{...identity,message,requestId:requestId(),revision:current.revision});
+      assert.equal(status,200,message);
+      return current=data;
+    };
+    if(world==='p6'){
+      await send('Ask Dex about my rank');
+      assert.match(current.narration,/board decides/);
+      assert.equal(current.state.turn,0);
+    }
+    for(let i=0;i<8&&current.state.clues.length<4;i++) await send(current.director.options[0]);
+    assert.equal(current.state.clues.length,4);
+    current=(await post('/api/campaign',{...identity,resumeOnly:true})).data;
+    const duel=world==='p6'?'Challenge Guild Master Drake on the Training Floor':current.director.options[0];
+    const target=duel.replace(/^Challenge /,'').replace(/ on the Training Floor$/,'');
+    const turn=current.state.turn, location=current.state.location;
+    for(const probe of ['Challenge '+target+' to explain the ranking ledger','Should I challenge '+target+' to a duel?']){
+      await send(probe);
+      assert.equal(current.state.ending,undefined,probe);
+      assert.equal(current.state.turn,turn,probe);
+      assert.equal(current.state.location,location,probe);
+    }
+    if(world==='p6'){
+      assert.equal(current.state.location,'Vault');
+      assert.equal(current.director.options[0],'Go to Training Floor');
+      assert.ok(current.director.options.includes('File the results with the council'));
+      await send(duel);
+      assert.match(current.narration,/Training Floor/);
+      assert.equal(current.state.ending,undefined);
+      assert.equal(current.state.turn,turn);
+      assert.equal(current.state.location,location);
+      await send('Ask Dex whether the board rank is what I can really do');
+      assert.match(current.narration,/correct the record/);
+      assert.equal(current.state.turn,turn);
+      if(choice==='a'){
+        await send('Go to Training Floor');
+        assert.equal(current.state.location,'Training Floor');
+        const atFloor=current.state.turn;
+        await send('Challenge '+target+' to explain the ranking ledger');
+        assert.equal(current.state.ending,undefined);
+        assert.equal(current.state.turn,atFloor);
+        await send('Challenge '+target+' to a duel');
+        assert.match(current.narration,/witnessed the contest/);
+      } else {
+        await send('File the results with the council');
+        assert.match(current.narration,/corrected result is in the ledger/);
+      }
+    } else await send(duel);
+    assert.equal(current.state.ending?.id,choice,world);
+    const saved=(await post('/api/campaign',{...identity,resumeOnly:true})).data;
+    assert.deepEqual(saved.state.ending,current.state.ending);
   }
 });
