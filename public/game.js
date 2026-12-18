@@ -17,6 +17,7 @@ let legacy;
 let catalog;
 let catalogError = '';
 let guestPresetId = '';
+let presetResumeOnly = false;
 let browse = false;
 let savedOnly = false;
 let creatorOpen = false;
@@ -232,16 +233,17 @@ async function openGuestPreset() {
   const id = guestPresetId;
   if (!status || !retry || !id || retry.disabled) return;
   retry.disabled = true;
-  status.textContent = 'Opening your guest adventure…';
+  status.textContent = presetResumeOnly ? 'Reopening your saved adventure…' : 'Opening your guest adventure…';
   await loadCatalog();
   // A late response must not replace a different story the guest just chose.
   if (!status.isConnected || current || guestPresetId !== id) return;
   if (catalog && allWorlds().some(w => w.id === id)) {
-    await play(id);
+    await play(id, presetResumeOnly);
     return;
   }
-  status.textContent = catalog ? 'This guest adventure isn’t in the library. Retry this link, or pick another story below.'
-    : 'The adventure library couldn’t load. Retry this link, or pick another story below.';
+  const trouble = catalog ? 'This guest adventure isn’t in the library.' : 'The adventure library couldn’t load.';
+  status.textContent = trouble + (presetResumeOnly ? ' Retry opening your save, or pick another story below.'
+    : ' Retry this link, or pick another story below.');
   catalog = undefined;
   retry.disabled = false;
 }
@@ -302,8 +304,8 @@ function home() {
     <div class="discover-actions"><button class="btn" id="open-library">Search & discover</button><button class="btn" id="saved-view" aria-pressed="${savedOnly}">${myGames}</button>
     <button class="btn" id="show-restore" aria-expanded="${restoreOpen}">Open transferred save</button><button class="btn" id="show-roots" aria-expanded="${rootsOpen}">Choose a spirit root</button><button class="btn pri" id="show-creator" aria-expanded="${creatorOpen}">New game</button></div></section>
     ${guestPresetId ? `<section class="panel discovery" aria-labelledby="guest-preset-title"><h2 id="guest-preset-title">Guest adventure</h2>
-      <p id="guest-preset-status" role="status">Open the story from your guest link.</p>
-      <button class="btn" id="guest-preset-retry" type="button">Retry guest link</button></section>` : ''}
+      <p id="guest-preset-status" role="status">${presetResumeOnly ? 'Reopen the story on this device.' : 'Open the story from your guest link.'}</p>
+      <button class="btn" id="guest-preset-retry" type="button">${presetResumeOnly ? 'Retry saved adventure' : 'Retry guest link'}</button></section>` : ''}
     ${rootsOpen ? `<section class="panel discovery" id="root-options"><h2>Choose your cultivation path</h2>
       <p class="muted">Each path has its own save. Your other games stay where they are.</p>
       <button class="btn pri" type="button" data-root="h-dual">Fire and Water · Normal Grade</button>
@@ -501,7 +503,7 @@ async function readKey(id, allowCreate) {
     catch { throw Error('This browser couldn’t read your playthrough. Nothing was changed. Allow site storage, then retry loading.'); }
     if (previous !== null && !/^[a-f0-9]{64}$/.test(previous)) throw Error('The device campaign key is damaged. Restore it from a browser backup before continuing.');
     if (previous) return previous;
-    if (!allowCreate) throw Error('This device is missing the key for that playthrough. Open the original transfer file again.');
+    if (!allowCreate) throw Error('This device is missing the key for that playthrough. Nothing was restarted. If you have its transfer file, you can reopen it from Worlds.');
     const key = hex(32);
     try { localStorage.setItem(keyName(id), key); }
     catch { throw Error('This browser couldn’t store a new playthrough. No new game was started. Allow site storage or free up space, then retry loading.'); }
@@ -514,6 +516,7 @@ async function play(id, resumeOnly = false) {
   const w = allWorlds().find(w => w.id === id);
   if (!w) return;
   guestPresetId = '';
+  presetResumeOnly = false;
   let game = openWorlds.get(id);
   if (!game) {
     game = {w, draft: ''};
@@ -569,7 +572,7 @@ async function play(id, resumeOnly = false) {
     game.deleted = false;
     game.data = result;
     if (game.pending) await submit(game, game.pending);
-    if (current === game && game.data && /^(?:c|run)-[a-f0-9]{32}$/.test(id)) {
+    if (current === game && game.data && new URLSearchParams(location.search).get('play') !== id) {
       // Keep only a local card ID in this tab’s history, never its secret
       // key or a public URL. Reloading may resume, but cannot start a save.
       try { history.replaceState({localResumeId:id}, ''); } catch {}
@@ -1056,6 +1059,7 @@ async function send(game, quickMessage) {
 function goToWorlds() {
   const previousId=current?.w.id;
   guestPresetId = '';
+  presetResumeOnly = false;
   const url = new URL(location.href);
   if (url.searchParams.has('play') || history.state?.localResumeId || history.state?.customResumeId) {
     url.searchParams.delete('play');
@@ -1070,9 +1074,11 @@ narrowGame.addEventListener('change', () => { if (!narrowGame.matches && $('game
 $('worlds').onclick = goToWorlds;
 const guestId = publicWorldId(new URLSearchParams(location.search).get('play') ?? '');
 const localResume = history.state?.localResumeId ?? history.state?.customResumeId;
-guestPresetId = guestId.startsWith('p') ? guestId : '';
+const localPreset = publicWorldId(localResume ?? '');
+presetResumeOnly = localPreset.startsWith('p');
+guestPresetId = presetResumeOnly ? localPreset : guestId.startsWith('p') ? guestId : '';
 home();
-if ([...customDrafts,...copies].some(w=>w.id===localResume)) {
+if (allWorlds().some(w=>w.id===localResume)) {
   play(localResume, true);
 } else if (guestPresetId) {
   openGuestPreset();
