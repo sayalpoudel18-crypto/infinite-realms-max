@@ -36,6 +36,7 @@ with sync_playwright() as play, play.webkit.launch() as browser:
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
     create(page)
+    send(page, 'Tess, what should we do next?', 'Tess says', 0)
     send(page, 'Tell Tess my name is Arin', 'Arin. I’ll remember', 0)
     send(page, 'Search my bag in the Market Square', 'hasn’t uncovered a clue', 0)
     send(page, 'Search the stalls after I rest', 'haven’t followed that lead', 0)
@@ -53,13 +54,14 @@ with sync_playwright() as play, play.webkit.launch() as browser:
     expect(draft).to_have_value('Ask Tess about the next clue')
     play_button = page.get_by_role('button', name='Continue Paper Moon', exact=True)
     send(page, 'Ask her what my name is', 'You told me your name is Arin', 2)
-    send(page, 'Ask Tess what should we do next', 'Study the scrolls in the Old Library', 2)
+    send(page, 'What is next?', 'Tess says, “We’re in the right place. Try this: Study the scrolls in the Old Library', 2)
 
     for turn in range(3, 7):
         page.locator('.pick').first.click()
         expect(page.locator('.sub')).to_contain_text(f'Turn {turn}')
         expect(page.get_by_role('textbox', name='Your message')).to_be_enabled()
     expect(page.get_by_role('button', name='Take the proof to the authorities', exact=True)).to_be_visible()
+    send(page, 'Tess, what do you think?', 'take the proof to the authorities', 6)
     send(page, 'Give Tess the evidence', 'Choose how to end the story', 6)
     send(page, 'Hand the ledger to the magistrate?', 'Choose how to end the story', 6)
     send(page, 'Hand the ledger to the magistrate', 'Justice by the Book', 7)

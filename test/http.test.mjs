@@ -423,6 +423,8 @@ test('a custom companion follows the player and remembers private dialogue witho
     assert.equal(result.data.state.turn, turn+spend, message);
     current = result.data;
   };
+  await send('Tess, what should we do next?', /Tess says.*Search the stalls/);
+  await send('What should we do next?', /Tess says.*Search the stalls/);
   await send('Tell Tess my name is Arin', /Arin.*remember/);
   await send('Search the stalls in the Market Square', /Strange coins/, 1);
   await send('Ask Tess what should we do next', /Tess says.*Old Library/);
@@ -430,7 +432,7 @@ test('a custom companion follows the player and remembers private dialogue witho
   current = await open();
   await send('Look around', /Here: Tess/);
   await send('Ask her what my name is', /Tess.*name is Arin/);
-  await send('Ask Tess what should we do next', /Tess says.*Study the scrolls/);
+  await send('What is next?', /Tess says.*Study the scrolls/);
   const witnessMessage = current.director.options[0];
   await send(witnessMessage, /crest in the records/, 1);
   await send('Ask Tess what do you think', /Tess says.*witness/);
@@ -442,7 +444,8 @@ test('a custom companion follows the player and remembers private dialogue witho
   await send('Go to Watchtower', /arrive.*Watchtower/, 1);
   await send('Ask Tess what my name is', /name is Arin/);
   await send(current.director.options[0], /Proof in the watchtower/, 1);
-  await send('Ask Tess what do you think', /Tess says.*authorities/);
+  await send('Tess, what do you think?', /Tess says.*authorities/);
+  assert.equal(current.state.ending, undefined);
   const guest = await open({...identity,key:key()});
   assert.equal(guest.state.turn, 0);
   assert.equal(guest.state.characterMemory, undefined);
