@@ -60,7 +60,12 @@ with sync_playwright() as pw:
     expect(gm).to_contain_text('second keeper never signed in')
     page.reload()
     expect(gm).to_contain_text('second keeper never signed in')
-    send('Go to the South Gate', shortcut=True)
+    pending=send('Go to the South Gate', shortcut=True)['state']
+    for hypothetical in ['Seal the shared record after I rest', 'Post the shared record or seal it']:
+        not_yet=send(hypothetical)
+        assert 'Neither happens until you choose' in not_yet['narration']
+        assert not_yet['state']==pending
+    page.reload()
     result = send('Seal the shared record', shortcut=True)
     expect(gm).to_contain_text('Under Two Keys')
     assert result['state']['chapterThree']['path']=='bargain'

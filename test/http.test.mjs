@@ -975,7 +975,14 @@ test('Chapter III preserves the previous decision and offers six persistent path
     assert.equal(current.state.stats.xp,xp);
     await send('Go to the South Gate');
     const before=current.state.turn;
-    await send('Post the shared record?');
+    const decision=structuredClone(current.state);
+    for(const question of ['Post the shared record?', 'Seal the shared record after I rest',
+      'Post the shared record or seal it', 'Seal the shared record; then post it',
+      'Post what Sui said about the shared record']) {
+      await send(question);
+      assert.match(current.narration,/Neither happens until you choose/);
+      assert.deepEqual(current.state,decision,question);
+    }
     assert.equal(current.state.turn,before);
     assert.equal(current.state.chapterThree.ending,null);
     const factions=Object.fromEntries(current.state.factions.map(f=>[f.name,f.standing]));
