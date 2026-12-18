@@ -108,6 +108,28 @@ def test(browser, device):
 
     receiver=target.new_page()
     receiver.goto(OTHER)
+    if not UPGRADE:
+        # Closing the transfer screen while the server checks the save is a cancel,
+        # not permission to open that story after an unrelated navigation.
+        held=[]
+        receiver.route('**/api/campaign',lambda route: held.append(route))
+        reopen(receiver)
+        expect(receiver.locator('#restore-status')).to_contain_text('Opening save file')
+        for _ in range(100):
+            if held: break
+            receiver.wait_for_timeout(25)
+        assert len(held)==1 and held[0].request.post_data_json['resumeOnly']
+        receiver.get_by_role('button',name='Cancel transfer',exact=True).click()
+        expect(receiver.get_by_role('button',name='Open transferred save',exact=True)).to_be_focused()
+        expect(receiver.locator('#restore-campaign')).to_have_count(0)
+        with receiver.expect_response(lambda response: response.url.endswith('/api/campaign')) as checked:
+            held[0].continue_()
+        assert checked.value.ok
+        receiver.wait_for_timeout(400)  # Let the delayed success handler try to render.
+        assert len(held)==1, 'Cancelled transfer still tried to open the save'
+        assert receiver.evaluate("localStorage.getItem('irm-v1-extra-runs') === null")
+        expect(receiver.get_by_role('heading',name='Select a game')).to_be_visible()
+        receiver.unroute('**/api/campaign')
     reopen(receiver,True)
     expect(receiver.locator('.sub')).to_contain_text('Turn 1')
     expect(receiver.locator('.gm').last).to_contain_text('star-shaped fracture')

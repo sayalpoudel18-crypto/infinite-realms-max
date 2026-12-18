@@ -150,18 +150,23 @@ function downloadBackup(text) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
-async function restoreCampaign(payload) {
+async function restoreCampaign(payload, stillOpening) {
   if (payload.world.startsWith('p')) await loadCatalog();
+  if (!stillOpening()) return;
   const preflight = await api('/api/campaign', {...payload,resumeOnly:true});
+  if (!stillOpening()) return;
   if (preflight.status !== 200) throw Error(preflight.result.error || 'This saved campaign could not be found.');
   let w = allWorlds().find(x => x.id === payload.world);
   if (payload.world.startsWith('c-')) {
     const {status,result} = await api('/api/adventures', payload.custom);
+    if (!stillOpening()) return;
     if (status !== 200 || result.id !== payload.world) throw Error('The custom campaign details do not match this transfer file.');
     w = {...result,custom:payload.custom};
   }
   if (!w) throw Error('That world is unavailable on this preview.');
   const restoredId = await withRunCards(latest => {
+    // The lock can outlast the form. Don't change cards after a cancellation.
+    if (!stillOpening()) return;
     const existing = allWorlds().find(card=>(card.serverId ?? card.id)===payload.world &&
       (openWorlds.get(card.id)?.key ?? readDevice(keyName(card.id)))===payload.key);
     if (existing) return existing.id;
@@ -177,6 +182,7 @@ async function restoreCampaign(payload) {
       throw Error('This browser could not store the restored save. Existing saves were not changed.');
     }
   });
+  if (!restoredId || !stillOpening()) return;
   restoreOpen = false;
   await play(restoredId, true);
 }
@@ -305,7 +311,8 @@ function home() {
       <h2>Open an existing playthrough</h2><p class="muted">Use your encrypted file and passphrase. This opens the same online playthrough, not an independent copy. Private notes stay on the device where you wrote them.</p>
       <label>Encrypted save file <input type="file" name="backup" accept=".json,application/json" required></label>
       <label>File passphrase <input type="password" name="passphrase" minlength="10" maxlength="128" autocomplete="off" required></label>
-      <button class="btn pri" type="submit">Open playthrough</button><p id="restore-status" role="status"></p></form></section>` : ''}
+      <button class="btn pri" type="submit">Open playthrough</button>
+      <button class="btn" id="cancel-restore" type="button">Cancel transfer</button><p id="restore-status" role="status"></p></form></section>` : ''}
     ${creatorOpen ? `<section class="panel discovery">
     <form id="create-adventure"><h2>Custom adventure</h2><p class="muted">Choose the setting and the person at the center of the story.</p>
     <label>Genre <select name="genre" required>${(catalog?.genres || []).map(g => `<option>${esc(g)}</option>`).join('')}</select></label>
@@ -406,6 +413,11 @@ function home() {
     if (restoreOpen) $('restore-campaign').querySelector('input').focus();
     else $('show-restore').focus();
   };
+  if ($('cancel-restore')) $('cancel-restore').onclick = () => {
+    restoreOpen = false;
+    home();
+    $('show-restore').focus();
+  };
   if ($('restore-campaign')) $('restore-campaign').onsubmit = async event => {
     event.preventDefault();
     const form = event.currentTarget, button = form.querySelector('button'), status = $('restore-status');
@@ -416,7 +428,7 @@ function home() {
       if (!file || file.size > backupLimit) throw Error('Choose an Infinite Realms backup JSON file.');
       const data = await readBackup(await file.text(),form.elements.passphrase.value);
       form.elements.passphrase.value = '';
-      if (form.isConnected) await restoreCampaign(data);
+      if (form.isConnected) await restoreCampaign(data, () => form.isConnected);
     } catch (error) {
       status.textContent = error.message || 'The save could not be restored.';
       form.elements.passphrase.value = '';
