@@ -56,3 +56,5 @@ body{background:#10100f;color:var(--t);font-family:var(--serif)}
 .feed:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
 
 .choice-notice{margin:0 0 5px;font:12px var(--sans)}.choice-notice:empty{margin:0}
+
+.story-title h1{margin:0}.navigation-heading:focus-visible{outline:2px solid var(--gold);outline-offset:3px}

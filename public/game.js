@@ -294,7 +294,7 @@ function home() {
   };
   const myGames = savedOnly ? 'All adventures' : 'Your games';
   const heading = savedOnly ? 'Your games' : browse ? 'Adventure library' : 'Featured adventures';
-  $('app').innerHTML = `<div class="shell"><section class="hero"><span class="eyebrow">The adventure library</span><h1>${savedOnly ? 'Your games' : 'Select a game'}</h1>
+  $('app').innerHTML = `<div class="shell"><section class="hero"><span class="eyebrow">The adventure library</span><h1 id="library-heading" class="navigation-heading" tabindex="-1">${savedOnly ? 'Your games' : 'Select a game'}</h1>
     <p>${savedOnly ? 'Return to a story where you left off on this device.' : 'Pick a story. Tap a choice or type what you want to do. No sign-in needed.'}</p>
     <div class="discover-actions"><button class="btn" id="open-library">Search & discover</button><button class="btn" id="saved-view" aria-pressed="${savedOnly}">${myGames}</button>
     <button class="btn" id="show-restore" aria-expanded="${restoreOpen}">Open transferred save</button><button class="btn" id="show-roots" aria-expanded="${rootsOpen}">Choose a spirit root</button><button class="btn pri" id="show-creator" aria-expanded="${creatorOpen}">New game</button></div></section>
@@ -577,7 +577,11 @@ async function play(id, resumeOnly = false) {
   } finally {
     game.busy = false;
     game.loading = false;
-    if (current === game) render();
+    if (current === game) {
+      render();
+      // Don't pull focus back from a control the player reached while loading.
+      if (document.activeElement === document.body) $('story-heading')?.focus();
+    }
   }
 }
 
@@ -703,7 +707,7 @@ function render() {
   const message = error ? `<div class="error" role="alert">${esc(error)}</div>` : '';
   if (!data) {
     document.querySelector('header.top').inert = false;
-    $('app').innerHTML = `<div class="shell"><h1>${esc(w.title)}</h1>${message}${busy ? '<p role="status">Opening campaign…</p>' :
+    $('app').innerHTML = `<div class="shell"><h1 id="story-heading" class="navigation-heading" tabindex="-1">${esc(w.title)}</h1>${message}${busy ? '<p role="status">Opening campaign…</p>' :
       (game.deleted ? '<button id="start-after-delete" class="btn">Start a fresh playthrough</button>' : '<button id="reload" class="btn">Retry loading</button>')}${archive(w.id)}</div>`;
     bindArchive(w.id);
     if ($('reload')) $('reload').onclick = () => play(w.id);
@@ -725,7 +729,7 @@ function render() {
   const share = publicWorldLink(w.serverId ?? w.id);
   const restoreFeedScroll=paintStory(game, `<div class="game"><section class="story"><div class="head">
     <button id="back" class="btn" aria-label="Back to worlds">←</button>
-    <div class="story-title"><b>${esc(w.title)}</b><div class="sub">${esc(w.genre)} · ${esc(s.location)} · Turn ${s.turn}</div></div>
+    <div class="story-title"><h1 id="story-heading" class="navigation-heading" tabindex="-1"><b>${esc(w.title)}</b></h1><div class="sub">${esc(w.genre)} · ${esc(s.location)} · Turn ${s.turn}</div></div>
     <button type="button" class="btn menu-toggle" id="game-menu" aria-expanded="${game.menuOpen ? 'true' : 'false'}" aria-controls="game-tools">Game menu</button></div>
     <div id="feed" class="feed" role="log" aria-label="Story transcript" tabindex="0">${turns.map(t => `<div class="turn ${t.who === 'gm' ? 'gm' : 'you'}"><div class="who">${t.who === 'gm' ? 'Game Master' : 'You'}</div>${fmt(t.text)}</div>`).join('')}</div>
     ${data.launch && ['fire','dual','wood','restart'].includes(data.launch) ? `<div class="sug"><button type="button" class="btn pri" id="start-separate" ${busy || pending ? 'disabled' : ''}>${data.launch === 'wood' ? 'Start a separate Wood-root run' : data.launch === 'dual' ? 'Start a separate Fire and Water run' : data.launch === 'fire' ? 'Start a separate fire-root run' : 'Start a separate run'}</button></div>` : ''}
@@ -1041,6 +1045,7 @@ async function send(game, quickMessage) {
 }
 
 function goToWorlds() {
+  const previousId=current?.w.id;
   guestPresetId = '';
   const url = new URL(location.href);
   if (url.searchParams.has('play') || history.state?.localResumeId || history.state?.customResumeId) {
@@ -1048,6 +1053,9 @@ function goToWorlds() {
     try { history.replaceState(null, '', url); } catch {}
   }
   home();
+  const previousCard = previousId && [...$('app').querySelectorAll('button.play, button[data-root]')]
+    .find(button => (button.dataset.id ?? button.dataset.root) === previousId);
+  (previousCard || $('library-heading'))?.focus();
 }
 narrowGame.addEventListener('change', () => { if (!narrowGame.matches && $('game-tools')) current?.closeNarrowMenu?.(); });
 $('worlds').onclick = goToWorlds;
