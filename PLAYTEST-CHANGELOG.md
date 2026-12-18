@@ -1,3 +1,13 @@
+# Infinite Realms Max playtest v0.9.40
+
+Staged candidate; not deployed. Includes v0.9.39 and the changes below.
+
+- **Plan your next realm:** Ask how many turns or how much energy you need. The answer counts every remaining stage and the trial, not just the next stage.
+- **Talk through Orion's options:** Eun remembers whether you were weighing a course change or discussing the warning. She explains both routes without choosing one for you.
+- **Cancel a save transfer:** Cancel while the file is opening to stay on the adventure shelf. A late response won't open the story or add a card.
+
+Preview release is gated on the no-charge hosting and storage checks below. No production alias changes.
+
 # Infinite Realms Max playtest v0.9.39
 
 Staged candidate; not deployed. Includes v0.9.38 and the changes below.
