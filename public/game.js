@@ -313,7 +313,10 @@ function home() {
     <label>Companion (optional) <input name="companion" maxlength="30"></label>
     <label>Goal (optional) <input name="goal" maxlength="120"></label>
     <button class="btn pri" type="submit" ${catalog ? '' : 'disabled'}>Create adventure</button>
-    <p id="create-status" role="status">${esc(catalogError)}</p></form></section>` : ''}
+    <p id="create-status" role="status"></p></form></section>` : ''}
+    ${!catalog && catalogError && (browse || savedOnly || creatorOpen) ? `<section class="panel discovery">
+      <p id="library-retry-status" role="status">${savedOnly ? 'Some saved adventures may be hidden until the library loads. Your saved progress hasn’t changed.' : 'The full adventure library couldn’t load. You can still open the stories shown here.'}</p>
+      <button class="btn" id="library-retry" type="button">Retry adventure library</button></section>` : ''}
     ${browse || savedOnly ? `<div class="discover-tools">
       <label>Search <input id="filter" type="search" maxlength="120" placeholder="Title, genre, or story"></label>
       <label>Sort <select id="adventure-sort"><option value="">Featured</option><option value="az">Name A–Z</option><option value="saved">Saved first</option><option value="bookmarks">Bookmarks</option></select></label>
@@ -323,6 +326,21 @@ function home() {
     <h2 class="section-title">${heading}</h2><div class="grid" id="world-list"></div>
     <div class="browse-footer"><button class="btn" id="browse" aria-expanded="${browse}">${browse ? 'Show original worlds' : 'Browse and create adventures'}</button></div></div>`;
   if ($('guest-preset-retry')) $('guest-preset-retry').onclick = openGuestPreset;
+  if ($('library-retry')) $('library-retry').onclick = async event => {
+    const retry = event.currentTarget, status = $('library-retry-status'), previous = status.textContent;
+    retry.disabled = true;
+    status.textContent = 'Loading the adventure library…';
+    await loadCatalog();
+    if (!retry.isConnected || current) return;
+    if (!catalog) {
+      status.textContent = previous;
+      retry.disabled = false;
+      retry.focus();
+      return;
+    }
+    home();
+    ($('filter') || $('create-adventure')?.querySelector('select') || $('open-library')).focus();
+  };
   const filters = libraryFilters[savedOnly ? 'saved' : 'all'];
   const queryInput = $('filter'), genreSelect = $('genre-filter'), sortSelect = $('adventure-sort'), reset = $('clear-filters');
   if (queryInput) {
@@ -353,7 +371,7 @@ function home() {
     if (sort === 'saved') matches.sort((a,b) => Number(hasSave(b.id)) - Number(hasSave(a.id)));
     if (savedOnly) matches.sort((a,b) => Number(pins.includes(b.id)) - Number(pins.includes(a.id)));
     $('world-list').innerHTML = matches.length ? matches.map(card).join('') :
-      '<p class="empty">' + (savedOnly && !entries.length ? 'You haven’t started a story on this device yet.' : sort==='bookmarks' && !bookmarks.length ? 'No bookmarks yet. Tap the star on an adventure to save it here.' : 'No adventures match those filters.') + '</p>';
+      '<p class="empty">' + (savedOnly && !entries.length ? (!catalog && catalogError ? 'No saved adventures are visible right now.' : 'You haven’t started a story on this device yet.') : sort==='bookmarks' && !bookmarks.length ? 'No bookmarks yet. Tap the star on an adventure to save it here.' : 'No adventures match those filters.') + '</p>';
     for (const button of document.querySelectorAll('.play')) button.onclick = () => play(button.dataset.id);
     for (const button of document.querySelectorAll('.card-tool')) button.onclick = () => {
       const {deck: group, world: id} = button.dataset;

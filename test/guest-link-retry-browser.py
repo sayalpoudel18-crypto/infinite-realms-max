@@ -32,5 +32,21 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
     page.reload()
     expect(page.locator('.sub')).to_contain_text('Turn 1')
     assert len(calls)==2 and calls[0]['key']==calls[1]['key']
+    title=page.locator('.story-title b').inner_text()
+    page.get_by_role('button',name='Worlds',exact=True).click()
+    page.reload()
+    blocked=True
+    page.get_by_role('button',name='Your games',exact=True).click()
+    status=page.locator('#library-retry-status')
+    expect(status).to_contain_text('Some saved adventures may be hidden')
+    expect(page.get_by_text('You haven’t started a story on this device yet.')).to_have_count(0)
+    page.get_by_role('searchbox',name='Search').fill(title.split()[0])
+    blocked=False
+    page.get_by_role('button',name='Retry adventure library').click()
+    expect(page.get_by_role('searchbox',name='Search')).to_have_value(title.split()[0])
+    expect(status).to_have_count(0)
+    page.get_by_role('button',name='Continue '+title,exact=True).click()
+    expect(page.locator('.sub')).to_contain_text('Turn 1')
+    assert len(calls)==3 and calls[2]['key']==calls[0]['key']
     guest.close()
-    print('iPhone WebKit: linked preset catalog retry opens the selected story, and reload resumes the same save')
+    print('iPhone WebKit: guest and saved-library retries preserve the original preset progress')
