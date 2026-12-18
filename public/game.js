@@ -104,8 +104,11 @@ function downloadStory(game) {
     'Realm: '+s.progression.realm, ...(root ? ['Confirmed root: '+root] : []),
     'Objective: '+objective, 'Discovered clues:\n'+(evidence.length ? evidence.map(e=>'• '+String(e)).join('\n') : 'None yet.'),
     'Recent transcript (up to 40 messages; not the full story):\n\n'+transcript].join('\n\n');
+  downloadText(text, 'infinite-realms-' + game.w.id + '.txt');
+}
+function downloadText(text, filename) {
   const url = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
-  const a = document.createElement('a'); a.href = url; a.download = 'infinite-realms-' + game.w.id + '.txt';
+  const a = document.createElement('a'); a.href = url; a.download = filename;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 const customDraftKey = 'irm-v1-customs';
@@ -774,6 +777,7 @@ function render() {
     <details class="panel" data-panel="notes"${game.panels?.notes ? ' open' : ''}><summary>Private notes</summary>
       <label class="muted" for="my-notes">Saved on this device. Never sent to the game.</label>
       <textarea id="my-notes" maxlength="8000" aria-describedby="notes-status"></textarea>
+      <button type="button" id="notes-download" class="btn" disabled>Download private notes</button>
       <p class="muted" id="notes-status" role="status"></p>
     </details><details class="panel" data-panel="reading"${game.panels?.reading ? ' open' : ''}><summary>Reading settings</summary>
       <label for="reading-size">Story text size</label><select id="reading-size"><option value="regular">Regular</option><option value="large">Large</option></select>
@@ -831,20 +835,24 @@ function render() {
   for (const panel of document.querySelectorAll('[data-panel]')) panel.ontoggle = () => {
     game.panels ||= {}; game.panels[panel.dataset.panel] = panel.open;
   };
-  const notes = $('my-notes'), notesStatus = $('notes-status');
-  const warnUnsaved = () => {
+  const notes = $('my-notes'), notesStatus = $('notes-status'), notesDownload = $('notes-download');
+  const updateNotes = () => {
+    notesDownload.disabled = !notes.value;
     notesStatus.textContent = game.unsavedNote === undefined ? '' :
-      'This note could not be saved. Copy it before closing or reloading this tab.';
+      'This note could not be saved. Download or copy it before closing or reloading this tab.';
   };
   // Assign as a value, not HTML: textarea parsing strips the first newline.
   notes.value = game.unsavedNote ?? readDevice(notesKey(w.id));
-  warnUnsaved();
+  updateNotes();
+  notesDownload.onclick = () => {
+    if (notes.value) downloadText(notes.value, 'infinite-realms-private-notes.txt');
+  };
   notes.oninput = () => {
     try {
       localStorage.setItem(notesKey(w.id), notes.value);
       delete game.unsavedNote;
     } catch { game.unsavedNote = notes.value; }
-    warnUnsaved();
+    updateNotes();
   };
   $('story-export').onclick = () => downloadStory(game);
   $('delete-playthrough').onsubmit = async event => {
