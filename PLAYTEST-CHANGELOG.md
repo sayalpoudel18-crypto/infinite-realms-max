@@ -1,3 +1,13 @@
+# Infinite Realms Max playtest v0.9.39
+
+Staged candidate; not deployed. Includes v0.9.38 and the changes below.
+
+- **Custom companions follow the conversation:** “Tess, what should we do next?” gives a useful answer. Short follow-ups stay with Tess after reload and don’t spend a turn.
+- **Keep both message drafts:** If another tab advances the scene while you send, the rejected message stays recoverable even after reload, without replacing the text you’re writing now.
+- **Choose when to trust Kade:** Planning to show the Tower log later no longer shows it immediately. The log stays private until you actually share it.
+
+Preview release is gated on the no-charge hosting and storage checks below. No production alias changes.
+
 # Infinite Realms Max playtest v0.9.38
 
 Staged candidate; not deployed. Includes all earlier changes and supersedes v0.9.37 for the next preview.
