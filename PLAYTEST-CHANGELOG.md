@@ -1,3 +1,14 @@
+# Infinite Realms Max playtest v0.9.41
+
+Staged candidate; not deployed. Includes v0.9.40 and the changes below.
+
+- **Spar with the training effigy:** Ask how it works without spending a turn, then choose to spar at the Testing Plaza.
+- **Unravel the missing duet at Maple Academy:** Mina offers different advice as you uncover the letters. A private apology and a public correction carry different costs.
+- **Find your place when moving between screens:** Focus follows the story heading or the selected adventure card, without interrupting reading when a reply arrives.
+- **Guest regression coverage:** All 14 presets now have both endings checked with isolated saves and tests that distinguish questions and plans from actions.
+
+Preview release is gated on the no-charge hosting and storage checks below. No production alias changes.
+
 # Infinite Realms Max playtest v0.9.40
 
 Staged candidate; not deployed. Includes v0.9.39 and the changes below.
