@@ -24,6 +24,16 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
                 expect(page.get_by_role('button', name='Send', exact=True)).to_be_enabled()
                 return saved.value.json()['state']
 
+            if world=='p1':
+                expect(page.locator('.gm').last).to_contain_text('second piano stool')
+                page.get_by_role('button',name='Ask Mina about the letters',exact=True).click()
+                expect(page.locator('.gm').last).to_contain_text('my duet partner stopped coming',ignore_case=True)
+                page.reload()
+                expect(page.locator('.sub')).to_contain_text('Turn 0')
+                page.get_by_role('textbox',name='Your message').fill('Ask her why')
+                page.get_by_role('button',name='Send',exact=True).click()
+                expect(page.locator('.gm').last).to_contain_text('I don’t want a grand confession')
+                expect(page.locator('.sub')).to_contain_text('Turn 0')
             for _ in range(8):
                 if len(current['clues']) == 4:
                     break

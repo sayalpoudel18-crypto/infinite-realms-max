@@ -2472,3 +2472,35 @@ test('every public preset reaches both of its own endings and keeps the choice a
     assert.notEqual(outcomes[0],outcomes[1],title);
   }
 });
+
+
+test('Maple Academy gives Mina a stake in the letters and counts two different costs', async () => {
+  for (const [index,line] of [[0,/rehearsal tomorrow.*rumors/s],[1,/correction on the music-room door/]]) {
+    const identity={world:'p1',key:key()};
+    let current=(await post('/api/campaign',identity)).data;
+    assert.match(current.turns[0].text,/second piano stool/);
+    const send=async message=>{
+      const result=await post('/api/story',{...identity,revision:current.revision,requestId:requestId(),message});
+      assert.equal(result.status,200,message);
+      return current=result.data;
+    };
+    await send('Ask Mina about the letters');
+    assert.match(current.narration,/my duet partner stopped coming/i);
+    assert.doesNotMatch(current.narration,/locker|wrote the letters/);
+    assert.equal(current.state.turn,0);
+    current=(await post('/api/campaign',{...identity,resumeOnly:true})).data;
+    await send('Ask her why');
+    assert.match(current.narration,/I don’t want a grand confession/);
+    assert.equal(current.state.turn,0);
+    for(let i=0;i<8&&current.state.clues.length<4;i++) await send(current.director.options[0]);
+    assert.equal(current.state.clues.length,4);
+    current=(await post('/api/campaign',{...identity,resumeOnly:true})).data;
+    const existingTurn=current.state.turn;
+    await send('Ask Mina about the letters');
+    assert.match(current.narration,/leave the private lines out/);
+    assert.equal(current.state.turn,existingTurn);
+    assert.equal(current.state.ending,undefined);
+    await send(current.director.options[index]);
+    assert.match(current.narration,line);
+  }
+});
