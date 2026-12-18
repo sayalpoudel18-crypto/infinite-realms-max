@@ -1,3 +1,14 @@
+# Infinite Realms Max playtest v0.9.38
+
+Staged candidate; not deployed. Includes all earlier changes and supersedes v0.9.37 for the next preview.
+
+- **Chapter III waits for your choice:** “Seal the shared record after I rest” and mixed or compound choices no longer pick an ending. Choose to post or seal the record with a separate action at the South Gate.
+- **Find your way in Hollow Star:** Ask for the map or directions. You can see the chamber on the map only after you discover it. Asking never moves you or costs a turn.
+- **Pick up your conversation:** Odile remembers whether you were discussing the seal or her testimony, including after a reload.
+- **Retry your saved-games shelf:** A library outage no longer makes a saved story look deleted. Retry keeps your search and resumes the same save.
+
+Preview release is gated on the no-charge hosting and storage checks below. No production alias changes.
+
 # Infinite Realms Max playtest v0.9.37
 
 Staged candidate; not deployed. Includes all earlier changes and supersedes v0.9.36 for the next preview.
