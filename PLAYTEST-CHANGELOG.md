@@ -1,3 +1,13 @@
+# Infinite Realms Max playtest v0.9.42
+
+Staged candidate; not deployed. Includes v0.9.41 and the changes below.
+
+- **The House Below:** Wynn recognizes a whistle from the past. Ask about it without spending a turn. Keeping the journal as proof and burning it to break the bargain now leave different consequences.
+- **Hollow Star:** After you warn Wen about the signed order, the action list points you back to Lin instead of sending you to warn Wen again.
+- **Private notes:** Download the text you see, even when the browser can't save it. The regular story journal still excludes your private notes.
+
+Preview release is gated on the no-charge hosting and storage checks below. No production alias changes.
+
 # Infinite Realms Max playtest v0.9.41
 
 Staged candidate; not deployed. Includes v0.9.40 and the changes below.
