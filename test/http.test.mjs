@@ -2429,3 +2429,46 @@ test('Hollow Star directions reveal the chamber only after reading folio seven',
   assert.match(current.narration,/folded requisition/);
   assert.equal(current.state.clues.length,chamber.clues.length+1);
 });
+
+test('every public preset reaches both of its own endings and keeps the choice after reload', async () => {
+  const response=await fetch(base+'/api/adventures');
+  assert.equal(response.status,200);
+  const {worlds}=await response.json();
+  assert.equal(worlds.length,14);
+  for (const {id:world,title} of worlds) {
+    const outcomes=[];
+    for (const [index,ending] of ['a','b'].entries()) {
+      const identity={world,key:key()};
+      let current=(await post('/api/campaign',identity)).data;
+      const send=async message=>{
+        const result=await post('/api/story',{...identity,revision:current.revision,requestId:requestId(),message});
+        assert.equal(result.status,200,title+': '+message);
+        return current=result.data;
+      };
+      assert.equal(current.state.turn,0,title);
+      for(let i=0;i<10&&current.state.clues.length<4;i++){
+        const previous=current.state.turn;
+        const action=current.director.options[0];
+        await send(action);
+        assert.equal(current.state.turn,previous+1,title+': '+action+' → '+current.narration);
+        assert.equal(current.state.ending,undefined,title);
+      }
+      assert.equal(current.state.clues.length,4,title);
+      const choice=current.director.options[index], turn=current.state.turn;
+      assert.ok(choice,title+': missing ending '+ending);
+      const before=structuredClone(current.state);
+      for (const probe of [choice+'?',choice+' after I rest']) {
+        await send(probe);
+        assert.deepEqual(current.state,before,title+': '+probe+' changed progress');
+      }
+      await send(choice);
+      assert.equal(current.state.ending?.id,ending,title+': '+choice+' → '+current.narration);
+      assert.equal(current.state.turn,turn+1,title);
+      const saved=await post('/api/campaign',{...identity,resumeOnly:true});
+      assert.equal(saved.status,200,title);
+      assert.deepEqual(saved.data.state.ending,current.state.ending,title);
+      outcomes.push(saved.data.state.ending.title);
+    }
+    assert.notEqual(outcomes[0],outcomes[1],title);
+  }
+});
