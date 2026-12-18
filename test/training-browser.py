@@ -57,6 +57,9 @@ with sync_playwright() as pw:
         assert 'already full' in fresh['narration'] and fresh['state']['turn']==0
         estimate=send('How many times do I have to cultivate?')
         assert '3 cultivation turns left' in estimate['narration'] and estimate['state']['turn']==0
+        realm=send('Ask Lin how much energy do I need to reach the next realm?')
+        assert all(part in realm['narration'] for part in ('23 cultivation turns', 'Qi Condensation', '96 energy', 'Prism Trial'))
+        assert realm['state']==estimate['state']
         skill=send('What does Ember Thread do?')
         assert '12 Qi, 2 energy' in skill['narration'] and 'Ready now' in skill['narration']
         assert skill['state']==estimate['state']
@@ -94,6 +97,9 @@ with sync_playwright() as pw:
     expect(actions.get_by_role('button',name='Break through',exact=True)).to_be_visible()
     send(button=actions.get_by_role('button',name='Break through',exact=True))
     expect(actions.get_by_role('button',name='Take the Prism Trial with Lin',exact=True)).to_be_visible()
+    if not upgrade:
+        result=send(button=actions.get_by_role('button',name='Take the Prism Trial with Lin',exact=True))
+        assert result['state']['progression']['level']==4 and result['state']['stats']['energy']==4
     assert not errors,errors
     print('iPhone WebKit: training session preserves costs and stops at the explicit trial',flush=True)
     ctx.close()

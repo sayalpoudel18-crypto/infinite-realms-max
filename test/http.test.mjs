@@ -1661,6 +1661,10 @@ test('training session charges the same drills and stops before a stage, low ene
     const advice=await burst.send('How many times do I have to cultivate?');
     assert.match(advice.narration,/3 cultivation turns left/);
     assert.deepEqual(advice.state,beforeAdvice);
+    const realm=await burst.send('How many turns to reach the next realm?');
+    const turns={'h':29,'h-fire':23,'h-wood':29,'h-dual':33}[world];
+    assert.match(realm.narration,new RegExp(turns+' cultivation turns left.*Qi Condensation.*'+(turns*4+4)+' energy.*Prism Trial','s'));
+    assert.deepEqual(realm.state,beforeAdvice);
     const revision=burst.data.revision,id=requestId();
     const first=await burst.send('Train to the next stage',id);
     assert.match(first.narration,/train for 3 turns/);
