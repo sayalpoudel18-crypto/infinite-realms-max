@@ -1,5 +1,6 @@
 """Regression: mobile typed text clears on send, not on quick actions or retry."""
 import os
+import secrets
 from urllib.parse import urlsplit, unquote
 from playwright.sync_api import expect, sync_playwright
 
@@ -78,13 +79,33 @@ with sync_playwright() as pw:
     button('Send').click()
     expect(page.locator('.pending-preview')).to_contain_text('Draft that was rejected')
     field.fill('New draft')
-    held[0].fulfill(status=400,json={'error':'Synthetic rejected message.'})
+    # Another tab writes at the held request's revision. The original request must
+    # be rejected as stale rather than applying a second action to the newer scene.
+    stale=held[0].request.post_data_json
+    other=ctx.new_page()
+    advanced=other.request.post(base+'/api/story',data={**stale,'requestId':secrets.token_hex(16),'message':'Cultivate'})
+    assert advanced.ok
+    with page.expect_response(lambda r:r.url.endswith('/api/story')) as conflict:
+        held[0].continue_()
+    assert conflict.value.status==409
+    other.close()
     expect(button('Restore unsent text (1)')).to_be_visible()
+    page.reload()
+    expect(field).to_have_value('New draft')
+    expect(button('Restore unsent text (1)')).to_be_visible()
+    page.goto(base+'/?play=h-fire')
+    expect(field).to_have_value('')
+    expect(button('Restore unsent text (1)')).to_have_count(0)
+    page.goto(base+'/?play=h')
+    expect(field).to_have_value('New draft')
     button('Restore unsent text (1)').click()
     expect(field).to_have_value('New draft')
     button('Clear message').click()
     button('Restore unsent text (1)').click()
     expect(field).to_have_value('Draft that was rejected')
+    page.reload()
+    expect(field).to_have_value('Draft that was rejected')
+    expect(button('Restore unsent text (1)')).to_have_count(0)
     assert not errors,errors
     ctx.close()
     browser.close()

@@ -9,6 +9,7 @@ const fmt = text => esc(text).replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
 const hex = length => Array.from(crypto.getRandomValues(new Uint8Array(length)), b => b.toString(16).padStart(2, '0')).join('');
 const keyName = id => 'irm-v1-key-' + id;
 const draftName = id => 'irm-v1-draft-' + id;
+const rejectedName = id => 'irm-v1-rejected-' + id;
 const pendingName = id => 'irm-v1-pending-' + id;
 const openWorlds = new Map();
 let current;
@@ -523,6 +524,17 @@ async function play(id, resumeOnly = false) {
         }
       } catch { /* A blocked or damaged tab store should not prevent play. */ }
     }
+    if (!game.rejected) {
+      game.rejected = [];
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(rejectedName(id)));
+        if (saved?.key === game.key && Array.isArray(saved.messages)) {
+          game.rejected = saved.messages.filter(message => typeof message === 'string' && message.trim());
+        } else if (saved) {
+          sessionStorage.removeItem(rejectedName(id));
+        }
+      } catch { /* A blocked or damaged tab store should not prevent play. */ }
+    }
     if (!game.pending) {
       try {
         const stored = JSON.parse(sessionStorage.getItem(pendingName(id)));
@@ -534,7 +546,7 @@ async function play(id, resumeOnly = false) {
     }
     const {status, result} = await api('/api/campaign', {world: w.serverId ?? id, key: game.key, custom: w.custom, resumeOnly:game.resumeOnly});
     if (status !== 200) {
-      if (status === 410 && result.deleted) { game.deleted = true; game.data = null; setDraft(game, ''); remember(game,null); }
+      if (status === 410 && result.deleted) { game.deleted = true; game.data = null; setDraft(game, ''); setRejected(game, []); remember(game,null); }
       if (status === 404 && game.resumeOnly)
         throw Error('Could not find that saved playthrough. Nothing was restarted. Check that you are on the right game link and retry.');
       throw Error(result.error);
@@ -661,6 +673,17 @@ function setDraft(game, value) {
   if (field && field.value !== value) field.value = value;
 }
 
+function setRejected(game, messages) {
+  game.rejected = messages;
+  if (!game.key) return;
+  try {
+    if (messages.length) sessionStorage.setItem(rejectedName(game.w.id), JSON.stringify({key:game.key, messages}));
+    else sessionStorage.removeItem(rejectedName(game.w.id));
+  } catch {
+    if (messages.length) storageWarning('This browser couldn’t keep unsent text after reload. Keep this tab open to recover it.');
+  }
+}
+
 function render() {
   const game = current;
   if (!game) return;
@@ -679,7 +702,7 @@ function render() {
         localStorage.removeItem(keyName(w.id));
       } catch { storageWarning('Could not clear the old playthrough on this device.'); return; }
       delete game.unsavedNote;
-      setDraft(game, ''); game.key = null; game.resumeOnly = false; game.deleted = false; game.rejected = []; play(w.id);
+      setDraft(game, ''); setRejected(game, []); game.key = null; game.resumeOnly = false; game.deleted = false; play(w.id);
     };
     return;
   }
@@ -829,6 +852,7 @@ function render() {
       }
       if (code!==200 || !result.deleted) throw Error(result.error || 'Deletion could not be confirmed.');
       setDraft(game, '');
+      setRejected(game, []);
       openWorlds.delete(w.id);
       let localFailure=false;
       try {
@@ -906,7 +930,8 @@ function render() {
     if (field.value.trim()) {
       game.error = 'Clear or send your current draft before restoring unsent text.';
     } else {
-      setDraft(game, game.rejected.shift());
+      setDraft(game, game.rejected[0]);
+      setRejected(game, game.rejected.slice(1));
       game.error = '';
     }
     render();
@@ -964,6 +989,7 @@ async function submit(game, request) {
       game.data = null;
       game.error = result.error;
       setDraft(game, '');
+      setRejected(game, []);
       remember(game,null);
       return;
     }
@@ -972,7 +998,7 @@ async function submit(game, request) {
       if (request.fromComposer !== false) {
         const currentDraft = composerField(game)?.value ?? game.draft;
         if (!currentDraft && !game.composing) setDraft(game, request.message);
-        else if (currentDraft !== request.message) (game.rejected ??= []).push(request.message);
+        else if (currentDraft !== request.message) setRejected(game, [...(game.rejected ?? []), request.message]);
       }
       remember(game, null);
     }
