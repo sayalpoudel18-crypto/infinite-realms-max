@@ -2541,3 +2541,35 @@ test('Hollow Star effigy practice is local, explicit, and honors the Water shiel
     assert.equal(current.state.stats.xp,shielded.stats.xp);
   }
 });
+
+test('the signed-order choices stop suggesting a warning that Wen already heard', async () => {
+  const campaign = key();
+  await open(campaign);
+  let revision = 0;
+  async function send(message) {
+    const {data,status} = await story(campaign, revision, message);
+    assert.equal(status, 200, message);
+    revision = data.revision;
+    return data;
+  }
+  for (const message of ['Inspect the pillar','Inspect the prism','Go to the Sect Archive','Read folio seven',
+    'Go to the Testing Plaza','Enter the Sealed Chamber','Inspect the chamber seal']) await send(message);
+  const archive = 'Go to Sect Archive', plaza = 'Go to Azure Sect — Testing Plaza';
+  const warning = 'Warn Wen Ruo about the signed order', report = 'Tell Examiner Lin about the murder plan';
+  const detour = (await open(campaign)).data;
+  assert.ok(detour.director.options.includes(archive));
+  assert.ok(detour.director.options.includes(plaza));
+  assert.ok((await send(archive)).director.options.includes(warning));
+  const warned = await send(warning);
+  assert.ok(!warned.director.options.includes(warning), 'hide an already completed optional warning');
+  const reloaded = (await open(campaign)).data;
+  assert.equal(reloaded.director.recommendedNext, plaza);
+  assert.deepEqual(reloaded.director.options, warned.director.options);
+  const repeat = await send(warning);
+  assert.equal(repeat.state.turn, warned.state.turn);
+  const returned = await send(plaza);
+  assert.equal(returned.director.recommendedNext, report);
+  assert.ok(!returned.director.options.includes(archive), 'no repeat detour now that Wen knows');
+  assert.ok(returned.director.options.some(option => /Jae/.test(option)), 'a separate optional witness still matters');
+  assert.match((await send(report)).narration, /Wen Ruo is already waiting/);
+});
