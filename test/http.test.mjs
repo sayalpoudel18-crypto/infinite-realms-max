@@ -2573,3 +2573,34 @@ test('the signed-order choices stop suggesting a warning that Wen already heard'
   assert.ok(returned.director.options.some(option => /Jae/.test(option)), 'a separate optional witness still matters');
   assert.match((await send(report)).narration, /Wen Ruo is already waiting/);
 });
+
+test('Blackwood Manor lets Wynn weigh the journal without committing to either ending', async () => {
+  for (const [index,tradeoff] of [[0,/wish we still had the journal/],[1,/outside as proof.*starts the tune again/s]]) {
+    const identity = {world:'p14',key:key()};
+    let current = (await post('/api/campaign',identity)).data;
+    assert.match(current.turns[0].text,/misses the third/);
+    const send = async message => {
+      const r = await post('/api/story',{...identity,revision:current.revision,requestId:requestId(),message});
+      assert.equal(r.status,200,message);
+      return current=r.data;
+    };
+    await send('Wynn, what do you know about the whistle?');
+    assert.match(current.narration,/Don’t whistle it back/);
+    assert.equal(current.state.turn,0);
+    assert.doesNotMatch(current.narration,/journal|bargain/);
+    current=(await post('/api/campaign',{...identity,resumeOnly:true})).data;
+    await send('Ask them why');
+    assert.match(current.narration,/finish the tune/);
+    assert.equal(current.state.turn,0);
+    for(let i=0;i<8&&current.state.clues.length<4;i++) await send(current.director.options[0]);
+    assert.equal(current.state.clues.length,4);
+    const before=current.state.turn;
+    await send('Ask Wynn about the noise');
+    assert.match(current.narration,/still have a record/);
+    assert.equal(current.state.turn,before);
+    assert.equal(current.state.ending,undefined);
+    await send(current.director.options[index]);
+    assert.match(current.narration,tradeoff);
+    assert.equal(current.state.ending.id,index===0?'a':'b');
+  }
+});
