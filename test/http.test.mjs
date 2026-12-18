@@ -2504,3 +2504,40 @@ test('Maple Academy gives Mina a stake in the letters and counts two different c
     assert.match(current.narration,line);
   }
 });
+
+test('Hollow Star effigy practice is local, explicit, and honors the Water shield', async () => {
+  const world='h-dual', campaign=key();
+  let current=(await open(campaign,world)).data;
+  const send=async message=>{
+    const result=await story(campaign,current.revision,message,{world});
+    assert.equal(result.status,200,message);
+    return current=result.data;
+  };
+  const start=structuredClone(current.state);
+  await send('Can I spar with the training effigy?');
+  assert.match(current.narration,/Testing Plaza.*4 energy/s);
+  assert.deepEqual(current.state,start);
+  await send('Attack the training effigy after I rest');
+  assert.match(current.narration,/No action taken/);
+  assert.deepEqual(current.state,start);
+  await send('Go to Sect Archive');
+  const archive=structuredClone(current.state);
+  await send('Attack the training effigy');
+  assert.match(current.narration,/effigy is at the Testing Plaza/);
+  assert.deepEqual(current.state,archive);
+  await send('Go to Testing Plaza');
+  await send('Use Stillwater Veil');
+  current=(await open(campaign,world)).data;
+  const shielded=structuredClone(current.state);
+  await send('Spar with the training effigy');
+  assert.equal(current.state.turn,shielded.turn+1);
+  assert.equal(current.state.stats.energy,shielded.stats.energy-4);
+  assert.equal(current.state.stats.hp,shielded.stats.hp);
+  if (current.state.cultivation.shield) {
+    assert.match(current.narration,/land a clean hit/);
+    assert.equal(current.state.stats.xp,shielded.stats.xp+2);
+  } else {
+    assert.match(current.narration,/shield catches/);
+    assert.equal(current.state.stats.xp,shielded.stats.xp);
+  }
+});
