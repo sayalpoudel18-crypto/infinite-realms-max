@@ -62,6 +62,11 @@ with sync_playwright() as pw:
     assert 'pull' in result['state']['sceneEvents']
     assert 'ending' not in send('Set a course away from Orion?')['state']
     assert 'someone else can still follow it' in send('Ask Eun what she thinks we should do')['narration']
+    if not upgrade:
+        page.reload()
+        choice=send('Ask her why')
+        assert 'turn away from the bridge' in choice['narration'] and 'survey probe in the cargo hold' in choice['narration']
+        assert choice['state']['turn']==8 and 'ending' not in choice['state']
     brief=send('Share the warning with Eun',True)
     assert brief['state']['turn']==8 and 'ending' not in brief['state']
     page.reload()

@@ -1877,6 +1877,10 @@ test('Orion’s navigator recalls an explicit briefing after reload on either en
     assert.equal(data.state.npcKnowledge['Navigator Eun'],undefined);
     await send('Ask Eun what she thinks we should do');
     assert.match(data.narration,/someone else can still follow it/);
+    data=(await open(campaign,world)).data;
+    await send('Ask her why');
+    assert.match(data.narration,/turn away from the bridge.*survey probe in the cargo hold/s);
+    assert.equal(Boolean(data.state.npcKnowledge['Navigator Eun']?.includes('heard-the-warning')),false);
     assert.equal(data.state.turn,before.turn);
     assert.deepEqual(data.state.stats,before.stats);
     assert.equal(data.state.ending,undefined);
