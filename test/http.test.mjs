@@ -1450,6 +1450,14 @@ test('Villainess: Odile remembers context, optional testimony pays off, and an e
       assert.equal(current.state.odileWitness,undefined);
       await send(choice);
       assert.equal(current.state.odileWitness,value);
+      current=(await open(campaign,'v')).data;
+      const afterChoice=structuredClone(current.state);
+      await send('Ask her why');
+      assert.match(current.narration,value==='testify'?/I can tell them who carried it/:/the clerk writes my name/);
+      assert.deepEqual(current.state,afterChoice);
+      await send('Ask Odile about the seal');
+      assert.match((await send('What does that mean?')).narration,/bird was copied.*notch/s);
+      assert.equal(current.state.turn,afterChoice.turn);
       for (const line of ['Compare the signature ink','Go to Ballroom Gallery','Listen to the gossip in the gallery','Go to Chancellery Archive','Search the Chancellery archive']) await send(line);
       assert.ok(current.state.sceneEvents.includes('hearing'));
       assert.match((await send('Go to Court Hearing')).narration,/opens the docket/);

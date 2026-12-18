@@ -49,6 +49,9 @@ with sync_playwright() as pw:
     assert result['state']['odileWitness']=='testify'
     page.reload()
     expect(gm).to_contain_text('writes the time of delivery',timeout=25000)
+    if not upgrade:
+        answer=send('Ask her why')
+        assert 'I can tell them who carried it' in answer['narration'] and answer['state']==result['state']
     for line in ['Compare the signature ink','Go to Ballroom Gallery','Listen to the gossip in the gallery',
                  'Go to Chancellery Archive','Search the Chancellery archive','Go to Court Hearing']:
         result=send(line)
