@@ -2373,3 +2373,39 @@ test('technique comparisons answer both named moves without casting either', asy
     assert.equal(current.state.trainingShield,true);
   }
 });
+
+test('Hollow Star directions reveal the chamber only after reading folio seven', async () => {
+  const campaign=key();
+  const load=async()=>(await open(campaign)).data;
+  let current=await load();
+  const send=async message=>{
+    const r=await story(campaign,current.revision,message);
+    assert.equal(r.status,200,message);
+    return current=r.data;
+  };
+  const start=structuredClone(current.state);
+  await send('Show me the map');
+  assert.match(current.narration,/Testing Plaza.*Sect Archive/s);
+  assert.doesNotMatch(current.narration,/Sealed Chamber/);
+  assert.deepEqual(current.state,start);
+  await send('What do I see here?');
+  assert.match(current.narration,/pillar.*Jae/s);
+  assert.deepEqual(current.state,start);
+  for (const command of ['Inspect the pillar','Inspect the prism','Go to Sect Archive','Read folio seven']) await send(command);
+  current=await load();
+  const afterFolio=structuredClone(current.state);
+  await send('How do I get to the Sealed Chamber?');
+  assert.match(current.narration,/Testing Plaza first.*Enter the Sealed Chamber/s);
+  assert.deepEqual(current.state,afterFolio);
+  await send('Go to Testing Plaza');
+  await send('Show me the map');
+  assert.match(current.narration,/Sealed Chamber/);
+  await send('Enter the Sealed Chamber');
+  const chamber=structuredClone(current.state);
+  await send('Describe my surroundings');
+  assert.match(current.narration,/fresh marks/);
+  assert.deepEqual(current.state,chamber);
+  await send('Inspect the chamber seal');
+  assert.match(current.narration,/folded requisition/);
+  assert.equal(current.state.clues.length,chamber.clues.length+1);
+});

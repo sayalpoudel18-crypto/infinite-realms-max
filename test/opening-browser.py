@@ -27,13 +27,21 @@ with sync_playwright() as pw:
     page.goto(base+'/?play=h')
     gm=page.locator('.gm').last
     expect(gm).to_contain_text('at his grave every winter')
+    orientation=send('Show me the map')
+    assert 'Sect Archive' in orientation['narration'] and 'Sealed Chamber' not in orientation['narration']
+    assert orientation['state']['turn']==0
     assert send('Would it help to warn Jae about the third bell?')['state']['turn']==0
     assert send('Warn Jae about the third bell',True)['state']['openingChoice']=='warning'
     page.reload()
     expect(gm).to_contain_text('take a second guard')
     send('Inspect the pillar')
     assert len(send('Inspect the pillar')['state']['clues'])==1
-    for line in ['Inspect the prism','Go to Sect Archive','Read folio seven','Go to Testing Plaza',
+    for line in ['Inspect the prism','Go to Sect Archive','Read folio seven']:
+        last=send(line)
+    page.reload()
+    route=send('How do I get to the Sealed Chamber?')
+    assert 'Testing Plaza first' in route['narration'] and route['state']==last['state']
+    for line in ['Go to Testing Plaza',
                  'Enter the Sealed Chamber','Inspect the chamber seal','Go to Testing Plaza']:
         last=send(line)
     assert send('Would Jae want to see the signed order?')['state']['npcKnowledge']['Guard Jae']==['third-bell-warning']
