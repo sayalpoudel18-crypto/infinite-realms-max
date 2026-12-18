@@ -54,12 +54,19 @@ with sync_playwright() as pw:
     result=send('Show Kade the attempt log?',False)
     assert result['state']['turn']==1
     if not upgrade:
+        planned=send('Keep the log private until I speak to Iri')
+        assert planned['state']['turn']==1 and 'towerLog' not in planned['state']
         result=send('Keep the log to yourself',True)
         assert result['state']['towerLog']=='private'
         page.reload()
         expect(page.locator('.sub')).to_contain_text('Turn 2',timeout=25000)
         result=send('Should I show Kade the attempt log?')
         assert 'change your mind' in result['narration'] and result['state']['turn']==2
+        deferred=send('Show Kade the attempt log after I inspect the landing')
+        assert deferred['state']['turn']==2 and deferred['state']['towerLog']=='private'
+        assert 'attempt-log' not in deferred['state']['npcKnowledge'].get('Recruit Kade',[])
+        page.reload()
+        expect(gm).to_contain_text('The log is still private')
     result=send('Show Kade the attempt log',True)
     assert result['state']['towerLog']=='shared'
     page.reload()

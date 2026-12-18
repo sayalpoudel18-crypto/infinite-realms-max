@@ -1257,7 +1257,9 @@ test('Tower follow-ups survive reload and an unclear disclosure does not choose 
   await send('Tell Iri my name is Arin');
   current=(await post('/api/campaign',identity)).data;
   const before=structuredClone(current.state);
-  for (const msg of ['Show him the attempt log','Show the log','Show Kade and Iri the log','Show Kade the attempt log?','Show her the attempt log']) {
+  for (const msg of ['Show him the attempt log','Show the log','Show Kade and Iri the log','Show Kade the attempt log?','Show her the attempt log',
+    'Show Kade the attempt log after I inspect the landing','Show Kade the attempt log tomorrow',
+    'Keep the log private until I speak to Iri','Show Kade the attempt log without letting him read it']) {
     await send(msg);
     assert.match(current.narration,/Who should see the log|haven’t done either|Kade hasn’t seen it/);
     assert.deepEqual(current.state,before,msg);
