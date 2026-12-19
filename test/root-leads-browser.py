@@ -35,6 +35,7 @@ with sync_playwright() as pw:
     page.goto(BASE)
     button('Choose a spirit root').click()
     button('Fire and Water · Normal Grade').click()
+    expect(page.locator('.sub')).to_contain_text('Turn 0')
     for line in ['Inspect the pillar', 'Inspect the prism', 'Go to Sect Archive', 'Read folio seven',
                  'Go to the Testing Plaza', 'Enter the Sealed Chamber', 'Inspect the chamber seal',
                  'Go to the Testing Plaza', 'Tell Examiner Lin about the murder plan', 'Rest',
@@ -46,7 +47,7 @@ with sync_playwright() as pw:
     button(command).click()
     expect(gm).to_contain_text('chalk mark for holding the bell')
     page.reload()
-    button('Continue Path of the Twin Current').click()
+    expect(page.locator('#story-heading')).to_have_text('Path of the Twin Current')
     expect(gm).to_contain_text('chalk mark for holding the bell')
     say('Review the chapter evidence')
     expect(gm).to_contain_text('chalk mark for holding the bell')

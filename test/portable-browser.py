@@ -200,7 +200,8 @@ def test(browser, device):
     receiver.get_by_role('button',name='Continue Path of the Hollow Star',exact=True).click()
     expect(receiver.locator('.sub')).to_contain_text('Turn 0')
     user.reload()
-    user.get_by_role('button',name='Continue Path of the Hollow Star',exact=True).click()
+    if UPGRADE:  # The legacy target predates shelf resume.
+        user.get_by_role('button',name='Continue Path of the Hollow Star',exact=True).click()
     expect(user.get_by_text('This playthrough was deleted.',exact=False).first).to_be_visible()
     if not UPGRADE:
         user.get_by_role('button',name='Start a fresh playthrough',exact=True).click()

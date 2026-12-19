@@ -1,3 +1,13 @@
+# Infinite Realms Max playtest v0.9.43
+
+Staged candidate; not deployed. Includes v0.9.42 and the changes below.
+
+- **Rank Zero Hunter:** Asking for an explanation never starts a duel. Take the proof to the council or travel to the Training Floor and challenge Drake in public. Dex can explain what your rank means. Preset and custom stories display room names.
+- **Reopen your story after a refresh:** Adventures opened from the shelf resume the same save and any unsent text, without putting the save key in the URL. A missing key never starts a replacement.
+- **See technique mastery progress:** The game menu and typed questions show how many successful uses remain and how much the next mastery level will actually save.
+
+Preview release is gated on the no-charge hosting and storage checks below. No production alias changes.
+
 # Infinite Realms Max playtest v0.9.42
 
 Staged candidate; not deployed. Includes v0.9.41 and the changes below.

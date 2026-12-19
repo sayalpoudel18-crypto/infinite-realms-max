@@ -40,7 +40,7 @@ def run(browser,device):
     expect(page.locator('.gm').last).to_contain_text('You gain 2 XP')
     expect(page.locator('.sub')).to_contain_text('Turn 1')
     page.reload()
-    page.get_by_role('button',name='Continue Path of the Twin Current',exact=True).click()
+    expect(page.locator('#story-heading')).to_have_text('Path of the Twin Current')
     say('Greet Examiner Lin','Good to see you again, Arin',1)
     if mobile: page.get_by_role('button',name='Game menu',exact=True).click()
     page.locator('[data-panel="memory"] summary').click()

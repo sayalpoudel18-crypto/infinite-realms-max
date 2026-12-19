@@ -71,7 +71,7 @@ def run(browser, device):
     if device.get("is_mobile"): page.get_by_role('button', name='Close', exact=True).click()
     expect(owner_page.locator('.sub')).to_contain_text('Turn 0')
     owner_page.reload()
-    owner_page.get_by_role('button', name='Continue Path of the Hollow Star', exact=True).click()
+    expect(owner_page.locator('#story-heading')).to_have_text('Path of the Hollow Star')
     expect(owner_page.locator('.sub')).to_contain_text('Turn 0')
     assert not errors, errors
     guest.close()
