@@ -2904,3 +2904,39 @@ test('Neon Harbor finds the missing brother and requires an explicit rescue choi
     assert.equal((await load()).state.ending.id,id);
   }
 });
+
+test('cultivation energy check distinguishes one drill from a full stage and includes trial cost', async () => {
+  const campaign=key(), world='h-fire';
+  let data=(await open(campaign,world)).data;
+  const send=async line=>{
+    const r=await story(campaign,data.revision,line,{world});
+    assert.equal(r.status,200,line);
+    return data=r.data;
+  };
+  let before=structuredClone(data.state);
+  await send('Do I have enough energy to train?');
+  assert.match(data.narration,/one cultivation turn costs 4 energy.*100/s);
+  assert.deepEqual(data.state,before);
+  await send('Can I reach the next stage without resting?');
+  assert.match(data.narration,/12 energy.*3 cultivation turns/s);
+  assert.deepEqual(data.state,before);
+  await send('Train to the next stage');
+  await send('Train to the next stage');
+  await send('Spar with the training effigy');
+  await send('Spar with the training effigy');
+  assert.deepEqual([data.state.progression.level,data.state.stats.qi,data.state.stats.energy],[3,0,40]);
+  data=(await open(campaign,world)).data;
+  before=structuredClone(data.state);
+  await send('Ask Lin can I reach the next stage without resting?');
+  assert.match(data.narration,/44 energy.*10 cultivation turns.*4 for the Prism Trial.*40 energy now.*rest.*Finish the prism test/s);
+  assert.deepEqual(data.state,before);
+  await send('Train to the next stage');
+  assert.equal(data.state.stats.energy,0);
+  before=structuredClone(data.state);
+  await send('Can I train now?');
+  assert.match(data.narration,/don't need another cultivation turn|don’t need another cultivation turn/);
+  assert.deepEqual(data.state,before);
+  await send('Can I reach the next stage without resting?');
+  assert.match(data.narration,/4 energy.*4 for the Prism Trial.*0 energy now.*rest/s);
+  assert.deepEqual(data.state,before);
+});

@@ -55,6 +55,12 @@ with sync_playwright() as pw:
     if not upgrade:
         fresh=send('Should I rest?')
         assert 'already full' in fresh['narration'] and fresh['state']['turn']==0
+        single=send('Do I have enough energy to train?')
+        assert 'one cultivation turn costs 4 energy' in single['narration']
+        assert single['state']==fresh['state']
+        budget=send('Can I reach the next stage without resting?')
+        assert '12 energy' in budget['narration'] and '3 cultivation turns' in budget['narration']
+        assert budget['state']==fresh['state']
         estimate=send('How many times do I have to cultivate?')
         assert '3 cultivation turns left' in estimate['narration'] and estimate['state']['turn']==0
         realm=send('Ask Lin how much energy do I need to reach the next realm?')
@@ -94,6 +100,9 @@ with sync_playwright() as pw:
         assert rest['state']==ready['state']
         report=send('How much more training do I need?')
         assert 'No more cultivation needed' in report['narration'] and report['state']==ready['state']
+        trial_budget=send('Can I reach the next stage without resting?')
+        assert '4 for the Prism Trial' in trial_budget['narration'] and '8 energy now' in trial_budget['narration']
+        assert trial_budget['state']==ready['state']
     expect(actions.get_by_role('button',name='Break through',exact=True)).to_be_visible()
     send(button=actions.get_by_role('button',name='Break through',exact=True))
     expect(actions.get_by_role('button',name='Take the Prism Trial with Lin',exact=True)).to_be_visible()
