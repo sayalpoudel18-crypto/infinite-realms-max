@@ -3010,3 +3010,38 @@ test('technique availability matches the actual action across full stats, locati
   assert.match(skill('Still Breath').blockedBy,/Qi is full/);
   assert.equal(skill('Ember Thread').blockedBy,null);
 });
+
+test('named returns and last-stop questions work without guessing or spending extra turns', async () => {
+  for(const [world,from,to,go,back] of [
+    ['h','Testing Plaza','Sect Archive','Go to the archive','Head back to the plaza'],
+    ['p8','Farm Orchard','Morning Market','Go to Morning Market','Head back to the farm'],
+  ]) {
+    const campaign=key(), load=async()=>(await open(campaign,world)).data;
+    let data=await load();
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    await send('Where did I come from?');
+    assert.match(data.narration,/haven’t left/);
+    await send(go);
+    assert.equal(data.state.turn,1);
+    assert.equal(data.state.location,to);
+    data=await load();
+    const before=structuredClone(data.state);
+    await send('Go back?');
+    assert.match(data.narration,new RegExp(from+'.*still at.*'+to,'s'));
+    assert.deepEqual(data.state,before);
+    await send(back+' after I rest');
+    assert.match(data.narration,/No action taken/);
+    assert.equal(data.state.location,to);
+    assert.equal(data.state.turn,1);
+    await send(back);
+    assert.equal(data.state.location,world==='h'?'Azure Sect — Testing Plaza':from);
+    assert.equal(data.state.turn,2);
+    await send('Go back');
+    assert.equal(data.state.location,to);
+    assert.equal(data.state.turn,3);
+  }
+});

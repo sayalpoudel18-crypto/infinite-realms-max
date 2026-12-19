@@ -44,5 +44,18 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
     expect(story).not_to_contain_text('Ninety-nine earlier attempts')
     send('Remind me what happened', '2 clues recorded', 5)
     expect(story).to_contain_text('Next:')
+    # Named returns work outside the Tower too, including cultivation's short place names.
+    for world,go,previous,back,next_stop in [
+        ('p8','Go to the market','Farm Orchard','Head back to the farm','Morning Market'),
+        ('h','Go to the archive','Testing Plaza','Head back to the plaza','Sect Archive'),
+    ]:
+        page.goto(BASE + '/?play='+world)
+        send(go,'You arrive at '+next_stop,1)
+        page.reload()
+        send('Go back?', 'still at '+next_stop,1)
+        expect(story).to_contain_text(previous)
+        send(back+' after I rest','No action taken',1)
+        send(back,previous,2)
+        send('Go back','You arrive at '+next_stop,3)
     assert not errors, errors
     print('iPhone WebKit: guest map, surroundings, travel, saved location and targeted investigation passed')
