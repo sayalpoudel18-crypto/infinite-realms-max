@@ -690,6 +690,33 @@ test('Fire and Water is a real Normal Grade path; root questions and typos do no
   assert.equal((await open(keyValue)).data.state.spiritRoot.confirmed,false);
 });
 
+test('mentioning the narrator does not reroute a fact told to a character', async () => {
+  const campaign=key();
+  let data=(await open(campaign)).data;
+  const send=async message=>{
+    const r=await story(campaign,data.revision,message);
+    assert.equal(r.status,200,message);
+    assert.equal(r.data.state.turn,0,message);
+    return data=r.data;
+  };
+  await send('Tell Lin my goal is to find the narrator');
+  assert.match(data.narration,/Lin.*your goal: find the narrator/);
+  assert.equal(data.state.characterMemory.facts['actor:Examiner Lin'].goal,'find the narrator');
+  assert.equal(data.state.characterMemory.facts['actor:Narrator'],undefined);
+  await send('Narrator, remember my goal is to reach the chamber');
+  assert.equal(data.state.characterMemory.facts['actor:Narrator'].goal,'reach the chamber');
+  await send('Tell Jae I promise to bring the note to the narrator');
+  assert.equal(data.state.characterMemory.facts['actor:Guard Jae'].promise,'bring the note to the narrator');
+  assert.equal(data.state.characterMemory.facts['actor:Narrator'].promise,undefined);
+  data=(await open(campaign)).data;
+  await send('Ask Lin what my goal is');
+  assert.match(data.narration,/find the narrator/);
+  await send('Ask the narrator what my goal is');
+  assert.match(data.narration,/reach the chamber/);
+  await send('Ask Jae what my goal is');
+  assert.match(data.narration,/haven’t told me your goal/);
+});
+
 test('characters remember what they heard, not facts you told somebody else', async () => {
   const campaign=key();
   let data=(await open(campaign)).data;

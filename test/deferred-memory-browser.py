@@ -60,7 +60,15 @@ with sync_playwright() as pw:
     expect(field).to_have_value('')
     page.reload()
     expect(page.locator('.sub')).to_contain_text('Turn 0')
-    assert 'Breathe; then Listen and then Speak' in send('Ask Lin what my goal is. What did I tell you?')['narration']
+    assert 'Breathe; then Listen and then Speak' in send('Ask Lin what my goal is')['narration']
+    to_lin=send('Tell Lin my goal is to find the narrator')
+    assert 'find the narrator' in to_lin['state']['characterMemory']['facts']['actor:Examiner Lin']['goal']
+    assert 'actor:Narrator' not in to_lin['state']['characterMemory']['facts']
+    send('Narrator, remember my goal is to reach the chamber')
+    page.reload()
+    assert 'find the narrator' in send('Ask Lin what my goal is')['narration']
+    assert 'reach the chamber' in send('Ask the narrator what my goal is')['narration']
+    assert 'haven’t told me your goal' in send('Ask Jae what my goal is')['narration']
     planned=send('Train to the next stage after I rest')
     assert 'No action taken' in planned['narration']
     assert planned['state']['stats']==quoted['state']['stats'] and planned['state']['turn']==0
