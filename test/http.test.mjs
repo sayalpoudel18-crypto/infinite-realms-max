@@ -2860,3 +2860,41 @@ test('mastery advice shows real savings and counts only successful uses after re
   await send('How does technique mastery work?');
   assert.match(current.narration,/costs never drop below 1 energy.*only successful uses/is);
 });
+
+test('Neon Harbor finds the missing brother and requires an explicit rescue choice', async () => {
+  for (const [id, command, consequence] of [
+    ['a','Trade the order for Toma’s release',/only worker on the launch/],
+    ['b','Publish the transfer order',/six tired workers behind him/],
+  ]) {
+    const world='p13', campaign=key(), load=async()=>(await open(campaign,world)).data;
+    let data=await load();
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    assert.match(data.turns[0].text,/Toma’s work boots/);
+    await send('Ask Sam about my brother');
+    assert.match(data.narration,/taught me to read the harbor marks/);
+    assert.equal(data.state.turn,0);
+    await send(data.director.options[0]);
+    data=await load();
+    await send('Ask him why');
+    assert.match(data.narration,/old quarantine pier/);
+    assert.equal(data.state.turn,1);
+    for(let i=0;i<8 && data.state.clues.length<4;i++) await send(data.director.options[0]);
+    assert.equal(data.state.clues.length,4);
+    data=await load();
+    await send('Ask Sam about Toma');
+    assert.match(data.narration,/boots back on him tonight.*morning launch/s);
+    const before=structuredClone(data.state);
+    for(const probe of [command+'?','Confront Mr. Ashcroft about the order','Publish the weather report']) {
+      await send(probe);
+      assert.deepEqual(data.state,before,probe);
+    }
+    await send(command);
+    assert.equal(data.state.ending?.id,id);
+    assert.match(data.narration,consequence);
+    assert.equal((await load()).state.ending.id,id);
+  }
+});
