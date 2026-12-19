@@ -1,8 +1,11 @@
 """A guest can check the Tower timer without advancing it."""
 import os
+import time
 from playwright.sync_api import expect, sync_playwright
 
 base = os.getenv('BASE_URL', 'http://127.0.0.1:3134').rstrip('/')
+upgrade = os.getenv('VERIFY_UPGRADE') == '1'
+target = os.getenv('TARGET_VERSION', '0.9.46')
 with sync_playwright() as pw, pw.webkit.launch() as browser:
     ctx = browser.new_context(**pw.devices['iPhone 13'])
     page = ctx.new_page()
@@ -29,10 +32,25 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
         expect(story).to_contain_text(fragment)
         drawer.get_by_role('button', name='Close', exact=True).click()
 
-    check_menu('8 turns until the first cull')
+    if upgrade:
+        assert ctx.request.get(base + '/api/health').json()['version'] == '0.9.31'
+    else:
+        check_menu('8 turns until the first cull')
     send('Read the interface log', 1, 'Ninety-nine earlier attempts')
     for i in range(6):
         send('Go to Tower Lobby' if i % 2 else 'Go to Stairwell Landing', 2 + i)
+    if upgrade:
+        print('BEFORE_READY: old Tower save at turn 7 before the first cull', flush=True)
+        for _ in range(100):
+            try:
+                health = ctx.request.get(base + '/api/health', timeout=2000)
+                if health.ok and health.json()['version'] == target:
+                    break
+            except Exception:
+                pass
+            time.sleep(1)
+        else:
+            raise AssertionError('New version not served')
     page.reload()
     check_menu('1 turn until the first cull')
     send('How long until the first cull?', 7, '1 turn until the first cull')

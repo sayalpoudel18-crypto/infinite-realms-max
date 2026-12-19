@@ -1,3 +1,13 @@
+# Infinite Realms Max playtest v0.9.46
+
+Staged candidate; not deployed. Includes v0.9.45 and the changes below.
+
+- **The Hundredth Floor:** Check the first cull countdown in the story menu or ask how long you have. Checking never spends a turn.
+- **Guest saves:** Reload keeps the same run. If storage is missing, the game warns you rather than quietly starting another campaign.
+- **Recovery:** Ask how many rests you need. “Catch my breath” takes one rest; “Rest until fully recovered” tells you the cost without queuing anything.
+
+Preview release is gated on the no-charge hosting and storage checks below. No production alias changes.
+
 # Infinite Realms Max playtest v0.9.45
 
 Staged candidate; not deployed. Includes v0.9.44 and the changes below.
