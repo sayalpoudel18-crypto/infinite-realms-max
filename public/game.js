@@ -785,7 +785,7 @@ function render() {
         ${t.unlocked ? `<button class="btn technique-action" data-tech="${esc(t.name)}" ${busy || pending ? 'disabled' : ''}>Use ${esc(t.name)}</button> <span class="muted">${esc(t.qi)} Qi · ${esc(t.energy)} energy</span>` : '<span class="muted">Unlocks at '+esc(t.opensAt)+'</span>'}</div>`).join('')}
     </details>` : ''}
     <details class="panel" data-panel="story"${game.panels?.story ? ' open' : ''}><summary>Story & objective</summary>
-      <p class="muted">${esc(w.premise)}</p><p>${esc(s.quests.find(q => q.status === 'active')?.description || (s.ending ? 'Ending: ' + s.ending.title : 'Available chapter complete.'))}</p>
+      <p class="muted">${esc(w.premise)}</p>${director.countdown ? `<p class="muted">${esc(director.countdown)}</p>` : ''}<p>${esc(s.quests.find(q => q.status === 'active')?.description || (s.ending ? 'Ending: ' + s.ending.title : 'Available chapter complete.'))}</p>
     </details><details class="panel" data-panel="journal"${game.panels?.journal ? ' open' : ''}><summary>Journal</summary>
       <p class="muted">Evidence discovered in this campaign.</p>${evidence.length ? '<ol class="journal">' + evidence.map(c => '<li>' + esc(c) + '</li>').join('') + '</ol>' : '<p>No evidence yet.</p>'}
       <p class="muted">Download your clues and recent story as text. Not a playable save.</p><button type="button" class="btn" id="story-export">Download story journal</button>

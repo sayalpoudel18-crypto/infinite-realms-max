@@ -2158,6 +2158,38 @@ test('Lin carries the Chamber Trial method into the Chapter III inquiry without 
   }
 });
 
+test('Tower countdown follows paid turns, not questions, and expires once', async () => {
+  const identity={world:'t',key:key()};
+  const load=async ()=>(await post('/api/campaign',{...identity,resumeOnly:true})).data;
+  let data=(await post('/api/campaign',identity)).data;
+  const send=async message=>{
+    const r=await post('/api/story',{...identity,revision:data.revision,requestId:requestId(),message});
+    assert.equal(r.status,200,message);
+    return data=r.data;
+  };
+  assert.equal(data.director.countdown,'8 turns until the first cull.');
+  await send('Read the interface log');
+  const before=structuredClone(data.state);
+  await send('How much time do I have?');
+  assert.match(data.narration,/7 turns until the first cull/);
+  assert.deepEqual(data.state,before);
+  for (const action of Array.from({length:6},(_,j)=>j%2?'Go to Tower Lobby':'Go to Stairwell Landing')) await send(action);
+  data=await load();
+  assert.equal(data.director.countdown,'1 turn until the first cull.');
+  await send('Check the countdown');
+  assert.equal(data.state.turn,7);
+  assert.ok(!data.state.sceneEvents.includes('cull'));
+  await send('Go to Stairwell Landing');
+  assert.match(data.narration,/countdown flashes red/);
+  assert.equal(data.director.countdown,'The first cull has begun.');
+  await send('Go to Tower Lobby');
+  assert.doesNotMatch(data.narration,/countdown flashes red/);
+  await send('Show Kade the attempt log');
+  assert.match(data.narration,/cull has started/);
+  assert.equal(data.state.towerLog,undefined);
+  assert.equal(data.state.sceneEvents.filter(e=>e==='cull').length,1);
+});
+
 test('Tower lets players reconsider secrecy before the cull without duplicating trust', async () => {
   const identity={world:'t',key:key()};
   let current=(await post('/api/campaign',identity)).data;

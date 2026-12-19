@@ -7,6 +7,7 @@ import {worlds} from '../public/worlds.js';
 import {byPreset, CUSTOM_GENRES, buildCustomWorld, publicAdventure} from '../lib/custom.js';
 import {startAdventure, adventureOptions, resolveAdventure} from '../lib/adventure.js';
 import {authored} from '../lib/authored.js';
+import {towerCountdown} from '../lib/tower-opening.js';
 import {rootProfile} from '../lib/spirit-roots.js';
 import {rememberOrRecall} from '../lib/character-memory.js';
 import {cultivationProfile,resolveCultivation} from '../lib/cultivation.js';
@@ -53,7 +54,8 @@ function view(world, session) {
   const options = story.custom || story.authored ? adventureOptions(story, state) : suggestions(story, state);
   const label = story.locations?.[state.location]?.name ?? state.location;
   const root=rootProfile(story,state);
-  return {state: {...state, location: label, ...(root ? {spiritRoot:root,cultivation:cultivationProfile(story,state)} : {})}, revision, turns, director: {options, recommendedNext: options[0]}};
+  const countdown=towerCountdown(story,state);
+  return {state: {...state, location: label, ...(root ? {spiritRoot:root,cultivation:cultivationProfile(story,state)} : {})}, revision, turns, director: {options, recommendedNext: options[0], ...(countdown ? {countdown} : {})}};
 
 }
 
