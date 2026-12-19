@@ -1,3 +1,12 @@
+# Infinite Realms Max playtest v0.9.44
+
+Staged candidate; not deployed. Includes v0.9.43 and the changes below.
+
+- **Travel on your terms:** “Go to the archive after I rest” does not move you or spend a turn. Give the move on its own when you are ready. The same applies to returning to your previous stop.
+- **Keep secrets with the right character:** Mentioning the narrator while telling Lin a goal no longer puts it in the narrator’s notes. “Ask Lin what my goal is” recalls only what Lin heard, without spending a turn.
+
+Preview release is gated on the no-charge hosting and storage checks below. No production alias changes.
+
 # Infinite Realms Max playtest v0.9.43
 
 Staged candidate; not deployed. Includes v0.9.42 and the changes below.
