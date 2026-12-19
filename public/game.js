@@ -763,6 +763,9 @@ function render() {
         if (current !== game) return;
         if (!cleared) return await launchSeparately(game,'restart');
         delete game.unsavedNote;
+        delete game.noteCache;
+        delete game.noteSaveError;
+        delete game.noteWrite;
         setDraft(game, ''); setRejected(game, []); game.key = null; game.resumeOnly = false; game.deleted = false;
         await play(w.id);
       } catch { storageWarning('Could not clear the old playthrough on this device.'); }
@@ -881,23 +884,47 @@ function render() {
   for (const panel of document.querySelectorAll('[data-panel]')) panel.ontoggle = () => {
     game.panels ||= {}; game.panels[panel.dataset.panel] = panel.open;
   };
-  const notes = $('my-notes'), notesStatus = $('notes-status'), notesDownload = $('notes-download');
+  const notes = $('my-notes');
   const updateNotes = () => {
-    notesDownload.disabled = !notes.value;
-    notesStatus.textContent = game.unsavedNote === undefined ? '' :
-      'This note could not be saved. Download or copy it before closing or reloading this tab.';
+    const field=$('my-notes');
+    if (current!==game || !field) return;
+    $('notes-download').disabled = !field.value;
+    $('notes-status').textContent = game.noteSaveError ?? '';
   };
-  // Assign as a value, not HTML: textarea parsing strips the first newline.
-  if (document.activeElement !== notes) notes.value = game.unsavedNote ?? readDevice(notesKey(w.id));
+  // Don't read the replacement campaign's note into a tab still showing the old campaign.
+  if (document.activeElement !== notes) {
+    if (game.key && readDevice(keyName(w.id))===game.key)
+      game.noteCache = readDevice(notesKey(w.id),game.noteCache ?? '');
+    // Assign as a value, not HTML: textarea parsing strips the first newline.
+    notes.value = game.unsavedNote ?? game.noteCache ?? '';
+  }
   updateNotes();
-  notesDownload.onclick = () => {
+  $('notes-download').onclick = () => {
     if (notes.value) downloadText(notes.value, 'infinite-realms-private-notes.txt');
   };
-  notes.oninput = () => {
+  notes.oninput = async () => {
+    const value=notes.value, key=game.key, attempt={};
+    game.noteWrite=attempt;
+    game.unsavedNote=value;
+    updateNotes();
     try {
-      localStorage.setItem(notesKey(w.id), notes.value);
-      delete game.unsavedNote;
-    } catch { game.unsavedNote = notes.value; }
+      const written=await withCampaignKey(w.id,()=>{
+        if (!key || localStorage.getItem(keyName(w.id))!==key) return false;
+        localStorage.setItem(notesKey(w.id),value);
+        return true;
+      });
+      if (game.noteWrite!==attempt) return;
+      if (written) {
+        game.noteCache=value;
+        delete game.unsavedNote;
+        delete game.noteSaveError;
+      } else {
+        game.noteSaveError='This tab no longer has the current playthrough. Download or copy this note before closing the tab.';
+      }
+    } catch {
+      if (game.noteWrite!==attempt) return;
+      game.noteSaveError='This note could not be saved. Download or copy it before closing or reloading this tab.';
+    }
     updateNotes();
   };
   $('story-export').onclick = () => downloadStory(game);
