@@ -1,0 +1,47 @@
+"""Mastery hints on a small iPhone-screen, driven by real saved technique uses."""
+import os
+from playwright.sync_api import expect, sync_playwright
+
+base = os.getenv('BASE_URL', 'http://127.0.0.1:3134').rstrip('/')
+with sync_playwright() as pw, pw.webkit.launch() as browser:
+    guest = browser.new_context(**pw.devices['iPhone 13'])
+    page = guest.new_page()
+    page.goto(base + '/?play=h-fire')
+    panel = page.locator('[data-panel="cultivation"]')
+    ember = panel.locator('.technique').filter(has=page.get_by_role('button', name='Use Ember Thread', exact=True))
+    field = page.get_by_role('textbox', name='Your message')
+
+    def open_guide():
+        menu = page.get_by_role('button', name='Game menu', exact=True)
+        if menu.get_attribute('aria-expanded') != 'true':
+            menu.click()
+        if panel.get_attribute('open') is None:
+            panel.locator('summary').click()
+
+    def send(text=None, button=None):
+        if button is None:
+            field.fill(text)
+            button = page.get_by_role('button', name='Send', exact=True)
+        with page.expect_response(lambda r: r.url.endswith('/api/story') and r.request.method == 'POST') as result:
+            button.click()
+        assert result.value.ok
+        expect(field).to_be_enabled()
+        return result.value.json()
+
+    open_guide()
+    expect(ember).to_contain_text('3 more successful uses to reach Practiced')
+    expect(ember).to_contain_text('1 less energy')
+    for _ in range(3):
+        open_guide()
+        send(button=ember.get_by_role('button', name='Use Ember Thread', exact=True))
+    page.reload()
+    open_guide()
+    expect(ember).to_contain_text('3 more successful uses to reach Mastered')
+    expect(ember).to_contain_text('2 less Qi')
+    expect(ember).to_contain_text('12 Qi · 1 energy')
+    page.get_by_role('button', name='Close', exact=True).click()
+    answer = send('How many more uses until I master Ember Thread?')
+    assert answer['state']['turn'] == 3 and '3 more successful uses' in answer['narration']
+    assert not page.evaluate('document.documentElement.scrollWidth > window.innerWidth')
+    guest.close()
+    print('iPhone WebKit: mastery counts and real costs stay consistent after reload')

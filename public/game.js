@@ -760,6 +760,7 @@ function render() {
       ${s.cultivation.effigy?.here ? `<button class="btn technique-action" data-command="Spar with the training effigy" ${busy || pending || !s.cultivation.effigy.ready ? 'disabled' : ''}>Spar with the training effigy</button> <span class="muted">${esc(s.cultivation.effigy.energy)} energy</span>` : ''}
       ${s.cultivation.training.canBatch ? `<p class="muted">Train in one session at the usual cost. Stop at your next stage, a trial or low energy.</p><button class="btn technique-action" data-command="Train to the next stage" ${busy || pending ? 'disabled' : ''}>Train to the next stage</button>` : ''}
       ${s.cultivation.techniques.map(t=>`<div class="technique"><b>${esc(t.name)}</b><p>${esc(t.description)} <span class="muted">${esc(t.mastery)}</span></p>
+        ${t.masteryHint ? `<p class="muted">${esc(t.masteryHint)}</p>` : ''}
         ${t.unlocked ? `<button class="btn technique-action" data-tech="${esc(t.name)}" ${busy || pending ? 'disabled' : ''}>Use ${esc(t.name)}</button> <span class="muted">${esc(t.qi)} Qi · ${esc(t.energy)} energy</span>` : '<span class="muted">Unlocks at '+esc(t.opensAt)+'</span>'}</div>`).join('')}
     </details>` : ''}
     <details class="panel" data-panel="story"${game.panels?.story ? ' open' : ''}><summary>Story & objective</summary>

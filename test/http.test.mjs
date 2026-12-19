@@ -2669,3 +2669,32 @@ test('Action adventures require an actual duel challenge; Iron Gate also require
     assert.deepEqual(saved.state.ending,current.state.ending);
   }
 });
+
+test('mastery advice shows real savings and counts only successful uses after reload', async () => {
+  const campaign=key(), world='h-fire';
+  let current=(await open(campaign,world)).data;
+  const send=async message=>{
+    const {status,data}=await story(campaign,current.revision,message,{world});
+    assert.equal(status,200,message);
+    return current=data;
+  };
+  const question='How many more uses until I master Ember Thread?';
+  const start=current.state;
+  await send(question);
+  assert.match(current.narration,/3 more successful uses.*Practiced.*1 less energy/s);
+  assert.deepEqual(current.state,start);
+  await send('Use Ember Thread after I rest');
+  assert.equal(current.state.turn,0);
+  for(let i=0;i<3;i++) await send('Use Ember Thread');
+  current=(await open(campaign,world)).data;
+  const practiced=current.state;
+  await send(question);
+  assert.match(current.narration,/12 Qi, 1 energy.*3 more successful uses.*Mastered.*2 less Qi/s);
+  assert.deepEqual(current.state,practiced);
+  for(let i=0;i<3;i++) await send('Use Ember Thread');
+  await send(question);
+  assert.match(current.narration,/10 Qi, 1 energy.*Mastered.*highest mastery/s);
+  assert.doesNotMatch(current.narration,/more successful uses/);
+  await send('How does technique mastery work?');
+  assert.match(current.narration,/costs never drop below 1 energy.*only successful uses/is);
+});
