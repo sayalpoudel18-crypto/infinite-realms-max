@@ -2495,6 +2495,47 @@ test('Hollow Star directions reveal the chamber only after reading folio seven',
   assert.equal(current.state.clues.length,chamber.clues.length+1);
 });
 
+test('Lantern Lane gives Haru a personal stake and waits for an explicit festival choice', async () => {
+  for (const [option,message,endingText] of [
+    ['a','Offer to share the festival stall',/Half the stall money/],
+    ['b','Enter the festival cooking contest',/pot has been scraped clean/],
+  ]) {
+    const world='p7', campaign=key(), load=async()=>(await open(campaign,world)).data;
+    let data=await load();
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    assert.match(data.turns[0].text,/forty bowls.*first bowl/s);
+    await send('Ask Haru about the first bowl');
+    assert.match(data.narration,/never charged the lantern lighter/);
+    assert.equal(data.state.turn,0);
+    await send(data.director.options[0]);
+    data=await load();
+    await send('Ask him why');
+    assert.match(data.narration,/knew the recipe/);
+    assert.equal(data.state.turn,1);
+    for (let i=0;i<7 && data.state.clues.length<4;i++) await send(data.director.options[0]);
+    assert.equal(data.state.clues.length,4);
+    data=await load();
+    const {turn,stats}=data.state;
+    await send('Ask Haru about the festival');
+    assert.match(data.narration,/share the stall and the money.*only afford one pot/s);
+    assert.equal(data.state.turn,turn);
+    assert.deepEqual(data.state.stats,stats);
+    const before=structuredClone(data.state);
+    for (const probe of ['Talk to Landlord Mr. Kessel kindly about the missing sacks','Cook for the contest judges to try a sample',message+'?']) {
+      await send(probe);
+      assert.deepEqual(data.state,before,probe);
+    }
+    await send(message);
+    assert.equal(data.state.ending?.id,option);
+    assert.match(data.narration,endingText);
+    assert.equal((await load()).state.ending.id,option);
+  }
+});
+
 test('every public preset reaches both of its own endings and keeps the choice after reload', async () => {
   const response=await fetch(base+'/api/adventures');
   assert.equal(response.status,200);
