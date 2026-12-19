@@ -1,3 +1,13 @@
+# Infinite Realms Max playtest v0.9.45
+
+Staged candidate; not deployed. Includes v0.9.44 and the changes below.
+
+- **Lantern Lane:** Haru has a reason to save the stall. Follow the missing stock and choose between sharing the festival takings or entering the contest on your own.
+- **Cultivation trials:** A named trial can’t start a different one. Ask about the Silent Bell Trial for its cost and what you still need, without spending a turn.
+- **Private notes on phones:** A story reply no longer interrupts your edit or moves the cursor.
+
+Preview release is gated on the no-charge hosting and storage checks below. No production alias changes.
+
 # Infinite Realms Max playtest v0.9.44
 
 Staged candidate; not deployed. Includes v0.9.43 and the changes below.
