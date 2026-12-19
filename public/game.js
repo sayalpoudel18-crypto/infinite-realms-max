@@ -646,6 +646,23 @@ function preserveReadingPosition(feed, preferRowStart = false) {
   };
 }
 
+// A story reply can arrive while the player is typing a private note.
+function paintGameTools(tools, nextTools) {
+  const notes = tools.querySelector('[data-panel="notes"]');
+  if (!notes?.contains(document.activeElement)) {
+    tools.replaceWith(nextTools);
+    return;
+  }
+  // Moving the active editor even within the document can end a Safari edit.
+  const scroll = tools.scrollTop;
+  const next = [...nextTools.children];
+  const anchor = next.findIndex(panel => panel.dataset.panel === 'notes');
+  for (const child of [...tools.children]) if (child !== notes) child.remove();
+  notes.before(...next.slice(0, anchor));
+  notes.after(...next.slice(anchor + 1));
+  tools.scrollTop = scroll;
+}
+
 function paintStory(game, markup) {
   const app = $('app');
   const composer = app.querySelector('.composer');
@@ -676,7 +693,7 @@ function paintStory(game, markup) {
   composer.querySelector('.composer-status').replaceWith(next.querySelector('.composer-status'));
   composer.querySelector('.cbar').replaceWith(next.querySelector('.cbar'));
   composer.querySelector('.rejected-draft').replaceWith(next.querySelector('.rejected-draft'));
-  app.querySelector('.game-tools').replaceWith(fresh.content.querySelector('.game-tools'));
+  paintGameTools(app.querySelector('.game-tools'),fresh.content.querySelector('.game-tools'));
   return restoreReadingPosition;
 }
 function composerField(game) {
@@ -846,7 +863,7 @@ function render() {
       'This note could not be saved. Download or copy it before closing or reloading this tab.';
   };
   // Assign as a value, not HTML: textarea parsing strips the first newline.
-  notes.value = game.unsavedNote ?? readDevice(notesKey(w.id));
+  if (document.activeElement !== notes) notes.value = game.unsavedNote ?? readDevice(notesKey(w.id));
   updateNotes();
   notesDownload.onclick = () => {
     if (notes.value) downloadText(notes.value, 'infinite-realms-private-notes.txt');
