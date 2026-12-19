@@ -2410,8 +2410,29 @@ test('rest questions predict capped recovery and never spend a turn', async () =
   await send('How much energy will I get back if I rest?');
   assert.match(current.narration,/recover 24 energy/);
   assert.deepEqual(current.state,depleted);
-  await send('Rest');
+  for (const line of ['How many rests to fully recover?','Rest until fully recovered']) {
+    await send(line);
+    assert.match(current.narration,/2 rests.*recover 24 energy.*nothing is queued/s);
+    assert.deepEqual(current.state,depleted);
+  }
+  await send('How many rests to full health?');
+  assert.match(current.narration,/HP is already full/);
+  assert.deepEqual(current.state,depleted);
+  await send('How many rests to full energy?');
+  assert.match(current.narration,/2 rests.*to refill energy/);
+  assert.deepEqual(current.state,depleted);
+  await send('Catch my breath');
   assert.equal(current.state.stats.energy,depleted.stats.energy+24);
+  assert.equal(current.state.turn,depleted.turn+1);
+  const partlyRested=structuredClone(current.state);
+  await send('Take a rest after I speak to Lin');
+  assert.match(current.narration,/No action taken/);
+  assert.deepEqual(current.state,partlyRested);
+  await send('How many turns of rest do I need to recover?');
+  assert.match(current.narration,/1 rest.*recover 4 energy/);
+  await send('Take a rest');
+  assert.equal(current.state.stats.energy,current.state.stats.energyMax);
+  assert.equal(current.state.turn,partlyRested.turn+1);
 });
 
 test('technique comparisons answer both named moves without casting either', async () => {
