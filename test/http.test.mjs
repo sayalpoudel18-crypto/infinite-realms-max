@@ -2977,3 +2977,36 @@ test('Farm and Fox trades the fair harvest against seed for all three farms', as
     assert.equal((await load()).state.ending.id,id);
   }
 });
+
+test('technique availability matches the actual action across full stats, location and recovery', async () => {
+  const campaign=key(), world='h-fire';
+  let data=(await open(campaign,world)).data;
+  const skill=name=>data.state.cultivation.techniques.find(t=>t.name===name);
+  const send=async message=>{
+    const r=await story(campaign,data.revision,message,{world});
+    assert.equal(r.status,200,message);
+    return data=r.data;
+  };
+  assert.equal(skill('Ember Thread').blockedBy,null);
+  await send('Go to Sect Archive');
+  assert.match(skill('Ember Thread').blockedBy,/Testing Plaza/);
+  const before=structuredClone(data.state);
+  await send('Use Ember Thread');
+  assert.equal(data.narration,skill('Ember Thread').blockedBy);
+  assert.deepEqual(data.state,before);
+  await send('Go to Testing Plaza');
+  await send('Train to the next stage');
+  assert.match(skill('Ember Thread').blockedBy,/need 12 Qi and 2 energy.*Cultivate first/);
+  await send('Use Still Breath');
+  assert.match(skill('Ember Thread').blockedBy,/need 12 Qi/);
+  await send('Use Still Breath');
+  assert.equal(skill('Ember Thread').blockedBy,null);
+  await send('Use Ember Thread');
+  assert.equal(skill('Ember Thread').uses,1);
+  assert.match(skill('Ember Thread').blockedBy,/Cultivate first/);
+  for(let i=0;i<10;i++) await send('Use Still Breath');
+  assert.match(skill('Still Breath').blockedBy,/Qi is full/);
+  data=(await open(campaign,world)).data;
+  assert.match(skill('Still Breath').blockedBy,/Qi is full/);
+  assert.equal(skill('Ember Thread').blockedBy,null);
+});
