@@ -496,6 +496,22 @@ function home() {
   };
 }
 
+const withCampaignKey = (id, change) =>
+  navigator.locks ? navigator.locks.request(keyName(id), change) : change();
+
+// An old tab must not remove a replacement run or its notes.
+async function clearDeletedLocalKey(game, unpin = false) {
+  const id = game.w.id;
+  return withCampaignKey(id, () => {
+    const stored = localStorage.getItem(keyName(id));
+    if (stored !== null && stored !== game.key) return false;
+    localStorage.removeItem(notesKey(id));
+    localStorage.removeItem(keyName(id));
+    if (unpin) localStorage.setItem('irm-pins', JSON.stringify(deck('pins').filter(x=>x!==id)));
+    return true;
+  });
+}
+
 async function readKey(id, allowCreate) {
   const access = () => {
     let previous;
@@ -509,7 +525,7 @@ async function readKey(id, allowCreate) {
     catch { throw Error('This browser couldn’t store a new playthrough. No new game was started. Allow site storage or free up space, then retry loading.'); }
     return key;
   };
-  return navigator.locks ? navigator.locks.request(keyName(id), access) : access();
+  return withCampaignKey(id, access);
 }
 
 async function play(id, resumeOnly = false) {
@@ -738,14 +754,19 @@ function render() {
       (game.deleted ? '<button id="start-after-delete" class="btn">Start a fresh playthrough</button>' : '<button id="reload" class="btn">Retry loading</button>')}${archive(w.id)}</div>`;
     bindArchive(w.id);
     if ($('reload')) $('reload').onclick = () => play(w.id);
-    if ($('start-after-delete')) $('start-after-delete').onclick = () => {
-      if (isLinkedSave(w)) return launchSeparately(game,'restart');
+    if ($('start-after-delete')) $('start-after-delete').onclick = async event => {
+      const button = event.currentTarget;
+      button.disabled = true;
       try {
-        localStorage.removeItem(notesKey(w.id));
-        localStorage.removeItem(keyName(w.id));
-      } catch { storageWarning('Could not clear the old playthrough on this device.'); return; }
-      delete game.unsavedNote;
-      setDraft(game, ''); setRejected(game, []); game.key = null; game.resumeOnly = false; game.deleted = false; play(w.id);
+        if (isLinkedSave(w)) return await launchSeparately(game,'restart');
+        const cleared = await clearDeletedLocalKey(game);
+        if (current !== game) return;
+        if (!cleared) return await launchSeparately(game,'restart');
+        delete game.unsavedNote;
+        setDraft(game, ''); setRejected(game, []); game.key = null; game.resumeOnly = false; game.deleted = false;
+        await play(w.id);
+      } catch { storageWarning('Could not clear the old playthrough on this device.'); }
+      finally { button.disabled = false; }
     };
     return;
   }
@@ -906,12 +927,11 @@ function render() {
       openWorlds.delete(w.id);
       let localFailure=false;
       try {
-        localStorage.removeItem(keyName(w.id)); localStorage.removeItem(notesKey(w.id));
-        if (/^run-[a-f0-9]{32}$/.test(w.id)) await withRunCards(latest=>{
+        const cleared=await clearDeletedLocalKey(game,true);
+        if (cleared && /^run-[a-f0-9]{32}$/.test(w.id)) await withRunCards(latest=>{
           if (latest.some(copy=>copy.id===w.id)) writeRunCards(latest.filter(copy=>copy.id!==w.id));
         });
         sessionStorage.removeItem(pendingName(w.id));
-        localStorage.setItem('irm-pins',JSON.stringify(deck('pins').filter(x=>x!==w.id)));
       } catch { localFailure=true; }
       if (current===game) {
         goToWorlds();
