@@ -2394,6 +2394,44 @@ test('technique comparisons answer both named moves without casting either', asy
   }
 });
 
+test('travel plans do not move the player or spend turns before their condition', async () => {
+  const {interpret}=await import('../lib/intent.js');
+  assert.equal(interpret('Go to The Room After Dark').action,'travel');
+  assert.equal(interpret('Ask Lin to go to Sect Archive after I rest').type,'dialogue');
+  for (const [world, destination] of [['h','Sect Archive'],['t','Stairwell Landing']]) {
+    const campaign=key();
+    const load=async ()=>(await open(campaign,world)).data;
+    let data=await load();
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    const initial=structuredClone(data.state);
+    for (const command of [
+      `Go to ${destination} after I rest`,
+      `After I rest, go to ${destination}`,
+      `Head to ${destination} once we finish talking`,
+      `Go to ${destination} only if it is safe`,
+      `Go to ${destination} after resting and then Look around`,
+    ]) {
+      await send(command);
+      assert.match(data.narration,/No action taken/,command);
+      assert.doesNotMatch(data.narration,/I handled the first part/,command);
+      assert.deepEqual(data.state,initial,command);
+    }
+    await send(`Go to ${destination}`);
+    assert.match(data.narration,/You arrive at/);
+    assert.equal(data.state.turn,initial.turn+1);
+    assert.equal(data.state.location,destination);
+    data=await load();
+    const arrived=structuredClone(data.state);
+    await send('Go back after I rest');
+    assert.match(data.narration,/Send “Rest” to rest first/);
+    assert.deepEqual(data.state,arrived);
+  }
+});
+
 test('Hollow Star directions reveal the chamber only after reading folio seven', async () => {
   const campaign=key();
   const load=async()=>(await open(campaign)).data;

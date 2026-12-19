@@ -149,7 +149,7 @@ async function campaign(res, body, store, encryption) {
       ? {narration: 'You can start separately without erasing this story. Use **Start a separate run** below.', resolved: false, launch: 'restart'}
       : resolveAdventure(story, session, intent)
     : resolve(story, session, intent));
-  if (intent.deferred) result.narration += '\n\nI handled the first part. Send the next action separately.';
+  if (intent.deferred && !intent.plan && !intent.incompleteQuote) result.narration += '\n\nI handled the first part. Send the next action separately.';
   const {state} = session;
   if (result.resolved) {
     for (const narration of result.trainingTurns ?? [result.narration]) {
