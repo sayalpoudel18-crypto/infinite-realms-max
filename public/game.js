@@ -572,10 +572,14 @@ async function play(id, resumeOnly = false) {
     game.deleted = false;
     game.data = result;
     if (game.pending) await submit(game, game.pending);
-    if (current === game && game.data && new URLSearchParams(location.search).get('play') !== id) {
-      // Keep only a local card ID in this tab’s history, never its secret
-      // key or a public URL. Reloading may resume, but cannot start a save.
-      try { history.replaceState({localResumeId:id}, ''); } catch {}
+    if (current === game && game.data) {
+      // Even a public guest link becomes resume-only in this tab after play.
+      // Keep a matching shareable URL, but discard a stale link after switching runs.
+      const url = new URL(location.href);
+      if (url.searchParams.get('play') !== id) url.searchParams.delete('play');
+      if (history.state?.localResumeId !== id || url.href !== location.href) {
+        try { history.replaceState({localResumeId:id}, '', url); } catch {}
+      }
     }
   } catch (error) {
     if (game.resumeOnly) game.data = null;
@@ -1094,12 +1098,14 @@ const guestId = publicWorldId(new URLSearchParams(location.search).get('play') ?
 const localResume = history.state?.localResumeId ?? history.state?.customResumeId;
 const localPreset = publicWorldId(localResume ?? '');
 presetResumeOnly = localPreset.startsWith('p');
-guestPresetId = presetResumeOnly ? localPreset : guestId.startsWith('p') ? guestId : '';
+guestPresetId = presetResumeOnly ? localPreset : !localResume && guestId.startsWith('p') ? guestId : '';
 home();
 if (allWorlds().some(w=>w.id===localResume)) {
   play(localResume, true);
 } else if (guestPresetId) {
   openGuestPreset();
+} else if (localResume) {
+  storageWarning('This device could not find the card for your saved run. Nothing was restarted. If you have its transfer file, open it from Worlds.');
 } else if (guestId) {
   play(guestId);
 }
