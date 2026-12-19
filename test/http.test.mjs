@@ -2940,3 +2940,40 @@ test('cultivation energy check distinguishes one drill from a full stage and inc
   assert.match(data.narration,/4 energy.*4 for the Prism Trial.*0 energy now.*rest/s);
   assert.deepEqual(data.state,before);
 });
+
+test('Farm and Fox trades the fair harvest against seed for all three farms', async () => {
+  for(const [id,choice,payoff] of [
+    ['a','Return the warmth to the orchard',/seed in the wool has frozen/],
+    ['b','Save the valley’s seeds',/three farmers carry a sack each/],
+  ]) {
+    const world='p8', campaign=key(), load=async()=>(await open(campaign,world)).data;
+    let data=await load();
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    assert.match(data.turns[0].text,/fox named Nuri.*borrowed your orchard’s warmth/s);
+    await send('Ask Nuri about the frost');
+    assert.match(data.narration,/used to leave the smallest one/);
+    assert.equal(data.state.turn,0);
+    await send('Inspect the warm pear tree');
+    data=await load();
+    await send('Ask him why');
+    assert.match(data.narration,/torn wool.*receipt/s);
+    assert.equal(data.state.turn,1);
+    for(let i=0;i<8 && data.state.clues.length<4;i++) await send(data.director.options[0]);
+    assert.equal(data.state.clues.length,4);
+    await send('Ask Nuri about the warmth');
+    assert.match(data.narration,/seed may freeze.*three farms can plant/s);
+    const baseline=structuredClone(data.state);
+    for(const probe of [choice+'?','Win the cooking contest at the festival','Check the seed sacks again']) {
+      await send(probe);
+      assert.deepEqual(data.state,baseline,probe);
+    }
+    await send(choice);
+    assert.match(data.narration,payoff);
+    assert.equal(data.state.ending?.id,id);
+    assert.equal((await load()).state.ending.id,id);
+  }
+});

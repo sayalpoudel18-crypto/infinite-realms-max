@@ -37,6 +37,17 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
                 expect(page.get_by_role('button', name='Send', exact=True)).to_be_enabled()
                 expect(page.locator('.gm').last).to_contain_text('I don’t want a grand confession')
                 expect(page.locator('.sub')).to_contain_text('Turn 0')
+            if world=='p8':
+                expect(page.locator('.gm').last).to_contain_text('fox named Nuri')
+                page.get_by_role('button',name='Ask Nuri about the frost',exact=True).click()
+                expect(page.locator('.gm').last).to_contain_text('leave the smallest one')
+                page.reload()
+                page.get_by_role('textbox',name='Your message').fill('Ask him why')
+                with page.expect_response(lambda r: r.url.endswith('/api/story')) as followup:
+                    page.get_by_role('button',name='Send',exact=True).click()
+                assert followup.value.ok and followup.value.json()['state']['turn'] == 0
+                expect(page.locator('.gm').last).to_contain_text('look after her tree')
+                expect(page.get_by_role('textbox',name='Your message')).to_have_value('')
             if world=='p14':
                 expect(page.locator('.gm').last).to_contain_text('misses the third')
                 page.get_by_role('button',name='Ask Wynn about the whistle',exact=True).click()
@@ -58,6 +69,9 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
             assert len(current['clues']) == 4, world
             ending = tap(option)['ending']
             assert ending['id'] == ('a', 'b')[option], world
+            if world=='p8':
+                expect(page.locator('.gm').last).to_contain_text(
+                    'seed in the wool has frozen' if option==0 else 'three farmers carry a sack each')
             if world=='p14':
                 expect(page.locator('.gm').last).to_contain_text(
                     'wish we still had the journal' if option==0 else 'outside as proof')
