@@ -1,3 +1,14 @@
+# Infinite Realms Max playtest v0.9.47
+
+Staged candidate; not deployed. Includes v0.9.46 and the changes below.
+
+- **Neon Harbor:** Follow Toma’s trail with Sam. Bring your brother home tonight, or share the proof so all seven families can find their people.
+- **Quoted dialogue:** Lin keeps your whole statement inside single quotes, even with “and then” in the middle. Send the next action separately.
+- **Cultivation:** Get the energy cost for one drill or for an entire stage, including any required trial.
+- **Save safety:** Restarting in an old tab can’t unlink a newer save or remove its notes.
+
+Preview release is gated on the no-charge hosting and storage checks below. No production alias changes.
+
 # Infinite Realms Max playtest v0.9.46
 
 Staged candidate; not deployed. Includes v0.9.45 and the changes below.
