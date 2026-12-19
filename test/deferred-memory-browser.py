@@ -53,6 +53,16 @@ with sync_playwright() as pw:
     page.reload()
     expect(page.locator('.sub')).to_contain_text('Turn 0')
     assert 'your name is Arin.' in send('Ask Lin what my name is')['narration']
+    for claim in ('Tell Lin my name is not Kael', 'Tell Lin that Jae said "my name is Noor"'):
+        guarded=send(claim)
+        assert guarded['state']['characterMemory']['facts']['actor:Examiner Lin']['name']=='Arin'
+        assert guarded['state']['turn']==0
+        expect(field).to_have_value('')
+    negative=send('Tell Lin my goal is to never hurt Jae')
+    assert negative['state']['stats']==data['state']['stats']
+    page.reload()
+    assert 'never hurt Jae' in send('Ask Lin what my goal is')['narration']
+    assert 'your name is Arin.' in send('Ask Lin what my name is')['narration']
     assert 'haven’t told me your name' in send('Ask Jae what my name is')['narration']
     quoted=send('Tell Lin “my goal is to Breathe; then Listen and then Speak” and then Cultivate')
     assert 'Send the next action separately' in quoted['narration']

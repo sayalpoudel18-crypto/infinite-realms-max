@@ -3045,3 +3045,47 @@ test('named returns and last-stop questions work without guessing or spending ex
     assert.equal(data.state.turn,3);
   }
 });
+
+test('NPC memory rejects other speakers and negated names but keeps negative goals', async () => {
+  const campaign=key(), world='h', load=async()=>(await open(campaign,world)).data;
+  let data=await load();
+  const facts=name=>data.state.characterMemory?.facts['actor:'+name];
+  const send=async message=>{
+    const r=await story(campaign,data.revision,message,{world});
+    assert.equal(r.status,200,message);
+    return data=r.data;
+  };
+  const start=data.state.stats;
+  await send('Tell Lin my name is Arin');
+  for(const message of [
+    'Tell Lin my name is not Kael',
+    'Tell Lin my name is Kael if asked',
+    'Tell Lin my name is Kael or Noor',
+    'Tell Lin that Jae said "my name is Noor"',
+    'Tell Lin Jae promised "I promise to bring the note"',
+    'Do not tell Lin my name is Vale',
+    'Ask Lin whether my name is Vale?',
+  ]) {
+    await send(message);
+    assert.equal(facts('Examiner Lin').name,'Arin',message);
+    assert.equal(facts('Examiner Lin').promise,undefined,message);
+    assert.equal(data.state.turn,0,message);
+    assert.deepEqual(data.state.stats,start,message);
+  }
+  await send('Tell Lin my goal is to never hurt Jae');
+  assert.equal(facts('Examiner Lin').goal,'never hurt Jae');
+  await send('Tell Lin that my name is actually Sora');
+  await send('Tell Jae my name is Arin');
+  await send('Narrator, remember my goal is to not miss the bell');
+  data=await load();
+  await send('Ask Lin what my name is');
+  assert.match(data.narration,/name is Sora/);
+  await send('Ask Lin what my goal is');
+  assert.match(data.narration,/never hurt Jae/);
+  assert.equal(facts('Guard Jae').name,'Arin');
+  assert.equal(facts('Narrator').goal,'not miss the bell');
+  assert.equal(data.state.turn,0);
+  assert.deepEqual(data.state.stats,start);
+  await send("Don't cultivate");
+  assert.equal(data.state.turn,0);
+});
