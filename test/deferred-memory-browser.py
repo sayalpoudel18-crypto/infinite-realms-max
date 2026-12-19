@@ -61,6 +61,15 @@ with sync_playwright() as pw:
     page.reload()
     expect(page.locator('.sub')).to_contain_text('Turn 0')
     assert 'Breathe; then Listen and then Speak' in send('Ask Lin what my goal is')['narration']
+    single=send("Tell Lin 'my goal is to breathe and then listen'; Cultivate")
+    assert single['state']['turn']==0 and single['state']['stats']==data['state']['stats']
+    assert 'Send the next action separately' in single['narration']
+    expect(field).to_have_value('')
+    page.reload()
+    assert 'breathe and then listen' in send('Ask Lin what my goal is')['narration']
+    unfinished=send("Tell Lin ‘my goal is to rest; then train")
+    assert 'quote looks unfinished' in unfinished['narration']
+    assert 'breathe and then listen' in send('Ask Lin what my goal is')['narration']
     to_lin=send('Tell Lin my goal is to find the narrator')
     assert 'find the narrator' in to_lin['state']['characterMemory']['facts']['actor:Examiner Lin']['goal']
     assert 'actor:Narrator' not in to_lin['state']['characterMemory']['facts']

@@ -1766,6 +1766,12 @@ test('a deferred follow-up never spills into character memory or executes', asyn
 
 test('quoted NPC facts keep internal separators and defer only outside commands', async () => {
   for (const [line, field, value, deferred] of [
+    ["Tell Lin 'my goal is to breathe and then listen'; Cultivate",'goal','breathe and then listen',true],
+    ["Tell Lin ‘my goal is to study; then it’s time to practice’",'goal','study; then it’s time to practice',false],
+    ["Tell Lin 'my name is O'Neill' and then Cultivate",'name',"O'Neill",true],
+    ["Tell Lin my name is O'Neill and then Cultivate",'name',"O'Neill",true],
+    ["Tell Lin 'my goal is to breathe and then listen",'goal',undefined,false],
+    ["Tell Lin my goal is to help the guards' captain; Cultivate",'goal',"help the guards' captain",true],
     ['Tell Lin “my goal is to learn” and then Cultivate','goal','learn',true],
     ['Tell Lin "my name is Arin"; Cultivate','name','Arin',true],
     ['Tell Lin “my name is O’Neill” AND THEN Cultivate','name','O’Neill',true],
