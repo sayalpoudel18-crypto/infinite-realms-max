@@ -2015,8 +2015,11 @@ test('all three trials are named correctly and Spirit Core stops spending turns 
     'Give Lin the evidence for a private inquiry']) await send(line);
   assert.ok(data.state.chapterTwo.ending);
   await noSpend('Take the Prism Trial',/already passed the Prism Trial/);
+  await noSpend('Try to take the Prism Trial',/already passed the Prism Trial/);
+  await noSpend('Attempt the Chamber Trial',/already passed the Chamber Trial/);
+  await noSpend('What is the Silent Bell Trial?',/separate circuit.*4 energy/s);
   assert.equal(data.state.progression.level,9);
-  await send('Take the Silent Bell Trial');
+  await send('Attempt the Silent Bell Trial');
   assert.equal(data.state.progression.level,10);
   await trainTo(12,false);
   assert.match(data.narration,/core keeps its rhythm/);

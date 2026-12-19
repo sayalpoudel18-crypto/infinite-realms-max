@@ -45,8 +45,27 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
     train(9)
     for line in ['Read the letter','Go to Sect Archive','Compare the night ledger','Go to Bell Tower',
                  'Tell Mei I promise to keep her safe','Ask her what happened to the bell','Go to the Testing Plaza',
-                 'Give Lin the evidence for a private inquiry','Take the Silent Bell Trial']:
+                 'Give Lin the evidence for a private inquiry']:
         send(line)
+    page.reload()
+    ready = current['state']
+    for command, words in (
+        ('Try to take the Prism Trial', 'already passed the Prism Trial'),
+        ('Attempt the Chamber Trial', 'already passed the Chamber Trial'),
+        ('What is the Silent Bell Trial?', '4 energy'),
+    ):
+        expect(box).to_be_enabled()
+        box.fill(command)
+        with page.expect_response(lambda r: r.url.endswith('/api/story')) as got:
+            page.get_by_role('button', name='Send', exact=True).click()
+        current = got.value.json()
+        assert got.value.ok and current['state']['stats'] == ready['stats']
+        assert current['state']['progression'] == ready['progression']
+        assert current['state']['turn'] == ready['turn']
+        expect(page.locator('.gm').last).to_contain_text(words)
+        expect(box).to_have_value('')
+    send('Attempt the Silent Bell Trial')
+    assert current['state']['progression']['level'] == 10
     train(12, ready=False)
     page.reload()
     turn = current['state']['turn']
