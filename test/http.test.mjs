@@ -2446,6 +2446,18 @@ test('rest questions predict capped recovery and never spend a turn', async () =
   await send('How many rests to full energy?');
   assert.match(current.narration,/2 rests.*to refill energy/);
   assert.deepEqual(current.state,depleted);
+  for (const [line,answer] of [
+    ['Rest until my energy is full',/2 rests.*refill energy/],
+    ['How many rests until I have full energy?',/2 rests.*refill energy/],
+    ['Sleep until my HP is full',/HP is already full/],
+    ['Rest until my Qi is full',/Rest does not restore Qi/],
+    ['Rest until the bell rings',/doesn’t queue repeated rests/],
+    ['Take a break for 3 turns',/doesn’t queue repeated rests/],
+  ]) {
+    await send(line);
+    assert.match(current.narration,answer,line);
+    assert.deepEqual(current.state,depleted,line);
+  }
   await send('Catch my breath');
   assert.equal(current.state.stats.energy,depleted.stats.energy+24);
   assert.equal(current.state.turn,depleted.turn+1);
