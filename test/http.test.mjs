@@ -3182,3 +3182,34 @@ test('Festival Rival gives Theo a voice and makes a fair redraw a real trade-off
     assert.equal((await load()).state.ending.id,id);
   }
 });
+
+test('preset witness clues require a question addressed to the witness', async () => {
+  for(const inquiry of ['Ask Noor who wrote the letters', 'Ask them who wrote the letters', 'Talk to the librarian about the handwriting']) {
+    const world='p2', campaign=key(), load=async()=>(await open(campaign,world)).data;
+    let data=await load();
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    for(let i=0;i<3;i++) await send(data.director.options[0]);
+    assert.equal(data.state.clues.length,2);
+    const turn=data.state.turn;
+    for(const message of [
+      'Ask Theo whether Librarian Noor knows about the letters',
+      'Tell Noor I lost the letters',
+      'Greet Noor and mention the handwriting',
+      'Ask Noor or Theo about the letters',
+    ]) {
+      await send(message);
+      assert.equal(data.state.clues.length,2,message);
+      assert.equal(data.state.turn,turn,message);
+    }
+    await send('Greet Noor');
+    data=await load();
+    await send(inquiry);
+    assert.equal(data.state.clues.length,3,inquiry);
+    assert.equal(data.state.turn,turn+1,inquiry);
+    assert.match(data.narration,/Noor holds the letter/);
+  }
+});
