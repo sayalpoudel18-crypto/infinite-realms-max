@@ -26,6 +26,8 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
     send('What do I see?', 'Here: Warden Iri, Recruit Kade', 0)
     send('Show me the map', 'Places you can visit', 0)
     send('How do I get to the stairs?', 'Go to Stairwell Landing', 0)
+    send('Search my bag near the interface', 'hasn’t uncovered a clue', 0)
+    send('Read the interface log after I rest', 'Give the action on its own', 0)
     send('Observe the interface log', 'Ninety-nine earlier attempts', 1)
     send('Journey to the stairwell after I rest', 'No action taken', 1)
     send('Where am I?', 'You’re at Tower Lobby', 1)

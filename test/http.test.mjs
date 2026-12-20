@@ -3436,3 +3436,28 @@ test('Hollow Pine gives the flood-bell decision to the player and remembers Mei'
     assert.deepEqual((await load()).state.ending,{id,title});
   }
 });
+
+test('authored investigations require the actual target and a present action',async()=>{
+  for(const [world,probes,command,match] of [
+    ['t',['Search my bag near the interface','Read the interface log after I rest'],'Read my wristband',/Ninety-nine earlier attempts/],
+    ['n',['Inspect my shoes in the room','Inspect the camera footage before I speak to Pike'],'Check the camera feed',/The feed drifts forty minutes/],
+    ['a',['Search a bag near the radio','Listen to the radio after I sleep'],'Listen to the recording of the voice',/The voice repeats exact phrases/],
+    ['v',['Check the fireplace near the contract','Read the contract once I have rested'],'Inspect the engagement seal',/The seal does not match/],
+    ['s',['Search the locker near the distress signal','Review the distress message after I rest'],'Read the distress message',/A timestamp forty-two years ahead/],
+  ]) {
+    const campaign=key();
+    let data=(await open(campaign,world)).data;
+    const start=structuredClone(data.state);
+    for(const message of probes) {
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      data=r.data;
+      assert.deepEqual(data.state,start,world+': '+message);
+    }
+    const r=await story(campaign,data.revision,command,{world});
+    assert.equal(r.status,200,command);
+    assert.match(r.data.narration,match,world);
+    assert.equal(r.data.state.turn,start.turn+1);
+    assert.equal(r.data.state.clues.length,1);
+  }
+});
