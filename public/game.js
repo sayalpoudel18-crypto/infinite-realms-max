@@ -15,6 +15,8 @@ const openWorlds = new Map();
 let current;
 let legacy;
 let catalog;
+let catalogRequest;
+let catalogNav = 0;
 let catalogError = '';
 let guestPresetId = '';
 let presetResumeOnly = false;
@@ -218,25 +220,29 @@ async function launchSeparately(game, type) {
 }
 
 
-async function loadCatalog() {
-  if (catalog) return;
-  try {
-    const {status, result} = await api('/api/adventures');
-    if (status !== 200 || !Array.isArray(result.worlds)) throw Error('Could not load the adventure library.');
-    catalog = result;
-    catalogError = '';
-  } catch { catalogError = 'Could not load the adventure library. Try opening it again.'; }
+function loadCatalog() {
+  if (catalog) return Promise.resolve();
+  if (!catalogRequest) catalogRequest = (async () => {
+    try {
+      const {status, result} = await api('/api/adventures');
+      if (status !== 200 || !Array.isArray(result.worlds)) throw Error('Could not load the adventure library.');
+      catalog = result;
+      catalogError = '';
+    } catch { catalogError = 'Could not load the adventure library. Try opening it again.'; }
+  })().finally(() => { catalogRequest = undefined; });
+  return catalogRequest;
 }
 
 async function openGuestPreset() {
   const status = $('guest-preset-status'), retry = $('guest-preset-retry');
   const id = guestPresetId;
   if (!status || !retry || !id || retry.disabled) return;
+  const opening = ++catalogNav;
   retry.disabled = true;
   status.textContent = presetResumeOnly ? 'Reopening your saved adventure…' : 'Opening your guest adventure…';
   await loadCatalog();
   // A late response must not replace a different story the guest just chose.
-  if (!status.isConnected || current || guestPresetId !== id) return;
+  if (opening !== catalogNav || !status.isConnected || current || guestPresetId !== id) return;
   if (catalog && allWorlds().some(w => w.id === id)) {
     await play(id, presetResumeOnly);
     return;
@@ -341,10 +347,11 @@ function home() {
   if ($('guest-preset-retry')) $('guest-preset-retry').onclick = openGuestPreset;
   if ($('library-retry')) $('library-retry').onclick = async event => {
     const retry = event.currentTarget, status = $('library-retry-status'), previous = status.textContent;
+    const opening = ++catalogNav;
     retry.disabled = true;
     status.textContent = 'Loading the adventure library…';
     await loadCatalog();
-    if (!retry.isConnected || current) return;
+    if (opening !== catalogNav || !retry.isConnected || current) return;
     if (!catalog) {
       status.textContent = previous;
       retry.disabled = false;
@@ -439,28 +446,34 @@ function home() {
       form.elements.passphrase.value = '';
     } finally { button.disabled = false; }
   };
-  $('open-library').onclick = async () => {
-    savedOnly = false; browse = true; creatorOpen = false; catalogError = '';
-    await loadCatalog();
-    home(); $('filter').focus();
-  };
-  $('saved-view').onclick = async () => {
-    savedOnly = !savedOnly;
-    if (savedOnly) await loadCatalog();
-    home(); $('saved-view').focus();
-  };
-  $('show-creator').onclick = async () => {
-    creatorOpen = !creatorOpen;
-    if (creatorOpen) restoreOpen = false;
-    if (creatorOpen) { catalogError = ''; await loadCatalog(); }
+  async function navigateLibrary(event, needsCatalog, update, focus) {
+    const control = event.currentTarget, opening = ++catalogNav;
+    if (needsCatalog) {
+      control.setAttribute('aria-busy','true');
+      await loadCatalog();
+      control.removeAttribute('aria-busy');
+    }
+    if (opening !== catalogNav || !control.isConnected || current) return;
+    update();
     home();
-    if (creatorOpen) $('create-adventure').querySelector('select').focus();
-    else $('show-creator').focus();
+    focus()?.focus();
+  }
+  $('open-library').onclick = event => navigateLibrary(event, true,
+    () => { savedOnly = false; browse = true; creatorOpen = false; }, () => $('filter'));
+  $('saved-view').onclick = event => {
+    const next = !savedOnly;
+    return navigateLibrary(event, next, () => { savedOnly = next; }, () => $('saved-view'));
   };
-  $('browse').onclick = async () => {
-    browse = !browse; savedOnly = false; creatorOpen = browse;
-    if (browse) { catalogError = ''; await loadCatalog(); }
-    home(); $('browse').focus();
+  $('show-creator').onclick = event => {
+    const next = !creatorOpen;
+    return navigateLibrary(event, next, () => {
+      creatorOpen = next;
+      if (next) restoreOpen = false;
+    }, () => next ? $('create-adventure')?.querySelector('select') : $('show-creator'));
+  };
+  $('browse').onclick = event => {
+    const next = !browse;
+    return navigateLibrary(event, next, () => { browse = next; savedOnly = false; creatorOpen = next; }, () => $('browse'));
   };
   if ($('create-adventure')) $('create-adventure').onsubmit = async event => {
     event.preventDefault();
