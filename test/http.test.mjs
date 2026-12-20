@@ -3302,3 +3302,41 @@ test('named trial questions explain current blockers without opening or paying f
   state.stats.energy=6;
   assert.match(ask('could i redirect the surge?'),/guide the surge into the spare groove/);
 });
+
+test('Heian Court makes its witness choice matter without spending turns on questions', async () => {
+  for(const [id,choice,ending] of [
+    ['a','Make the register public',/storehouse doors are open.*Haku is still standing/s],
+    ['b','Submit the sealed petition',/Haku signs where the screens hide.*one more night of rice/s],
+  ]) {
+    const world='p9', campaign=key(), load=async()=>(await open(campaign,world)).data;
+    let data=await load();
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    assert.match(data.turns[0].text,/petition on blue paper/);
+    await send('Ask Sen about the petition');
+    assert.match(data.narration,/one sack, not a favor/);
+    assert.equal(data.state.turn,0);
+    await send(data.director.options[0]);
+    data=await load();
+    await send('Ask them why');
+    assert.match(data.narration,/stamp hasn’t dried/);
+    assert.equal(data.state.turn,1);
+    for(let i=0;i<8 && data.state.clues.length<4;i++) await send(data.director.options[0]);
+    assert.equal(data.state.clues.length,4);
+    assert.match(data.state.clues[2],/Haku will sign a sealed statement/);
+    await send('Ask Sen about the witness');
+    assert.match(data.narration,/Haku asked us not to say their name/);
+    const before=structuredClone(data.state);
+    for(const probe of [choice+'?','Present the register to the Emperor','Confront Captain Raiden']) {
+      await send(probe);
+      assert.deepEqual(data.state,before,probe);
+    }
+    await send(choice);
+    assert.match(data.narration,ending);
+    assert.equal(data.state.ending?.id,id);
+    assert.equal((await load()).state.ending.id,id);
+  }
+});
