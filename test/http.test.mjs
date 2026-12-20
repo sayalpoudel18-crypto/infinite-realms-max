@@ -964,6 +964,13 @@ test('all four cultivation paths uncover distinct, optional evidence and honor a
     assert.equal(current.state.turn,turn);
     assert.deepEqual(current.state.stats,stats);
     assert.equal(current.state.chapterTwo.evidence.rootLead,undefined);
+    for(const suffix of [' without spending Qi','; rest',' and the door']) {
+      await send(command+suffix);
+      assert.match(current.narration,/No Qi or time spent/);
+      assert.equal(current.state.turn,turn);
+      assert.deepEqual(current.state.stats,stats);
+      assert.equal(current.state.chapterTwo.evidence.rootLead,undefined);
+    }
     await send(command);
     assert.equal(current.state.turn,turn+1,world+": "+current.narration);
     assert.equal(current.state.stats.qi,stats.qi-qi);
@@ -3488,4 +3495,29 @@ test('Tower: asking about Iri does not ask Iri, and telling her something is not
   assert.match(data.narration,/you found the marks again/i);
   assert.deepEqual(data.state.discovered,['t1','t2','t3']);
   assert.equal(data.state.turn,turn+1);
+});
+
+test('named techniques respect the requested target and paid-use limits',async()=>{
+  for(const [world,skill,rejected,accepted] of [
+    ['h-fire','Ember Thread',['Use Ember Thread without spending Qi','Use Ember Thread on the door','Use Ember Thread twice','Use Ember Thread; rest'],'Practice Ember Thread on the practice lantern'],
+    ['h-dual','Stillwater Veil',['Use Stillwater Veil on the doorway','Use Stillwater Veil without using energy'],'Cast Stillwater Veil on myself'],
+  ]) {
+    const campaign=key();
+    let data=(await open(campaign,world)).data;
+    const start=structuredClone(data.state);
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    for(const line of rejected) {
+      await send(line);
+      assert.deepEqual(data.state,start,line);
+      assert.match(data.narration,/No Qi or time spent/,line);
+    }
+    await send(accepted);
+    assert.equal(data.state.turn,1,accepted);
+    assert.equal(data.state.techniqueMastery[skill],1);
+    assert.ok(data.state.stats.qi<start.stats.qi);
+  }
 });

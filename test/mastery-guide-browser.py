@@ -28,6 +28,10 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
         expect(field).to_be_enabled()
         return result.value.json()
 
+    for probe in ('Use Ember Thread on the door','Use Ember Thread without spending Qi','Use Ember Thread; rest'):
+        answer = send(probe)
+        assert answer['state']['turn']==0 and answer['state'].get('techniqueMastery') is None
+        assert 'No Qi or time spent' in answer['narration']
     open_guide()
     expect(ember).to_contain_text('3 more successful uses to reach Practiced')
     expect(ember).to_contain_text('1 less energy')

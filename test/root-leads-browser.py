@@ -44,6 +44,8 @@ with sync_playwright() as pw:
     command = 'Use Stillwater Veil on the bell mark'
     say(command + '?')
     expect(gm).to_contain_text('Asking does not spend Qi or time')
+    say(command + ' without spending Qi')
+    expect(gm).to_contain_text('No Qi or time spent')
     button(command).click()
     expect(gm).to_contain_text('chalk mark for holding the bell')
     page.reload()
