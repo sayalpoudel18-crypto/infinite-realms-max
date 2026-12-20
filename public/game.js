@@ -295,7 +295,7 @@ function home() {
         </div>
         ${cover(w)}<div class="card-copy"><span class="tag">${esc(w.genres.slice(0, 2).join(' · '))}</span>
         <h3>${esc(w.title)}</h3><p>${esc(w.premise)}</p>
-        <button class="btn pri play" data-id="${esc(w.id)}" aria-label="${saved ? 'Continue' : 'Play'} ${esc(w.title)}">${saved ? 'Continue story' : 'Play adventure'}</button></div></article>`;
+        <button class="btn pri play" data-id="${esc(w.id)}" data-resume="${saved}" aria-label="${saved ? 'Continue' : 'Play'} ${esc(w.title)}">${saved ? 'Continue story' : 'Play adventure'}</button></div></article>`;
   };
   const myGames = savedOnly ? 'All adventures' : 'Your games';
   const heading = savedOnly ? 'Your games' : browse ? 'Adventure library' : 'Featured adventures';
@@ -385,7 +385,7 @@ function home() {
     if (savedOnly) matches.sort((a,b) => Number(pins.includes(b.id)) - Number(pins.includes(a.id)));
     $('world-list').innerHTML = matches.length ? matches.map(card).join('') :
       '<p class="empty">' + (savedOnly && !entries.length ? (!catalog && catalogError ? 'No saved adventures are visible right now.' : 'You haven’t started a story on this device yet.') : sort==='bookmarks' && !bookmarks.length ? 'No bookmarks yet. Tap the star on an adventure to save it here.' : 'No adventures match those filters.') + '</p>';
-    for (const button of document.querySelectorAll('.play')) button.onclick = () => play(button.dataset.id);
+    for (const button of document.querySelectorAll('.play')) button.onclick = () => play(button.dataset.id, button.dataset.resume === 'true');
     for (const button of document.querySelectorAll('.card-tool')) button.onclick = () => {
       const {deck: group, world: id} = button.dataset;
       if (!actionList(group, id)) return;
@@ -518,12 +518,12 @@ async function readKey(id, allowCreate) {
     try { previous = localStorage.getItem(keyName(id)); }
     catch { throw Error('This browser couldn’t read your playthrough. Nothing was changed. Allow site storage, then retry loading.'); }
     if (previous !== null && !/^[a-f0-9]{64}$/.test(previous)) throw Error('The device campaign key is damaged. Restore it from a browser backup before continuing.');
-    if (previous) return previous;
+    if (previous) return {key:previous, existing:true};
     if (!allowCreate) throw Error('This device is missing the key for that playthrough. Nothing was restarted. If you have its transfer file, you can reopen it from Worlds.');
     const key = hex(32);
     try { localStorage.setItem(keyName(id), key); }
     catch { throw Error('This browser couldn’t store a new playthrough. No new game was started. Allow site storage or free up space, then retry loading.'); }
-    return key;
+    return {key, existing:false};
   };
   return withCampaignKey(id, access);
 }
@@ -548,7 +548,9 @@ async function play(id, resumeOnly = false) {
   try {
     if (!game.key) {
       // A transfer points at a particular server save, never a new campaign.
-      game.key = await readKey(id,!game.resumeOnly);
+      const identity = await readKey(id,!game.resumeOnly);
+      game.key = identity.key;
+      game.resumeOnly ||= identity.existing;
       try {
         const savedDraft = JSON.parse(sessionStorage.getItem(draftName(id)));
         if (savedDraft?.key === game.key && typeof savedDraft.text === 'string') {
@@ -578,10 +580,14 @@ async function play(id, resumeOnly = false) {
         storageWarning('The pending request could not be recovered from this tab.');
       }
     }
-    const {status, result} = await api('/api/campaign', {world: w.serverId ?? id, key: game.key, custom: w.custom, resumeOnly:game.resumeOnly});
+    const resume = game.resumeOnly;
+    // After sending an open, an interrupted response might hide a committed save.
+    // A retry must read it rather than create another campaign.
+    game.resumeOnly = true;
+    const {status, result} = await api('/api/campaign', {world: w.serverId ?? id, key: game.key, custom: w.custom, resumeOnly:resume});
     if (status !== 200) {
       if (status === 410 && result.deleted) { game.deleted = true; game.missingCampaign = false; game.data = null; setDraft(game, ''); setRejected(game, []); remember(game,null); }
-      if (status === 404 && game.resumeOnly) {
+      if (status === 404 && resume) {
         if (result.missingCampaign === true) {
           markMissingCampaign(game, game.pending);
           return;
@@ -592,7 +598,6 @@ async function play(id, resumeOnly = false) {
     }
     game.deleted = false;
     game.missingCampaign = false;
-    game.resumeOnly = true;
     game.data = result;
     if (game.pending) await submit(game, game.pending);
     if (current === game && game.data) {
@@ -767,7 +772,15 @@ function render() {
 ${esc(text)}</textarea>`).join('')}
       </div>`);
     }
+    if (game.missingCampaign && !busy) $('reload')?.insertAdjacentHTML('afterend',
+      ' <button type="button" id="start-without-save" class="btn">Start a separate playthrough</button>');
     bindArchive(w.id);
+    if ($('start-without-save')) $('start-without-save').onclick = async event => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try { await launchSeparately(game, 'restart'); }
+      finally { button.disabled = false; }
+    };
     if ($('reload')) $('reload').onclick = () => play(w.id);
     if ($('start-after-delete')) $('start-after-delete').onclick = async event => {
       const button = event.currentTarget;
