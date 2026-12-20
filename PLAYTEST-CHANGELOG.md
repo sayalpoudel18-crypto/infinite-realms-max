@@ -1,3 +1,15 @@
+# Infinite Realms Max playtest v0.9.48
+
+Staged candidate; not deployed. Includes v0.9.47 and the changes below.
+
+- **Farm and Fox:** Follow Nuri’s trail through the frost, then choose between the fair’s harvest and the seed three farms need for spring.
+- **Technique readiness:** The menu explains when a technique needs more Qi, more energy, or a different location.
+- **Return trips:** Say “head back to the farm” or ask “where did I come from?” Hollow Star’s opening also understands “the archive” and can return to a recorded stop.
+- **Private notes:** Typing in an old tab won’t replace a newer playthrough’s note. Download the old text if you want to keep it.
+- **Character memory:** Someone else’s quoted name will not replace yours. Characters still remember a clearly stated goal, including “never hurt Jae.”
+
+Preview release is gated on the no-charge hosting and storage checks below. No production alias changes.
+
 # Infinite Realms Max playtest v0.9.47
 
 Staged candidate; not deployed. Includes v0.9.46 and the changes below.
