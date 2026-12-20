@@ -1,3 +1,13 @@
+# Infinite Realms Max playtest v0.9.52
+
+Staged candidate; not deployed. Includes v0.9.51 and the changes below.
+
+- **The Summoner’s Village:** Trace the missing flood bell with Mei. Ring it to hold the guardian to one more winter, or free the guardian and get the village to the winch.
+- **Typed searches:** Looking in your bag near a clue won’t uncover it. A plan to investigate after resting doesn’t spend a turn.
+- **Reading and keyboard play:** Reading settings stay legible on narrow screens, and story choices show a visible outline when you reach them by keyboard.
+
+Public playtest and production are unchanged. Preview release is gated on no-charge hosting and storage.
+
 # Infinite Realms Max playtest v0.9.51
 
 Staged candidate; not deployed. Includes v0.9.50 and the changes below.
