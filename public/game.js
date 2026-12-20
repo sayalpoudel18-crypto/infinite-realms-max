@@ -580,12 +580,19 @@ async function play(id, resumeOnly = false) {
     }
     const {status, result} = await api('/api/campaign', {world: w.serverId ?? id, key: game.key, custom: w.custom, resumeOnly:game.resumeOnly});
     if (status !== 200) {
-      if (status === 410 && result.deleted) { game.deleted = true; game.data = null; setDraft(game, ''); setRejected(game, []); remember(game,null); }
-      if (status === 404 && game.resumeOnly)
+      if (status === 410 && result.deleted) { game.deleted = true; game.missingCampaign = false; game.data = null; setDraft(game, ''); setRejected(game, []); remember(game,null); }
+      if (status === 404 && game.resumeOnly) {
+        if (result.missingCampaign === true) {
+          markMissingCampaign(game, game.pending);
+          return;
+        }
         throw Error('Could not find that saved playthrough. Nothing was restarted. Check that you are on the right game link and retry.');
+      }
       throw Error(result.error);
     }
     game.deleted = false;
+    game.missingCampaign = false;
+    game.resumeOnly = true;
     game.data = result;
     if (game.pending) await submit(game, game.pending);
     if (current === game && game.data) {
@@ -752,6 +759,14 @@ function render() {
     document.querySelector('header.top').inert = false;
     $('app').innerHTML = `<div class="shell"><h1 id="story-heading" class="navigation-heading" tabindex="-1">${esc(w.title)}</h1>${message}${busy ? '<p role="status">Opening campaign…</p>' :
       (game.deleted ? '<button id="start-after-delete" class="btn">Start a fresh playthrough</button>' : '<button id="reload" class="btn">Retry loading</button>')}${archive(w.id)}</div>`;
+    if (game.missingCampaign) {
+      const unsent = [game.draft, ...(game.rejected ?? [])].filter(text => text?.trim());
+      if (unsent.length) $('story-heading').parentElement.insertAdjacentHTML('beforeend', `<div class="panel">
+        <p>Your unsent text is kept in this tab. You can copy it while the save is unavailable.</p>
+        ${unsent.map(text => `<textarea aria-label="Unsent text" readonly>
+${esc(text)}</textarea>`).join('')}
+      </div>`);
+    }
     bindArchive(w.id);
     if ($('reload')) $('reload').onclick = () => play(w.id);
     if ($('start-after-delete')) $('start-after-delete').onclick = async event => {
@@ -1073,6 +1088,22 @@ function remember(game, request) {
   }
 }
 
+function recoverUnsentMessage(game, request) {
+  if (!request || request.fromComposer === false) return;
+  const currentDraft = composerField(game)?.value ?? game.draft;
+  if (!currentDraft && !game.composing) setDraft(game, request.message);
+  else if (currentDraft !== request.message) setRejected(game, [...(game.rejected ?? []), request.message]);
+}
+
+function markMissingCampaign(game, request) {
+  recoverUnsentMessage(game, request);
+  remember(game, null);
+  game.data = null;
+  game.resumeOnly = true;
+  game.missingCampaign = true;
+  game.error = 'Could not find that saved playthrough. Nothing was restarted. Retry loading, or try the original game link if you switched previews.';
+}
+
 async function submit(game, request) {
   try {
     const {status, result} = await api('/api/story', {...request, custom: game.w.custom});
@@ -1083,6 +1114,7 @@ async function submit(game, request) {
     }
     if (status === 410 && result.deleted) {
       game.deleted = true;
+      game.missingCampaign = false;
       game.data = null;
       game.error = result.error;
       setDraft(game, '');
@@ -1090,13 +1122,13 @@ async function submit(game, request) {
       remember(game,null);
       return;
     }
+    if (status === 404 && result.missingCampaign === true) {
+      markMissingCampaign(game, request);
+      return;
+    }
     if (status === 409 || status === 400 || status === 413) {
       if (result.state) game.data = result;
-      if (request.fromComposer !== false) {
-        const currentDraft = composerField(game)?.value ?? game.draft;
-        if (!currentDraft && !game.composing) setDraft(game, request.message);
-        else if (currentDraft !== request.message) setRejected(game, [...(game.rejected ?? []), request.message]);
-      }
+      recoverUnsentMessage(game, request);
       remember(game, null);
     }
     game.error = result.error;

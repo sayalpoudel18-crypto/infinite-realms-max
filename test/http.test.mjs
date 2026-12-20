@@ -55,6 +55,25 @@ test('home, health and actual served browser modules', async () => {
   assert.equal((await fetch(base + '/unknown')).status, 404);
 });
 
+test('missing campaign responses distinguish an absent save from a deleted save', async () => {
+  const campaign = key();
+  const missing = await story(campaign, 0, 'Cultivate');
+  assert.equal(missing.status, 404);
+  assert.equal(missing.data.missingCampaign, true);
+  const absent = await post('/api/campaign', {world: 'h', key: campaign, resumeOnly: true});
+  assert.equal(absent.status, 404);
+  assert.equal(absent.data.missingCampaign, true);
+  assert.equal((await open(campaign)).data.state.turn, 0);
+  const removed = await fetch(base + '/api/campaign', {method: 'DELETE',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({world: 'h', key: campaign, confirmation: 'DELETE', revision: 0})});
+  assert.equal(removed.status, 200);
+  const deleted = await story(campaign, 0, 'Cultivate');
+  assert.equal(deleted.status, 410);
+  assert.equal(deleted.data.deleted, true);
+  assert.equal(deleted.data.missingCampaign, undefined);
+});
+
 test('exact cultivation regression through HTTP', async () => {
   const campaign = key();
   assert.equal((await open(campaign)).status, 200);

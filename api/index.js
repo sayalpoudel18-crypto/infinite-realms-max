@@ -115,7 +115,7 @@ async function campaign(res, body, store, encryption) {
       session = encryption.open(id, winner.record);
     }
   } else {
-    return json(res, 404, {error: body.resumeOnly === true ? 'The saved campaign was not found in this preview’s storage. Keep your backup and try the original project link.' : 'Campaign missing. Return to Worlds and reopen it.'});
+    return json(res, 404, {error: body.resumeOnly === true ? 'The saved campaign was not found in this preview’s storage. Keep your backup and try the original project link.' : 'Campaign missing. Return to Worlds and reopen it.', missingCampaign:true});
   }
   if (opening) return json(res, 200, view(world, session));
 
