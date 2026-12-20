@@ -1,3 +1,14 @@
+# Infinite Realms Max playtest v0.9.51
+
+Staged candidate; not deployed. Includes v0.9.50 and the changes below.
+
+- **Intrigue at the Heian Court:** Clear Akio’s name and recover the flood supplies. Use open court to help people sooner, or file a sealed petition to protect Haku’s name.
+- **Trial questions:** Lin can explain what’s missing before the Prism or Chamber Trial without starting it or spending energy.
+- **Witness follow-ups:** Ask what someone saw or why they kept quiet. Witnesses remember what they told you, even after reload.
+- **Your games:** Custom cards, bookmarks and pins update across tabs on the same device without interrupting a story you’re playing.
+
+Preview release is gated on the no-charge hosting and storage checks below. No production alias changes.
+
 # Infinite Realms Max playtest v0.9.50
 
 Staged candidate; not deployed. Includes v0.9.49 and the changes below.
