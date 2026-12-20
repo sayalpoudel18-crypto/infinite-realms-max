@@ -3461,3 +3461,31 @@ test('authored investigations require the actual target and a present action',as
     assert.equal(r.data.state.clues.length,1);
   }
 });
+
+test('Tower: asking about Iri does not ask Iri, and telling her something is not a question',async()=>{
+  const world='t', campaign=key(), load=async()=>(await open(campaign,world)).data;
+  let data=await load();
+  const send=async message=>{
+    const r=await story(campaign,data.revision,message,{world});
+    assert.equal(r.status,200,message);
+    return data=r.data;
+  };
+  for(const action of ['Read the interface log','Go to Stairwell Landing','Inspect the stairwell wall','Go to Tower Lobby']) await send(action);
+  const turn=data.state.turn;
+  await send('Tell Kade about the tally marks');
+  await send('Ask Kade about Warden Iri and the marks');
+  assert.equal(data.state.conversation.person,'Recruit Kade');
+  assert.match(data.narration,/marks you told me about/);
+  for(const action of ['Ask someone about Iri','Tell Iri I found the marks','Ask Iri about the marks?','Ask Iri about the marks after I rest','Ask Iri or Kade about the marks','Ask her or Kade about the marks']) {
+    await send(action);
+    assert.deepEqual(data.state.discovered,['t1','t2'],action);
+    assert.equal(data.state.turn,turn,action);
+    assert.ok(!data.state.npcKnowledge['Warden Iri']?.includes('t3'),action);
+  }
+  data=await load();
+  assert.equal(data.state.conversation.person,'Warden Iri');
+  await send('Ask her about the marks');
+  assert.match(data.narration,/you found the marks again/i);
+  assert.deepEqual(data.state.discovered,['t1','t2','t3']);
+  assert.equal(data.state.turn,turn+1);
+});

@@ -81,7 +81,16 @@ with sync_playwright() as pw:
         assert 'You describe the scratches' in result['narration'] and result['state']['turn']==turn
         page.reload()
         assert 'marks you told me about' in send('Ask him what the marks mean')['narration']
-    for line in ['Question Warden Iri','Go to Floor 2 Gate','Examine the seam in the Floor 2 gate','Open the door marked 0']:
+    if not upgrade:
+        assert 'marks you told me about' in send('Ask Kade about Iri and the marks')['narration']
+        for probe in ['Ask someone about Iri','Tell Iri I found the marks','Ask her or Kade about the marks',
+                      'Ask Iri about the marks?','Ask Iri about the marks after I rest']:
+            before=send(probe)['state']
+            assert before['turn']==turn and 't3' not in before['discovered'], probe
+        page.reload()
+        assert 'you found the marks again' in send('Ask her about the marks')['narration'].lower()
+    for line in (['Question Warden Iri'] if upgrade else []) + [
+            'Go to Floor 2 Gate','Examine the seam in the Floor 2 gate','Open the door marked 0']:
         result=send(line)
     expect(gm).to_contain_text('knock twice',timeout=25000)
     assert result['state']['ending']['id']=='door'
