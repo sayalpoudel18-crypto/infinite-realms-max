@@ -126,6 +126,12 @@ const expandedCopies = worlds.filter(w => /^[tnvas]$/.test(w.id)).map(w =>
   ({...w, id: w.id + '-full', title: w.title + ' (expanded)'}));
 let copies = [];
 const restartKey = 'irm-v1-extra-runs';
+let refreshVisibleShelf;
+window.addEventListener('storage', event => {
+  if (event.storageArea !== localStorage || current) return;
+  if ([customDraftKey,restartKey,'irm-bookmarks','irm-pins'].includes(event.key) ||
+      /^irm-v1-key-(?:c|run)-/.test(event.key ?? '')) refreshVisibleShelf?.();
+});
 const isLinkedSave = w => w.linkedSave === true || /^run-[a-f0-9]{32}$/.test(w.id) &&
   w.title.endsWith(' (linked save)');
 function readRunCards() {
@@ -287,8 +293,12 @@ const newFilters = () => ({query:'',genre:'',sort:''});
 const libraryFilters = {all:newFilters(),saved:newFilters()};
 const searchWords = value => String(value ?? '').normalize('NFKD').replace(/\p{M}/gu,'')
   .toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-function home() {
+function readLocalShelf() {
   try { copies = readRunCards(); } catch { /* Keep the last readable list. */ }
+  try { customDrafts = readCustomDrafts(); } catch { /* Keep the last readable list. */ }
+}
+function home() {
+  readLocalShelf();
   current = null;
   document.querySelector('header.top').inert = false;
   const card = w => {
@@ -400,6 +410,18 @@ function home() {
       const replacement = [...document.querySelectorAll('.card-tool')].find(b => b.dataset.world === id && b.dataset.deck === group);
       (replacement || $('adventure-sort') || $('open-library')).focus();
     };
+  };
+  const cardList = $('world-list');
+  refreshVisibleShelf = () => {
+    if (current || !cardList.isConnected) return;
+    const focused = cardList.contains(document.activeElement) ? document.activeElement.dataset : null;
+    readLocalShelf();
+    list();
+    if (!focused) return;
+    const next = [...cardList.querySelectorAll('button')].find(button => focused.id
+      ? button.dataset.id===focused.id
+      : focused.world && button.dataset.world===focused.world && button.dataset.deck===focused.deck);
+    (next || queryInput || $('library-heading'))?.focus();
   };
   list();
   if (queryInput) {
