@@ -3400,3 +3400,39 @@ test('a witness recalls the evidence actually recorded in a legacy preset save',
   assert.doesNotMatch(response.narration,/come back through the gate tomorrow/);
   assert.deepEqual(session.state,before);
 });
+
+test('Hollow Pine gives the flood-bell decision to the player and remembers Mei', async () => {
+  for (const [choice,id,title,outcome] of [
+    ['Ring the bell','a','One More Winter',/before it reaches the first doorstep.*tether holds/s],
+    ['Free the guardian','b','The First Watch',/water reaches their front step.*keeps going/s],
+  ]) {
+    const world='p10', campaign=key(), load=async()=>(await open(campaign,world)).data;
+    let data=await load();
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    assert.match(data.turns[0].text,/patching a red coat/);
+    await send('Ask Mei about the guardian');
+    assert.match(data.narration,/held its neck while it swam/);
+    assert.equal(data.state.turn,0);
+    await send(data.director.options[0]);
+    data=await load();
+    await send('Ask her why');
+    assert.match(data.narration,/calling for help/);
+    assert.equal(data.state.turn,1);
+    for(let i=0;i<8&&data.state.clues.length<4;i++) await send(data.director.options[0]);
+    assert.equal(data.state.clues.length,4);
+    assert.match(data.state.clues[3],/the lower road will flood/);
+    const before=structuredClone(data.state);
+    for(const probe of [choice+'?','Ring the market doorbell','Confront the seller']) {
+      await send(probe);
+      assert.deepEqual(data.state,before,probe);
+    }
+    await send(choice);
+    assert.match(data.narration,outcome);
+    assert.deepEqual(data.state.ending,{id,title});
+    assert.deepEqual((await load()).state.ending,{id,title});
+  }
+});
