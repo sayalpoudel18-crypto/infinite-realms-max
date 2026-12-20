@@ -26,10 +26,11 @@ with sync_playwright() as pw:
         return page.get_by_role('button', name=label, exact=True)
     def say(line):
         field = page.get_by_role('textbox', name='Your message')
-        count = page.locator('.gm').count()
         field.fill(line)
-        button('Send').click()
-        expect(page.locator('.gm')).to_have_count(count + 1)
+        with page.expect_response(lambda r: r.url.endswith('/api/story') and r.request.method == 'POST') as got:
+            button('Send').click()
+        assert got.value.ok, line
+        expect(page.locator('.you').last).to_contain_text(line)
         expect(field).to_be_enabled()
     gm = page.locator('.gm').last
     page.goto(BASE)
