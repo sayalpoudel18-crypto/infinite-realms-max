@@ -1,3 +1,14 @@
+# Infinite Realms Max playtest v0.9.50
+
+Staged candidate; not deployed. Includes v0.9.49 and the changes below.
+
+- **The Silent Station:** Follow Kai’s sister’s knock through the missing eleven minutes. Choose a private rescue or call an outside crew and put the report on record.
+- **Rest goals:** “Rest until my energy is full” now estimates how much rest you need. Only an explicit one-turn rest spends time.
+- **Continue:** An unavailable save never becomes a new playthrough. Retry the original or deliberately start a separate one.
+- **Adventure library:** A slow loading reply no longer pulls you out of an active story or ignores your newer choice.
+
+Preview release is gated on the no-charge hosting and storage checks below. No production alias changes.
+
 # Infinite Realms Max playtest v0.9.49
 
 Staged candidate; not deployed. Includes v0.9.48 and the changes below.
