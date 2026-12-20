@@ -1,3 +1,14 @@
+# Infinite Realms Max playtest v0.9.49
+
+Staged candidate; not deployed. Includes v0.9.48 and the changes below.
+
+- **The Hero Who Doubts:** Quill lends you a key that belonged to a missing hero. Use your one crossing home or break the seal to free the heroes who came before you.
+- **The Festival Rival:** Theo wants to know who rewrote the festival entries. Compete for the rehearsal hall or ask for a fair redraw and give up the prize.
+- **Witness conversations:** Asking someone about another character won’t unlock that other character’s clue. Ask the witness directly, or follow up after speaking to them.
+- **Missing saves:** If a save is unavailable, you can copy your unsent text and retry loading. The game won’t start over or automatically send the action again.
+
+Preview release is gated on the no-charge hosting and storage checks below. No production alias changes.
+
 # Infinite Realms Max playtest v0.9.48
 
 Staged candidate; not deployed. Includes v0.9.47 and the changes below.
