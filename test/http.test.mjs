@@ -3213,3 +3213,40 @@ test('preset witness clues require a question addressed to the witness', async (
     assert.match(data.narration,/Noor holds the letter/);
   }
 });
+
+test('The Silent Station makes rescue explicit and keeps Kai’s clue-aware conversation', async () => {
+  for(const [id,choice,ending] of [
+    ['a','Call the station tug',/passengers are safe.*Hale still runs the station/s],
+    ['b','Call independent rescue',/open inquiry.*who saw the list/s],
+  ]) {
+    const world='p12', campaign=key(), load=async()=>(await open(campaign,world)).data;
+    let data=await load();
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    assert.match(data.turns[0].text,/two short knocks/);
+    await send('Ask Kai about the knock');
+    assert.match(data.narration,/Mara taught me that knock/);
+    assert.equal(data.state.turn,0);
+    await send(data.director.options[0]);
+    data=await load();
+    await send('Ask him why');
+    assert.match(data.narration,/Eleven minutes is enough/);
+    assert.equal(data.state.turn,1);
+    for(let i=0;i<8 && data.state.clues.length<4;i++) await send(data.director.options[0]);
+    assert.equal(data.state.clues.length,4);
+    await send('Ask Kai about the passenger list');
+    assert.match(data.narration,/public docket/);
+    const before=structuredClone(data.state);
+    for(const probe of [choice+'?','Alert the whole crew','Confront Director Hale']) {
+      await send(probe);
+      assert.deepEqual(data.state,before,probe);
+    }
+    await send(choice);
+    assert.match(data.narration,ending);
+    assert.equal(data.state.ending?.id,id);
+    assert.equal((await load()).state.ending.id,id);
+  }
+});
