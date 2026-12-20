@@ -3089,3 +3089,40 @@ test('NPC memory rejects other speakers and negated names but keeps negative goa
   await send("Don't cultivate");
   assert.equal(data.state.turn,0);
 });
+
+test('The Hero Who Doubts gives Quill personal stakes and separates the two gate choices', async () => {
+  for(const [id,choice,ending] of [
+    ['a','Take the road home',/You got home.*don’t see anyone else cross/s],
+    ['b','Free the heroes from the gate',/seam goes dark.*missing heroes step onto Aldmere/s],
+  ]) {
+    const world='p4', campaign=key(), load=async()=>(await open(campaign,world)).data;
+    let data=await load();
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    assert.match(data.turns[0].text,/front-door key/);
+    await send('Ask Quill about the old key');
+    assert.match(data.narration,/His name was Eli/);
+    assert.equal(data.state.turn,0);
+    await send(data.director.options[0]);
+    data=await load();
+    await send('Ask him why');
+    assert.match(data.narration,/old quest notices/);
+    assert.equal(data.state.turn,1);
+    for(let i=0;i<8 && data.state.clues.length<4;i++) await send(data.director.options[0]);
+    assert.equal(data.state.clues.length,4);
+    await send('Ask Quill about the gate');
+    assert.match(data.narration,/can’t promise I’ll get Eli out/);
+    const before=structuredClone(data.state);
+    for(const probe of [choice+'?','Confront High Priest Daar at the Sealed Gate','Inspect the seal again']) {
+      await send(probe);
+      assert.deepEqual(data.state,before,probe);
+    }
+    await send(choice);
+    assert.match(data.narration,ending);
+    assert.equal(data.state.ending?.id,id);
+    assert.equal((await load()).state.ending.id,id);
+  }
+});
