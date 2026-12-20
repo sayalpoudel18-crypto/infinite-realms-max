@@ -3262,3 +3262,43 @@ test('The Silent Station makes rescue explicit and keeps Kai’s clue-aware conv
     assert.equal((await load()).state.ending.id,id);
   }
 });
+
+test('named trial questions explain current blockers without opening or paying for a trial', async () => {
+  const {resolveCultivation,cultivationProfile}=await import('../lib/cultivation.js');
+  const setting='Azure Sect — Testing Plaza', world={id:'h',variant:'fire',setting};
+  const state={rootPath:'fire',progression:{level:3},location:setting,clues:['pillar','prism'],
+    quests:[],stats:{qi:20,qiMax:100,xp:9,energy:3,hp:100,hpMax:100},npcKnowledge:{}};
+  const ask=(text,type='question')=>{
+    const before=structuredClone(state);
+    const response=resolveCultivation(world,state,{type,text});
+    assert.equal(response?.resolved,false,text);
+    assert.deepEqual(state,before,text);
+    return response.narration;
+  };
+  const blocked=ask('can i take the prism trial now?');
+  assert.match(blocked,/80 more Qi/);
+  assert.match(blocked,/Rest to reach 4 energy/);
+  assert.doesNotMatch(blocked,/Lin sets the prism/);
+  state.stats.qi=100;
+  assert.match(ask('ask lin about the prism trial','dialogue'),/Rest to reach 4 energy/);
+  state.stats.energy=10;
+  assert.equal(cultivationProfile(world,state).next.ready,true);
+  const ready=ask('ask lin about the prism trial','dialogue');
+  assert.match(ready,/ready for the Prism Trial.*4 energy/s);
+  assert.match(ready,/Break through/);
+  assert.doesNotMatch(ready,/Lin sets the prism/);
+  state.location='Sect Archive';
+  assert.match(ask('ask lin about the prism trial','dialogue'),/Lin is at the Testing Plaza/);
+  assert.match(ask('what is the prism trial?'),/Go to the Testing Plaza/);
+  state.location=setting;
+  state.progression.level=6;
+  state.quests=[{title:'The chamber beneath the plaza',status:'completed'}];
+  state.stats.xp=18;
+  assert.match(ask('ask lin about the chamber trial','dialogue'),/ready for the Chamber Trial.*4 energy/s);
+  state.chamberTrialOffered=true;
+  state.stats.energy=2;
+  assert.match(ask('could i redirect the surge?'),/Rest to reach 4 energy/);
+  assert.doesNotMatch(ask('what is the chamber trial?'),/Lin puts a cracked practice tile/);
+  state.stats.energy=6;
+  assert.match(ask('could i redirect the surge?'),/guide the surge into the spare groove/);
+});

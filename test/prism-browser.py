@@ -29,6 +29,14 @@ with sync_playwright() as pw:
         return reply.value.json()
     send('Inspect the pillar')
     current=send('Inspect the prism')
+    send('Train to the next stage')
+    before=send('Train to the next stage')
+    assert before['state']['progression']['level']==3
+    blocked=send('Ask Lin about the Prism Trial')
+    assert blocked['state']==before['state']
+    expect(page.locator('.gm').last).to_contain_text('more Qi')
+    expect(page.get_by_role('button',name='Take the Prism Trial with Lin',exact=True)).to_have_count(0)
+    current=blocked
     for _ in range(38):
         state=current['state']
         if state['progression']['level']==3 and state['stats']['qi']==100 and state['stats']['energy']>=4:
@@ -37,6 +45,10 @@ with sync_playwright() as pw:
     else:
         raise AssertionError('Trial readiness not reached')
     turn=current['state']['turn']
+    readiness=send('Can I take the Prism Trial now?')
+    assert readiness['state']==current['state']
+    expect(page.locator('.gm').last).to_contain_text('ready for the Prism Trial')
+    expect(page.get_by_role('button',name='Take the Prism Trial with Lin',exact=True)).to_have_count(0)
     offer=send('Break through')
     assert offer['state']['turn']==turn
     expect(page.locator('.gm').last).to_contain_text('Both routes lead to Qi Condensation')
