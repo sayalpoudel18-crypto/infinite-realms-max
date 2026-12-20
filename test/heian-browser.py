@@ -36,7 +36,15 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
         current=first
         for _ in range(7):
             if len(current['clues'])==4: break
+            prior_count=len(current['clues'])
             current=send()
+            if prior_count==2 and len(current['clues'])==3:
+                page.reload()
+                assert send('Ask them why')==current
+                expect(gm).to_contain_text('come back through the gate tomorrow')
+                assert send('What did you see?')==current
+                assert send('Ask Haku what they saw')==current
+                expect(gm).to_contain_text('Haku recognises the sleeve')
         assert len(current['clues'])==4
         assert send(choice+'?')==current
         saved=send(choice)

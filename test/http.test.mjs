@@ -3340,3 +3340,63 @@ test('Heian Court makes its witness choice matter without spending turns on ques
     assert.equal((await load()).state.ending.id,id);
   }
 });
+
+test('custom witnesses retain asked-about evidence and follow-ups without awarding the clue twice', async () => {
+  const world='p9', campaign=key();
+  let data=(await open(campaign,world)).data;
+  const send=async message=>{
+    const r=await story(campaign,data.revision,message,{world});
+    assert.equal(r.status,200,message);
+    return data=r.data;
+  };
+  for(let i=0;i<3;i++) await send(data.director.options[0]);
+  const before=structuredClone(data.state);
+  await send('Ask Haku why');
+  assert.equal(data.state.clues.length,2);
+  assert.equal(data.state.turn,before.turn);
+  assert.doesNotMatch(data.narration,/come back through the gate tomorrow/i);
+  await send('Ask Haku about the sleeve');
+  assert.equal(data.state.clues.length,3);
+  data=(await open(campaign,world)).data;
+  const after=structuredClone(data.state);
+  await send('Ask them why');
+  assert.match(data.narration,/come back through the gate tomorrow/i);
+  assert.deepEqual(data.state,after);
+  await send('What did you see?');
+  assert.match(data.narration,/Haku recognises the sleeve/);
+  assert.deepEqual(data.state,after);
+  await send('Ask Haku about the sleeve');
+  assert.match(data.narration,/Haku recognises the sleeve/);
+  assert.deepEqual(data.state,after);
+  await send('Ask Sen about the petition');
+  await send('Ask them why');
+  assert.match(data.narration,/We need the register/);
+  await send('Go to Archive Hall');
+  const archive=structuredClone(data.state);
+  await send('Ask Haku what they saw');
+  assert.match(data.narration,/Haku is at Garden Pavilion/);
+  assert.deepEqual(data.state,archive);
+  await send('Study the records in the Archive Hall');
+  await send('Go to Garden Pavilion');
+  const returned=structuredClone(data.state);
+  await send('Ask Haku what they saw');
+  assert.match(data.narration,/Haku recognises the sleeve/);
+  assert.equal(data.state.clues.length,4);
+  assert.deepEqual(data.state.stats,returned.stats);
+  assert.equal(data.state.turn,returned.turn);
+});
+
+test('a witness recalls the evidence actually recorded in a legacy preset save',async ()=>{
+  const {byPreset}=await import('../lib/custom.js');
+  const {startAdventure,resolveAdventure}=await import('../lib/adventure.js');
+  const world=byPreset.p9, session=startAdventure(world);
+  session.state.location='l2';
+  session.state.clues=['older screen clue','older sleeve clue','A sleeve from Raiden’s household.'];
+  session.state.conversation={person:'Gardener Haku'};
+  const before=structuredClone(session.state);
+  const response=resolveAdventure(world,session,{type:'dialogue',text:'ask them why'});
+  assert.equal(response.resolved,false);
+  assert.match(response.narration,/A sleeve from Raiden’s household/);
+  assert.doesNotMatch(response.narration,/come back through the gate tomorrow/);
+  assert.deepEqual(session.state,before);
+});
