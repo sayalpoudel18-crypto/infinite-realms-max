@@ -59,3 +59,4 @@ body{background:#10100f;color:var(--t);font-family:var(--serif)}
 .choice-notice{margin:0 0 5px;font:12px var(--sans)}.choice-notice:empty{margin:0}
 
 .story-title h1{margin:0}.navigation-heading:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.draft-recovery{margin-top:12px}.draft-recovery textarea{display:block;margin:6px 0}

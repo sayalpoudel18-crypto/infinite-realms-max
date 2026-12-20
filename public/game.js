@@ -799,12 +799,16 @@ function render() {
     document.querySelector('header.top').inert = false;
     $('app').innerHTML = `<div class="shell"><h1 id="story-heading" class="navigation-heading" tabindex="-1">${esc(w.title)}</h1>${message}${busy ? '<p role="status">Opening campaign…</p>' :
       (game.deleted ? '<button id="start-after-delete" class="btn">Start a fresh playthrough</button>' : '<button id="reload" class="btn">Retry loading</button>')}${archive(w.id)}</div>`;
-    if (game.missingCampaign) {
+    if (!busy && !game.deleted) {
       const unsent = [game.draft, ...(game.rejected ?? [])].filter(text => text?.trim());
-      if (unsent.length) $('story-heading').parentElement.insertAdjacentHTML('beforeend', `<div class="panel">
-        <p>Your unsent text is kept in this tab. You can copy it while the save is unavailable.</p>
-        ${unsent.map(text => `<textarea aria-label="Unsent text" readonly>
-${esc(text)}</textarea>`).join('')}
+      const awaiting = pending && pending.fromComposer !== false && pending.message.trim() ? pending.message : '';
+      const copyField = (label, text) => `<textarea aria-label="${label}" readonly>
+${esc(text)}</textarea>`;
+      if (unsent.length || awaiting) $('story-heading').parentElement.insertAdjacentHTML('beforeend', `<div class="panel draft-recovery">
+        ${unsent.length ? '<p>Your unsent text is kept in this tab. You can copy it while the save is unavailable.</p>' +
+          unsent.map(text => copyField('Unsent text', text)).join('') : ''}
+        ${awaiting ? '<p>This message may already be saved. Retry loading to check it. You can copy it here too.</p>' +
+          copyField('Message awaiting confirmation', awaiting) : ''}
       </div>`);
     }
     if (game.missingCampaign && !busy) $('reload')?.insertAdjacentHTML('afterend',
