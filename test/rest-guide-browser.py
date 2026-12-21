@@ -33,6 +33,10 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
     assert send('Sleep until my HP is full', 'HP is already full') == tired
     assert send('Rest until my Qi is full', 'Rest does not restore Qi') == tired
     assert send('Rest until the bell rings', 'doesn’t queue repeated rests') == tired
+    assert send('Sleep overnight', 'Rest uses story turns') == tired
+    assert send('Rest for five minutes', 'No time passed') == tired
+    assert send('Rest without spending a turn', 'Rest always takes 1 story turn') == tired
+    assert send('How long does resting take?', 'Rest takes 1 turn') == tired
     assert send('Take a break for 3 turns', 'No time spent') == tired
     assert send('Take a rest after I speak to Lin', 'No action taken') == tired
     first = send('Catch my breath', 'recover 24 energy')

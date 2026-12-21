@@ -2460,6 +2460,13 @@ test('rest questions predict capped recovery and never spend a turn', async () =
     ['Rest until my Qi is full',/Rest does not restore Qi/],
     ['Rest until the bell rings',/doesn’t queue repeated rests/],
     ['Take a break for 3 turns',/doesn’t queue repeated rests/],
+    ['Rest for five minutes',/Rest uses story turns, not minutes or hours/],
+    ['Sleep for 8 hours',/Rest uses story turns, not minutes or hours/],
+    ['Rest for 1.5 hours',/Rest uses story turns, not minutes or hours/],
+    ['Sleep overnight',/Rest uses story turns, not minutes or hours/],
+    ['Rest without spending a turn',/Rest always takes 1 story turn/],
+    ['Can I rest without advancing time?',/Rest always takes 1 story turn/],
+    ['How long does resting take?',/Rest takes 1 turn/],
   ]) {
     await send(line);
     assert.match(current.narration,answer,line);
