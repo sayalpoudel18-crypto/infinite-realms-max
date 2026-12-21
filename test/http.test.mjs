@@ -3601,3 +3601,34 @@ test('cultivation XP questions explain eligible practice and the actual stage th
     assert.deepEqual(data.state,away);
   }
 });
+
+test('recalling a promise or concern answers just that fact for the right witness', async () => {
+  const campaign=key();
+  let data=(await open(campaign)).data;
+  const send=async message=>{
+    const r=await story(campaign,data.revision,message);
+    assert.equal(r.status,200,message);
+    return data=r.data;
+  };
+  await send('Tell Lin my name is Arin');
+  await send('Tell Lin I promise to bring tea to Jae');
+  await send('Tell Lin I am worried about the night watch');
+  await send('Tell Jae I promise to check the bridge');
+  data=(await open(campaign)).data;
+  const before=structuredClone(data.state);
+  await send('Ask Lin what I promised');
+  assert.match(data.narration,/Lin.*You promised to bring tea to Jae/);
+  assert.doesNotMatch(data.narration,/Arin|night watch|check the bridge/);
+  await send('Ask him what I was worried about');
+  assert.match(data.narration,/Lin.*You told me you were worried about the night watch/);
+  assert.doesNotMatch(data.narration,/Arin|bring tea|check the bridge/);
+  await send('Ask Jae what I promised');
+  assert.match(data.narration,/Jae.*You promised to check the bridge/);
+  await send('Ask him what I was worried about');
+  assert.match(data.narration,/Jae.*You haven’t told me what you’re worried about/);
+  await send('Ask the narrator what I promised');
+  assert.match(data.narration,/You haven’t told me about a promise/);
+  assert.deepEqual(data.state.characterMemory,before.characterMemory);
+  assert.equal(data.state.turn,before.turn);
+  assert.deepEqual(data.state.stats,before.stats);
+});
