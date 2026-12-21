@@ -3780,3 +3780,38 @@ test('a player can remove one named character memory without erasing anyone else
   assert.match(data.narration,/isn’t here.*nothing changed/i);
   assert.deepEqual(data.state,away);
 });
+
+test('footwork offers safe XP without Qi, shield, or automatic breakthrough',async()=>{
+  const world='h-dual', campaign=key();
+  let game=(await open(campaign,world)).data;
+  const send=async line=>{
+    const r=await story(campaign,game.revision,line,{world});
+    assert.equal(r.status,200,line);
+    return game=r.data;
+  };
+  await send('Use Stillwater Veil');
+  const before=structuredClone(game.state);
+  for (const line of ['Can I practice footwork?', 'Practice footwork after I rest',
+    'Practice footwork and then Cultivate', 'Do not practice footwork']) {
+    await send(line);
+    assert.deepEqual(game.state,before,line);
+    if(line.endsWith('?')) assert.match(game.narration,/2 energy for 1 XP/);
+  }
+  await send('Go to Sect Archive');
+  const away=structuredClone(game.state);
+  await send('Practice footwork');
+  assert.match(game.narration,/Return to the Testing Plaza/);
+  assert.deepEqual(game.state,away);
+  await send('Go to Testing Plaza');
+  const ready=structuredClone(game.state);
+  for(let i=0;i<3;i++) await send('Practice footwork');
+  assert.deepEqual(game.state.stats,{...ready.stats,energy:ready.stats.energy-6,xp:ready.stats.xp+3});
+  assert.equal(game.state.turn,ready.turn+3);
+  assert.equal(game.state.cultivation.shield,true);
+  assert.deepEqual(game.state.progression,ready.progression);
+  game=(await open(campaign,world)).data;
+  const sufficient=structuredClone(game.state);
+  await send('Practice footwork');
+  assert.match(game.narration,/already have enough XP/);
+  assert.deepEqual(game.state,sufficient);
+});
