@@ -108,7 +108,7 @@ const shortChoices = {
 };
 const choiceLabel = text => shortChoices[text] || text;
 function publicWorldId(id) {
-  return /^(?:[htnvas]|h-dual|h-fire|h-wood|p(?:[1-9]|1[0-4]))$/.test(id) ? id : '';
+  return /^(?:[htnvas]|[tnvas]-full|h-dual|h-fire|h-wood|p(?:[1-9]|1[0-4]))$/.test(id) ? id : '';
 }
 function publicWorldLink(id) {
   const world = publicWorldId(id);
@@ -1131,16 +1131,25 @@ ${esc(text)}</textarea>`;
     } catch (error) { status.textContent = error.message || 'The backup could not be saved.'; }
     finally { button.disabled = false; }
   };
-  if ($('copy-guest-link')) $('copy-guest-link').onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(share);
-      $('copy-status').textContent = ' Link copied.';
-    } catch {
-      $('guest-link').focus();
-      $('guest-link').select();
-      $('copy-status').textContent = ' Select and copy the address above.';
-    }
-  };
+  if ($('copy-guest-link')) {
+    const link=$('guest-link'), status=$('copy-status'), button=$('copy-guest-link');
+    let request=0;
+    button.onclick = async () => {
+      const copying=++request;
+      const stillHere=()=>copying===request && current===game && status.isConnected &&
+        link.closest('details').open && (!narrowGame.matches || game.menuOpen);
+      status.textContent='';
+      try {
+        await navigator.clipboard.writeText(share);
+        if (stillHere()) status.textContent=' Link copied.';
+      } catch {
+        if (!stillHere()) return;
+        link.focus();
+        link.select();
+        status.textContent=' Select and copy the address above.';
+      }
+    };
+  }
   const reading = {size: readDevice('irm-reading-size','regular'), font: readDevice('irm-reading-font','serif')};
   for (const key of ['size', 'font']) {
     const setting = $('reading-' + key);
