@@ -3557,3 +3557,40 @@ test('Emberfall makes the cost of borrowed warmth visible in both endings',async
     assert.equal((await load()).state.ending.id,id);
   }
 });
+
+test('cultivation XP questions explain eligible practice and the actual stage threshold',async()=>{
+  for(const [world,extra] of [
+    ['h-fire',/Ember Thread: 2 XP/],
+    ['h-dual',/Ember Thread: 2 XP/],
+    ['h-wood',/A clean sparring hit: 2 XP/],
+    ['h',/A clean sparring hit: 2 XP/],
+  ]) {
+    const campaign=key();
+    let data=(await open(campaign,world)).data;
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    const start=structuredClone(data.state);
+    await send('What counts toward my cultivation XP?');
+    assert.match(data.narration,/Cultivate: 1 XP/);
+    assert.match(data.narration,extra);
+    assert.doesNotMatch(data.narration,/Steam Spiral: 3 XP/);
+    if(world==='h-wood'||world==='h') assert.doesNotMatch(data.narration,/Ember Thread: 2 XP/);
+    assert.match(data.narration,/Still Breath restores Qi but gives no XP/);
+    assert.deepEqual(data.state,start);
+    await send('Cultivate');
+    data=(await open(campaign,world)).data;
+    const saved=structuredClone(data.state), n=saved.cultivation.next;
+    await send('How much XP do I need for my next stage?');
+    assert.match(data.narration,new RegExp(`XP: ${saved.stats.xp}/${n.xpNeeded}`));
+    assert.match(data.narration,new RegExp(`Qi: ${saved.stats.qi}/${n.qiNeeded}`));
+    assert.deepEqual(data.state,saved);
+    await send('Go to the archive');
+    const away=structuredClone(data.state);
+    await send('Ask Lin how can I gain XP');
+    assert.match(data.narration,/Lin is at the Testing Plaza/);
+    assert.deepEqual(data.state,away);
+  }
+});
