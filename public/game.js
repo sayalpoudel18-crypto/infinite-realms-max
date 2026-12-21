@@ -147,9 +147,18 @@ let copies = [];
 const restartKey = 'irm-v1-extra-runs';
 let refreshVisibleShelf;
 window.addEventListener('storage', event => {
-  if (event.storageArea !== localStorage || current) return;
-  if ([customDraftKey,restartKey,'irm-bookmarks','irm-pins'].includes(event.key) ||
-      /^irm-v1-key-(?:c|run)-/.test(event.key ?? '')) refreshVisibleShelf?.();
+  if (event.storageArea !== localStorage) return;
+  const prefix = keyName('');
+  const id = event.key?.startsWith(prefix) ? event.key.slice(prefix.length) : '';
+  if (id) {
+    const cached = openWorlds.get(id);
+    // Don't discard an active story or its unsent draft. The server handles
+    // conflicts there; the library should not advertise a deleted cached run.
+    if (cached && cached !== current && cached.key && cached.key !== readDevice(keyName(id)))
+      openWorlds.delete(id);
+  }
+  if (!current && (id || [customDraftKey,restartKey,'irm-bookmarks','irm-pins'].includes(event.key)))
+    refreshVisibleShelf?.();
 });
 const isLinkedSave = w => w.linkedSave === true || /^run-[a-f0-9]{32}$/.test(w.id) &&
   w.title.endsWith(' (linked save)');
