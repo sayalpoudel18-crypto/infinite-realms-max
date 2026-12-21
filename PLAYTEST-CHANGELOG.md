@@ -1,3 +1,13 @@
+# Infinite Realms Max playtest v0.9.56
+
+Staged candidate; not deployed. Includes v0.9.55 and the changes below.
+
+- **Rosethorn:** Elara wakes to a sentence bearing her own signature. Find out how it was forged, then clear your name publicly or protect the families named on the seal. Older clues and ending commands still work.
+- **Qi recovery:** Ask how much Qi you’re missing or what resets when you advance. The answer uses your actual energy costs and only shows unlocked recovery techniques.
+- **Save transfers:** Changing your selection while a transfer is being checked no longer opens the previous save.
+
+Public playtest and production are unchanged. Preview release is gated on no-charge hosting and storage.
+
 # Infinite Realms Max playtest v0.9.55
 
 Staged candidate; not deployed. Includes v0.9.54 and the changes below.
