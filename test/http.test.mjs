@@ -3667,3 +3667,40 @@ test('Rosethorn makes Elara choose between clearing her name and protecting the 
     assert.equal((await open(campaign,world)).data.state.ending.id,id);
   }
 });
+
+test('Qi recovery advice explains the capped gain without resting or using a technique', async()=>{
+  for(const world of ['h','h-fire','h-dual','h-wood']) {
+    const campaign=key();
+    let data=(await open(campaign,world)).data;
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    const before=structuredClone(data.state);
+    const a=before.stats;
+    await send('How do I recover Qi?');
+    assert.match(data.narration,/Rest restores HP and energy, not Qi/);
+    assert.match(data.narration,new RegExp('Still Breath: recover '+Math.min(10,a.qiMax-a.qi)+' Qi for 3 energy'));
+    assert.doesNotMatch(data.narration,/Hollow Draw/);
+    assert.deepEqual(data.state,before);
+    await send('Will I keep my Qi after I advance?');
+    assert.match(data.narration,/Qi resets to 0.*XP carries over/);
+    assert.deepEqual(data.state,before);
+    await send('How much Qi am I missing?');
+    assert.match(data.narration,new RegExp('Qi: '+a.qi+'/'+a.qiMax));
+    assert.deepEqual(data.state,before);
+    await send('Use Still Breath');
+    assert.equal(data.state.stats.qi,Math.min(a.qiMax,a.qi+10));
+    assert.equal(data.state.stats.energy,a.energy-3);
+    assert.equal(data.state.stats.xp,a.xp);
+    assert.equal(data.state.turn,before.turn+1);
+    if(world==='h-fire') {
+      const full=structuredClone(data.state);
+      await send('How can I refill my Qi?');
+      assert.match(data.narration,/already full/);
+      assert.doesNotMatch(data.narration,/Still Breath: recover 0 Qi/);
+      assert.deepEqual(data.state,full);
+    }
+  }
+});

@@ -28,10 +28,18 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
     guide=send('How can I earn XP?')
     assert guide['state']['turn']==0 and 'Ember Thread: 2 XP' in guide['narration']
     assert 'Steam Spiral: 3 XP' not in guide['narration']
+    qi=send('How do I recover Qi?')
+    assert qi['state']==guide['state'] and 'Still Breath: recover 8 Qi for 3 energy' in qi['narration']
+    assert 'Rest restores HP and energy, not Qi' in qi['narration']
     trained=send('Cultivate')['state']
     assert trained['stats']['xp']==1 and trained['stats']['qi']==100
     page.reload()
     menu(1,100)
+    full=send('How can I refill my Qi?')
+    assert full['state']==trained and 'Qi is already full' in full['narration']
+    carry=send('Will I keep my Qi after I advance?')
+    assert carry['state']==trained and 'Qi resets to 0' in carry['narration']
+
     guide=send('How much XP do I need for my next stage?')
     assert guide['state']==trained
     assert 'XP: 1/3 (2 more needed)' in guide['narration']
