@@ -3704,3 +3704,38 @@ test('Qi recovery advice explains the capped gain without resting or using a tec
     }
   }
 });
+
+test('the Spire gives Rex a reason to climb and makes the first bell a real trade-off',async()=>{
+  for(const [choice,id,payoff] of [
+    ['Challenge Rank-One Hunter Kael on the Training Floor','a',/first bell.*other names are still missing/s],
+    ['File the results with the council','b',/The first bell rings without you.*puts both names back/s],
+  ]) {
+    const world='p5', campaign=key();
+    let data=(await open(campaign,world)).data;
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    assert.match(data.turns[0].text,/empty stretcher/);
+    await send('Ask Rex about the rope');
+    assert.match(data.narration,/My brother’s still up there/);
+    assert.equal(data.state.turn,0);
+    await send(data.director.options[0]);
+    data=(await open(campaign,world)).data;
+    await send('Ask him why');
+    assert.match(data.narration,/train with the load/);
+    assert.equal(data.state.turn,1);
+    for(let i=0;i<8&&data.state.clues.length<4;i++) await send(data.director.options[0]);
+    assert.match(data.state.clues[3],/original test results.*other crews/s);
+    const before=structuredClone(data.state);
+    for(const probe of [choice+'?',choice+' once I rest','File the results in my bag']) {
+      await send(probe);
+      assert.deepEqual(data.state,before,probe);
+    }
+    await send(choice);
+    assert.equal(data.state.ending?.id,id);
+    assert.match(data.narration,payoff);
+    assert.equal((await open(campaign,world)).data.state.ending.id,id);
+  }
+});
