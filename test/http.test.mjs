@@ -3521,3 +3521,39 @@ test('named techniques respect the requested target and paid-use limits',async()
     assert.ok(data.state.stats.qi<start.stats.qi);
   }
 });
+
+test('Emberfall makes the cost of borrowed warmth visible in both endings',async()=>{
+  for(const [choice,id,payoff] of [
+    ['Stop the hearth wheel','a',/forge hall.*Nobody gets their borrowed heat back/s],
+    ['Make the public pact','b',/wards stay warm.*Nobody is arrested tonight/s],
+  ]) {
+    const world='p11', campaign=key(), load=async()=>(await open(campaign,world)).data;
+    let data=await load();
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    assert.match(data.turns[0].text,/frosted over from the inside/);
+    await send('Ask Mira about the hearth credits');
+    assert.match(data.narration,/where that little number goes/);
+    assert.equal(data.state.turn,0);
+    await send(data.director.options[0]);
+    data=await load();
+    await send('Ask her why');
+    assert.match(data.narration,/find out what it’s supposed to promise/);
+    assert.equal(data.state.turn,1);
+    for(let i=0;i<8&&data.state.clues.length<4;i++) await send(data.director.options[0]);
+    assert.equal(data.state.clues.length,4);
+    assert.match(data.state.clues[3],/only the patron has the counter-key/);
+    const before=structuredClone(data.state);
+    for(const probe of [choice+'?','Turn off the lights','Take the proof to the authorities']) {
+      await send(probe);
+      assert.deepEqual(data.state,before,probe);
+    }
+    await send(choice);
+    assert.match(data.narration,payoff);
+    assert.equal(data.state.ending?.id,id);
+    assert.equal((await load()).state.ending.id,id);
+  }
+});
