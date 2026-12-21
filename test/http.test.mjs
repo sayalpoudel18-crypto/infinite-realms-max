@@ -415,8 +415,8 @@ test('custom adventures understand look-around, greetings, goal questions and im
   let revision = opened.data.revision;
   const cases = [
     ['I look around', /Here: .*Pera/],
-    ['hello', /Pera nods/],
-    ['What is my goal?', /rewrite the doom/],
+    ['hello', /Pera watches the pen/],
+    ['What is my goal?', /sentences you to the gate/],
     ['Burn the journal', /doesn’t move the case forward/],
   ];
   for (const [message, expected] of cases) {
@@ -3631,4 +3631,39 @@ test('recalling a promise or concern answers just that fact for the right witnes
   assert.deepEqual(data.state.characterMemory,before.characterMemory);
   assert.equal(data.state.turn,before.turn);
   assert.deepEqual(data.state.stats,before.stats);
+});
+
+test('Rosethorn makes Elara choose between clearing her name and protecting the list', async()=>{
+  for(const [choice,id,text] of [
+    ['Read the decree at the gate','a',/Your sentence is struck out.*hear every name/s],
+    ['Cut the names from the seal','b',/families can leave.*your sentence stays/s],
+  ]) {
+    const world='p3', campaign=key();
+    let current=(await open(campaign,world)).data;
+    const send=async message=>{
+      const r=await story(campaign,current.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return current=r.data;
+    };
+    assert.match(current.turns[0].text,/your own signature/);
+    await send('Ask Pera about the decree');
+    assert.match(current.narration,/My sister’s name/);
+    assert.equal(current.state.turn,0);
+    await send(current.director.options[0]);
+    current=(await open(campaign,world)).data;
+    await send('Ask her why');
+    assert.match(current.narration,/original order/);
+    assert.equal(current.state.turn,1);
+    for(let i=0;i<8&&current.state.clues.length<4;i++) await send(current.director.options[0]);
+    assert.equal(current.state.clues.length,4);
+    const before=structuredClone(current.state);
+    for(const probe of [choice+'?','Break the seal on my luggage']) {
+      await send(probe);
+      assert.deepEqual(current.state,before,probe);
+    }
+    await send(choice);
+    assert.equal(current.state.ending?.id,id);
+    assert.match(current.narration,text);
+    assert.equal((await open(campaign,world)).data.state.ending.id,id);
+  }
 });
