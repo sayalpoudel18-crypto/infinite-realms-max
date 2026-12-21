@@ -23,6 +23,25 @@ let presetResumeOnly = false;
 let browse = false;
 let savedOnly = false;
 let creatorOpen = false;
+const creatorDraftKey = 'irm-v1-creator-draft';
+const creatorFields = {genre:40,setting:60,hero:30,companion:30,goal:120};
+let creatorDraft = {};
+try {
+  const saved = JSON.parse(sessionStorage.getItem(creatorDraftKey));
+  for (const [name,limit] of Object.entries(creatorFields))
+    if (typeof saved?.[name]==='string') creatorDraft[name]=saved[name].slice(0,limit);
+} catch { /* Drafts still survive navigation when tab storage is unavailable. */ }
+function setCreatorDraft(draft) {
+  creatorDraft=draft;
+  try {
+    if (Object.keys(draft).length) sessionStorage.setItem(creatorDraftKey,JSON.stringify(draft));
+    else sessionStorage.removeItem(creatorDraftKey);
+  } catch { /* Keep the live copy until this page closes. */ }
+}
+function creatorValues(form) {
+  return Object.fromEntries(Object.entries(creatorFields).map(([name,limit])=>
+    [name,form.elements[name].value.slice(0,limit)]));
+}
 let restoreOpen = false;
 let rootsOpen = false;
 const rootVariants = [
@@ -497,38 +516,56 @@ function home() {
     const next = !browse;
     return navigateLibrary(event, next, () => { browse = next; savedOnly = false; creatorOpen = next; }, () => $('browse'));
   };
-  if ($('create-adventure')) $('create-adventure').onsubmit = async event => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const button = form.querySelector('button');
-    button.disabled = true;
-    const statusBox = $('create-status');
-    statusBox.textContent = 'Creating your adventure…';
-    try {
-      const custom = Object.fromEntries(new FormData(form));
-      const {status, result} = await api('/api/adventures', custom);
-      if (status !== 200) throw Error(result.error);
-      const keepAdventure = () => {
-        if (!form.isConnected) return false;
-        try {
-          // Merge with the latest list, not the copy from when this tab opened.
-          // A new card must never displace a playable older campaign.
-          const drafts = [{...result, custom}, ...readCustomDrafts().filter(w => w.id !== result.id)];
-          localStorage.setItem(customDraftKey, JSON.stringify(drafts));
-          customDrafts = drafts;
-          return true;
-        } catch {
-          throw Error('This browser couldn’t save the new adventure. Your other adventures were not changed.');
+  const creatorForm=$('create-adventure');
+  if (creatorForm) {
+    for (const name of Object.keys(creatorFields)) {
+      const field=creatorForm.elements[name], value=creatorDraft[name];
+      if (typeof value==='string' && (name!=='genre' || catalog?.genres?.includes(value))) field.value=value;
+    }
+    const rememberCreator=()=>setCreatorDraft(creatorValues(creatorForm));
+    creatorForm.oninput=rememberCreator;
+    creatorForm.onchange=rememberCreator;
+    creatorForm.onsubmit = async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector('button');
+      if (button.disabled) return;
+      button.disabled = true;
+      const statusBox = $('create-status');
+      statusBox.textContent = 'Creating your adventure…';
+      const custom=creatorValues(form);
+      setCreatorDraft(custom);
+      const isCurrent=()=>form.isConnected && Object.keys(custom).every(name=>custom[name]===form.elements[name].value);
+      try {
+        const {status, result} = await api('/api/adventures', custom);
+        if (status !== 200) throw Error(result.error);
+        const keepAdventure = () => {
+          if (!isCurrent()) return false;
+          try {
+            // Merge with the latest list, not the copy from when this tab opened.
+            // A new card must never displace a playable older campaign.
+            const drafts = [{...result, custom}, ...readCustomDrafts().filter(w => w.id !== result.id)];
+            localStorage.setItem(customDraftKey, JSON.stringify(drafts));
+            customDrafts = drafts;
+            return true;
+          } catch {
+            throw Error('This browser couldn’t save the new adventure. Your other adventures were not changed.');
+          }
+        };
+        const stored = navigator.locks ? await navigator.locks.request(customDraftKey, keepAdventure) : keepAdventure();
+        if (!isCurrent()) {
+          if (form.isConnected) statusBox.textContent='Your draft changed. Tap Create adventure again to use the new details.';
+          return;
         }
-      };
-      const stored = navigator.locks ? await navigator.locks.request(customDraftKey, keepAdventure) : keepAdventure();
-      if (!stored || !form.isConnected) return;
-      creatorOpen = false;
-      await play(result.id);
-    } catch (error) {
-      statusBox.textContent = error.message || 'Could not create that adventure.';
-    } finally { button.disabled = false; }
-  };
+        if (!stored) return;
+        setCreatorDraft({});
+        creatorOpen = false;
+        await play(result.id);
+      } catch (error) {
+        statusBox.textContent = error.message || 'Could not create that adventure.';
+      } finally { button.disabled = false; }
+    };
+  }
 }
 
 const withCampaignKey = (id, change) =>
