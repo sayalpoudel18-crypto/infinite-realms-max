@@ -1,3 +1,13 @@
+# Infinite Realms Max playtest v0.9.58
+
+Staged candidate; not deployed. Includes v0.9.57 and the changes below.
+
+- **Hollow Star:** Practice footwork at the Testing Plaza for 1 XP and 2 energy, without spending Qi or risking HP. The drill stops when you have enough XP for the next stage.
+- **The Hundredth Floor:** Ask what the two final choices mean without triggering an ending. Opening a different door or discussing a future plan no longer commits the run.
+- **Guest sharing:** Expanded adventures have their own guest links. A delayed copy prompt no longer switches focus or reports the link of another adventure.
+
+Public playtest and production are unchanged. Preview release is gated on no-charge hosting and storage.
+
 # Infinite Realms Max playtest v0.9.57
 
 Staged candidate; not deployed. Includes v0.9.56 and the changes below.
