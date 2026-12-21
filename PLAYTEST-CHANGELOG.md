@@ -1,3 +1,13 @@
+# Infinite Realms Max playtest v0.9.57
+
+Staged candidate; not deployed. Includes v0.9.56 and the changes below.
+
+- **Climb the Spire:** Help Rex find his missing brother. Take the first rescue rope or make the council face the full roster. Existing saves and ending commands still work.
+- **Character memory:** Tell a character or the narrator to forget one thing you shared. Other memories and the story transcript stay intact.
+- **Your games:** Built-in saves now appear or disappear in other library tabs without a reload. Search filters and active story drafts stay in place.
+
+Public playtest and production are unchanged. Preview release is gated on no-charge hosting and storage.
+
 # Infinite Realms Max playtest v0.9.56
 
 Staged candidate; not deployed. Includes v0.9.55 and the changes below.
