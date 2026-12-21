@@ -94,8 +94,14 @@ with sync_playwright() as pw:
         page.reload()
         assert 'you found the marks again' in send('Ask her about the marks')['narration'].lower()
     for line in ([] if verify_witness else ['Question Warden Iri']) + [
-            'Go to Floor 2 Gate','Examine the seam in the Floor 2 gate','Open the door marked 0']:
+            'Go to Floor 2 Gate','Examine the seam in the Floor 2 gate']:
         result=send(line)
+    finale=result['state']
+    for line in ['Open the door to the stairwell','Open the door marked 0 later','What happens if I open Door Zero?']:
+        assert send(line)['state']==finale,line
+    expect(gm).to_contain_text('go through alone')
+    page.reload()
+    result=send('Step through Door Zero')
     expect(gm).to_contain_text('knock twice',timeout=25000)
     assert result['state']['ending']['id']=='door'
     if not upgrade:

@@ -3815,3 +3815,34 @@ test('footwork offers safe XP without Qi, shield, or automatic breakthrough',asy
   assert.match(game.narration,/already have enough XP/);
   assert.deepEqual(game.state,sufficient);
 });
+
+test('Tower finale requires a deliberate choice rather than a door mention or an unfinished plan', async()=>{
+  for (const [place,command,ending,bystander] of [
+    ['Floor 2 Gate','Step through Door Zero','door','Open the door to the stairwell'],
+    ['Tower Lobby','Confront Iri about the ninety-nine attempts','confront','Confront Kade about Warden Iri'],
+  ]) {
+    const world='t', campaign=key();
+    let game=(await open(campaign,world)).data;
+    const send=async line=>{
+      const r=await story(campaign,game.revision,line,{world});
+      assert.equal(r.status,200,line);
+      return game=r.data;
+    };
+    for(let i=0;i<12&&game.state.clues.length<4;i++) await send(game.director.options[0]);
+    assert.equal(game.state.clues.length,4);
+    await send('Go to '+place);
+    const before=structuredClone(game.state);
+    for(const probe of [bystander,command+'?',command+' later',command+' after I check the map',command+' and then show my stats']) {
+      await send(probe);
+      assert.deepEqual(game.state,before,probe);
+    }
+    await send('What happens if I open Door Zero?');
+    assert.match(game.narration,/go through alone.*talk to Iri/s);
+    assert.deepEqual(game.state,before);
+    game=(await open(campaign,world)).data;
+    await send(command);
+    assert.equal(game.state.ending?.id,ending);
+    assert.equal(game.state.turn,before.turn+1);
+    assert.equal((await open(campaign,world)).data.state.ending?.id,ending);
+  }
+});
