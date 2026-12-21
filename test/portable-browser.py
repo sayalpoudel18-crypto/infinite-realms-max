@@ -129,6 +129,26 @@ def test(browser, device):
         assert len(held)==1, 'Cancelled transfer still tried to open the save'
         assert receiver.evaluate("localStorage.getItem('irm-v1-extra-runs') === null")
         expect(receiver.get_by_role('heading',name='Select a game')).to_be_visible()
+        held.clear()
+        reopen(receiver)
+        for _ in range(100):
+            if held: break
+            receiver.wait_for_timeout(25)
+        assert len(held)==1 and held[0].request.post_data_json['resumeOnly']
+        # A player can change their mind by changing the file or passphrase,
+        # even if they leave the transfer screen open.
+        changed_phrase=receiver.get_by_label('File passphrase',exact=True)
+        changed_phrase.fill('this is a new selection')
+        with receiver.expect_response(lambda response: response.url.endswith('/api/campaign')) as checked:
+            held[0].continue_()
+        assert checked.value.ok
+        receiver.wait_for_timeout(400)
+        assert len(held)==1, 'An obsolete selection still tried to open the save'
+        assert receiver.evaluate("localStorage.getItem('irm-v1-extra-runs') === null")
+        expect(changed_phrase).to_have_value('this is a new selection')
+        expect(receiver.locator('#restore-status')).to_contain_text('Selection changed')
+        expect(receiver.get_by_role('button',name='Open playthrough',exact=True)).to_be_enabled()
+        receiver.get_by_role('button',name='Cancel transfer',exact=True).click()
         receiver.unroute('**/api/campaign')
     reopen(receiver,True)
     expect(receiver.locator('.sub')).to_contain_text('Turn 1')

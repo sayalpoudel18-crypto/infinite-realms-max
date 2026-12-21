@@ -471,22 +471,48 @@ function home() {
     home();
     $('show-restore').focus();
   };
-  if ($('restore-campaign')) $('restore-campaign').onsubmit = async event => {
-    event.preventDefault();
-    const form = event.currentTarget, button = form.querySelector('button'), status = $('restore-status');
-    const file = form.elements.backup.files?.[0];
-    button.disabled = true;
-    status.textContent = 'Opening save file…';
-    try {
-      if (!file || file.size > backupLimit) throw Error('Choose an Infinite Realms backup JSON file.');
-      const data = await readBackup(await file.text(),form.elements.passphrase.value);
-      form.elements.passphrase.value = '';
-      if (form.isConnected) await restoreCampaign(data, () => form.isConnected);
-    } catch (error) {
-      status.textContent = error.message || 'The save could not be restored.';
-      form.elements.passphrase.value = '';
-    } finally { button.disabled = false; }
-  };
+  const restoreForm = $('restore-campaign');
+  if (restoreForm) {
+    const button=restoreForm.querySelector('button[type="submit"]'), status=$('restore-status');
+    let attempt;
+    const changed = () => {
+      if (!attempt) return;
+      attempt = null;
+      button.disabled = false;
+      status.textContent = 'Selection changed. Choose Open playthrough to try again.';
+    };
+    restoreForm.oninput = changed;
+    restoreForm.elements.backup.onchange = changed;
+    restoreForm.onsubmit = async event => {
+      event.preventDefault();
+      if (attempt) return;
+      const check = attempt = {};
+      const active = () => restoreForm.isConnected && attempt === check;
+      const file = restoreForm.elements.backup.files?.[0];
+      const passphrase = restoreForm.elements.passphrase.value;
+      button.disabled = true;
+      status.textContent = 'Opening save file…';
+      try {
+        if (!file || file.size > backupLimit) throw Error('Choose an Infinite Realms backup JSON file.');
+        const contents = await file.text();
+        if (!active()) return;
+        const data = await readBackup(contents,passphrase);
+        if (!active()) return;
+        restoreForm.elements.passphrase.value = '';
+        await restoreCampaign(data, active);
+      } catch (error) {
+        if (active()) {
+          status.textContent = error.message || 'The save could not be restored.';
+          restoreForm.elements.passphrase.value = '';
+        }
+      } finally {
+        if (attempt === check) {
+          attempt = null;
+          button.disabled = false;
+        }
+      }
+    };
+  }
   async function navigateLibrary(event, needsCatalog, update, focus) {
     const control = event.currentTarget, opening = ++catalogNav;
     if (needsCatalog) {
