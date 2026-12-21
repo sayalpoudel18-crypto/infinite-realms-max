@@ -4,6 +4,9 @@ from urllib.parse import unquote,urlsplit
 from playwright.sync_api import expect,sync_playwright
 base=os.getenv('BASE_URL','http://127.0.0.1:3134').rstrip('/')
 upgrade=os.getenv('VERIFY_UPGRADE')=='1'
+old_version=os.getenv('OLD_VERSION')
+target_version=os.getenv('TARGET_VERSION','0.9.22')
+verify_witness=not upgrade or os.getenv('VERIFY_WITNESS')=='1'
 p=urlsplit(os.getenv('HTTPS_PROXY') or os.getenv('https_proxy') or '') if base.startswith('https:') else None
 opts={}
 if p and p.hostname:
@@ -26,6 +29,8 @@ with sync_playwright() as pw:
         assert got.value.ok,(line,got.value.status)
         expect(field).to_be_enabled(timeout=25000)
         return got.value.json()
+    if upgrade and old_version:
+        assert ctx.request.get(base+'/api/health').json()['version']==old_version
     if not upgrade: expect(gm).to_contain_text('The other one’s my sister’s',timeout=25000)
     send('Read the interface log',True)
     if upgrade:
@@ -33,7 +38,7 @@ with sync_playwright() as pw:
         for _ in range(110):
             try:
                 check=ctx.request.get(base+'/api/health',timeout=12000)
-                if check.ok and check.json().get('version')=='0.9.22': break
+                if check.ok and check.json().get('version')==target_version: break
             except Exception:
                 pass
             time.sleep(3)
@@ -73,7 +78,7 @@ with sync_playwright() as pw:
     expect(gm).to_contain_text('Were any of them with her?',timeout=25000)
     for line in ['Go to Stairwell Landing','Inspect the stairwell wall','Go to Tower Lobby']:
         result=send(line)
-    if not upgrade:
+    if verify_witness:
         turn=result['state']['turn']
         question=send('Tell Kade about the tally marks?')
         assert 't2' not in question['state']['npcKnowledge'].get('Recruit Kade',[])
@@ -89,7 +94,7 @@ with sync_playwright() as pw:
             assert before['turn']==turn and 't3' not in before['discovered'], probe
         page.reload()
         assert 'you found the marks again' in send('Ask her about the marks')['narration'].lower()
-    for line in (['Question Warden Iri'] if upgrade else []) + [
+    for line in ([] if verify_witness else ['Question Warden Iri']) + [
             'Go to Floor 2 Gate','Examine the seam in the Floor 2 gate','Open the door marked 0']:
         result=send(line)
     expect(gm).to_contain_text('knock twice',timeout=25000)

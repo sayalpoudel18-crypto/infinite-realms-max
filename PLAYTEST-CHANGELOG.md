@@ -1,3 +1,13 @@
+# Infinite Realms Max playtest v0.9.53
+
+Staged candidate; not deployed. Includes v0.9.52 and the changes below.
+
+- **Unsent messages:** If a save won’t load, you can still copy your draft. A message the server may already have received is shown separately. Retry loading won’t create a new game.
+- **The Hundredth Floor:** Ask Iri directly to learn about the tally marks. Mentioning her to Kade won’t unlock her clue, and “Ask her about the marks” works after reloading.
+- **Cultivation techniques:** Unclear targets and requests to avoid a technique’s cost no longer spend Qi or take a turn. Normal training and the Chapter II investigation shortcuts still work.
+
+Public playtest and production are unchanged. Preview release is gated on no-charge hosting and storage.
+
 # Infinite Realms Max playtest v0.9.52
 
 Staged candidate; not deployed. Includes v0.9.51 and the changes below.
