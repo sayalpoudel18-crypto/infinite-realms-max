@@ -37,6 +37,28 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
     page.set_viewport_size({'width': 390, 'height': 720})
     expect(button).to_have_attribute('aria-expanded','false')
     expect(page.locator('#game-tools')).not_to_be_visible()
+    held_reply=[]
+    page.route('**/api/story',lambda route: held_reply.append(route))
+    composer.fill('What should I do next?')
+    composer.press('Enter')
+    for _ in range(100):
+        if held_reply: break
+        page.wait_for_timeout(20)
+    assert len(held_reply)==1
+    button.click()
+    setting=popup.get_by_label('Story text size')
+    expect(setting).to_be_visible()
+    setting.focus()
+    expect(setting).to_be_focused()
+    with page.expect_response(lambda r: r.url.endswith('/api/story')):
+        held_reply[0].continue_()
+    expect(page.locator('.gm').last).to_contain_text('Choices you can act on')
+    expect(setting).to_be_focused()
+    setting.select_option('regular')
+    expect(page.locator('#feed')).to_have_attribute('data-size','regular')
+    page.keyboard.press('Escape')
+    expect(button).to_be_focused()
+    expect(composer).to_be_enabled()
     phone.close()
     desktop=browser.new_page(viewport={'width':1280,'height':800})
     desktop.goto(base)

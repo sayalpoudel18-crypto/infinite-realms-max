@@ -750,20 +750,22 @@ function preserveReadingPosition(feed, preferRowStart = false) {
   };
 }
 
-// A story reply can arrive while the player is typing a private note.
+// A story reply can arrive while the player edits notes or changes a reading setting.
 function paintGameTools(tools, nextTools) {
-  const notes = tools.querySelector('[data-panel="notes"]');
-  if (!notes?.contains(document.activeElement)) {
+  const key = ['notes', 'reading'].find(name =>
+    tools.querySelector(`[data-panel="${name}"]`)?.contains(document.activeElement));
+  if (!key) {
     tools.replaceWith(nextTools);
     return;
   }
-  // Moving the active editor even within the document can end a Safari edit.
+  // Leave the active controls mounted; moving them can interrupt a Safari edit.
+  const panel = tools.querySelector(`[data-panel="${key}"]`);
   const scroll = tools.scrollTop;
   const next = [...nextTools.children];
-  const anchor = next.findIndex(panel => panel.dataset.panel === 'notes');
-  for (const child of [...tools.children]) if (child !== notes) child.remove();
-  notes.before(...next.slice(0, anchor));
-  notes.after(...next.slice(anchor + 1));
+  const anchor = next.findIndex(child => child.dataset.panel === key);
+  for (const child of [...tools.children]) if (child !== panel) child.remove();
+  panel.before(...next.slice(0, anchor));
+  panel.after(...next.slice(anchor + 1));
   tools.scrollTop = scroll;
 }
 
