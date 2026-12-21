@@ -5,7 +5,7 @@ from playwright.sync_api import expect, sync_playwright
 
 base = os.getenv('BASE_URL', 'http://127.0.0.1:3137').rstrip('/')
 old = os.getenv('OLD_VERSION', '0.9.31')
-target = os.getenv('TARGET_VERSION', '0.9.53')
+target = os.getenv('TARGET_VERSION', '0.9.54')
 with sync_playwright() as pw, pw.webkit.launch() as browser:
     guest = browser.new_context(**pw.devices['iPhone 13'])
     page = guest.new_page()

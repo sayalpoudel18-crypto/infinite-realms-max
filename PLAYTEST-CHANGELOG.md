@@ -1,3 +1,13 @@
+# Infinite Realms Max playtest v0.9.54
+
+Staged candidate; not deployed. Includes v0.9.53 and the changes below.
+
+- **Emberfall:** Follow the missing heat to Mira’s wheel. Move the patients and stop it now, or broker a public pact to reverse it slowly.
+- **Cultivation XP:** Ask how much XP you need and which training earns it. Checking does not spend a turn or reveal locked techniques.
+- **Custom adventures:** Closing the creator or reloading keeps your draft in the same tab. An older creation response won’t replace edits you made while waiting.
+
+Public playtest and production are unchanged. Preview release is gated on no-charge hosting and storage.
+
 # Infinite Realms Max playtest v0.9.53
 
 Staged candidate; not deployed. Includes v0.9.52 and the changes below.
