@@ -1,3 +1,13 @@
+# Infinite Realms Max playtest v0.9.55
+
+Staged candidate; not deployed. Includes v0.9.54 and the changes below.
+
+- **Rest:** Asking to sleep overnight or rest for five minutes no longer spends a turn. The game tells you how rest works and waits for a plain “Rest.”
+- **Character memory:** Ask someone what you promised or what you were worried about. They answer that question without listing unrelated facts or borrowing another character’s memory.
+- **Reading settings:** An incoming story reply no longer interrupts a reading setting you’re adjusting.
+
+Public playtest and production are unchanged. Preview release is gated on no-charge hosting and storage.
+
 # Infinite Realms Max playtest v0.9.54
 
 Staged candidate; not deployed. Includes v0.9.53 and the changes below.
