@@ -3739,3 +3739,44 @@ test('the Spire gives Rex a reason to climb and makes the first bell a real trad
     assert.equal((await open(campaign,world)).data.state.ending.id,id);
   }
 });
+
+test('a player can remove one named character memory without erasing anyone else’s facts or advancing a turn',async()=>{
+  const campaign=key();
+  let data=(await open(campaign)).data;
+  const send=async message=>{
+    const r=await story(campaign,data.revision,message);
+    assert.equal(r.status,200,message);
+    return data=r.data;
+  };
+  await send('Tell Lin my name is Arin');
+  await send('Tell Lin my goal is to protect Jae');
+  await send('Tell Jae my name is Renna');
+  await send('Narrator, remember my name is Sora');
+  const start=structuredClone(data.state);
+  for(const line of ['Ask Lin to forget my name?','Do not ask Lin to forget my name','Tell Lin to forget my name and then Cultivate']) {
+    await send(line);
+    assert.deepEqual(data.state,start,line);
+  }
+  await send('Tell Lin to forget my name');
+  assert.match(data.narration,/removed your name.*transcript/s);
+  assert.doesNotMatch(data.narration,/Arin/);
+  data=(await open(campaign)).data;
+  const facts=data.state.characterMemory.facts;
+  assert.equal(facts['actor:Examiner Lin'].name,undefined);
+  assert.equal(facts['actor:Examiner Lin'].goal,'protect Jae');
+  assert.equal(facts['actor:Guard Jae'].name,'Renna');
+  assert.equal(facts['actor:Narrator'].name,'Sora');
+  assert.equal(data.state.turn,start.turn);
+  assert.deepEqual(data.state.stats,start.stats);
+  await send('Ask Lin what my name is');
+  assert.match(data.narration,/haven’t told me your name/);
+  await send('Narrator, forget my name');
+  assert.equal(data.state.characterMemory.facts['actor:Narrator'],undefined);
+  await send('Inspect the pillar');
+  await send('Inspect the prism');
+  await send('Go to Sect Archive');
+  const away=structuredClone(data.state);
+  await send('Ask Lin to forget my goal');
+  assert.match(data.narration,/isn’t here.*nothing changed/i);
+  assert.deepEqual(data.state,away);
+});

@@ -98,6 +98,15 @@ with sync_playwright() as pw:
     assert 'worried about the night watch' in send('Ask him what I was worried about')['narration']
     assert 'You promised to check the bridge' in send('Ask Jae what I promised')['narration']
     assert 'haven’t told me what you’re worried about' in send('Ask him what I was worried about')['narration']
+    before=send('Ask Lin what my name is')['state']
+    guarded=send('Ask Lin to forget my name?')
+    assert guarded['state']==before
+    forgotten=send('Tell Lin to forget my name')
+    assert 'story transcript' in forgotten['narration'] and 'Arin' not in forgotten['narration']
+    page.reload()
+    assert 'haven’t told me your name' in send('Ask Lin what my name is')['narration']
+    assert 'find the narrator' in send('Ask Lin what my goal is')['narration']
+    assert 'You promised to check the bridge' in send('Ask Jae what I promised')['narration']
     planned=send('Train to the next stage after I rest')
     assert 'No action taken' in planned['narration']
     assert planned['state']['stats']==quoted['state']['stats'] and planned['state']['turn']==0

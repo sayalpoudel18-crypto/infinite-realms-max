@@ -947,7 +947,7 @@ ${esc(text)}</textarea>`;
       <p class="muted">Evidence discovered in this campaign.</p>${evidence.length ? '<ol class="journal">' + evidence.map(c => '<li>' + esc(c) + '</li>').join('') + '</ol>' : '<p>No evidence yet.</p>'}
       <p class="muted">Download your clues and recent story as text. Not a playable save.</p><button type="button" class="btn" id="story-export">Download story journal</button>
     </details><details class="panel" data-panel="memory"${game.panels?.memory ? ' open' : ''}><summary>Character memory</summary>
-      <p class="muted">Characters remember the details you tell them. Other characters don’t automatically know.</p>
+      <p class="muted">Characters remember the details you tell them. Other characters don’t automatically know.</p><p class="muted">To remove one remembered detail, try “Tell Lin to forget my name.” It won’t erase earlier messages.</p>
       ${Object.entries(s.characterMemory?.facts ?? {}).map(([name,facts]) => '<h3>'+esc(name.replace(/^actor:/,''))+'</h3><ul class="journal">'+
         Object.entries(facts).map(([key,value])=>'<li>'+esc(key)+': '+esc(value)+'</li>').join('')+'</ul>').join('') ||
       '<p>Try “Tell Lin my name is Arin” or “Ask Lin what my name is”.</p>'}
