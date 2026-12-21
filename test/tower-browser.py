@@ -86,7 +86,6 @@ with sync_playwright() as pw:
         assert 'You describe the scratches' in result['narration'] and result['state']['turn']==turn
         page.reload()
         assert 'marks you told me about' in send('Ask him what the marks mean')['narration']
-    if not upgrade:
         assert 'marks you told me about' in send('Ask Kade about Iri and the marks')['narration']
         for probe in ['Ask someone about Iri','Tell Iri I found the marks','Ask her or Kade about the marks',
                       'Ask Iri about the marks?','Ask Iri about the marks after I rest']:
