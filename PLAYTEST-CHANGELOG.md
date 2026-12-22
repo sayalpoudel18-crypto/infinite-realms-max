@@ -1,3 +1,13 @@
+# Infinite Realms Max playtest v0.9.59
+
+Staged candidate; not deployed. Includes v0.9.58 and the changes below.
+
+- **Archive conversations:** Ask where Wen is and get directions. A question about your spirit root no longer interrupts the person you were talking to.
+- **The Second Signal:** After the Prism Trial, ask Jae about an optional courier mystery. Check the signal plate or ask Wen for the old schedule. Decide whether to warn the couriers or trace the source. Jae remembers your choice.
+- **Story journal:** Started side stories now keep their discovered clues and outcomes in the journal and text download. Undiscovered clues and private notes stay out of the export.
+
+Public playtest and production are unchanged. Preview release is gated on no-charge hosting and storage.
+
 # Infinite Realms Max playtest v0.9.58
 
 Staged candidate; not deployed. Includes v0.9.57 and the changes below.
