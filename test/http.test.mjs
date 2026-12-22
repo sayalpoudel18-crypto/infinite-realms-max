@@ -3888,3 +3888,69 @@ test('Hollow Star Archive directions and root questions do not move or change sp
   assert.equal(data.state.turn,archive.turn);
   assert.equal(data.state.conversation.person,'Wen Ruo');
 });
+
+test('The Second Signal allows both lead orders and both endings on all four root paths',async()=>{
+  for(const [world,order,pick,trace] of [
+    ['h',['plate','schedule'],'warning',/blank patch/],
+    ['h-fire',['schedule','plate'],'echo',/warmth trapped/],
+    ['h-dual',['plate'],'echo',/Condensation beads/],
+    ['h-wood',['schedule'],'warning',null],
+  ]) {
+    const campaign=key();
+    let data=(await open(campaign,world)).data;
+    const send=async message=>{
+      const r=await story(campaign,data.revision,message,{world});
+      assert.equal(r.status,200,message);
+      return data=r.data;
+    };
+    await send('Ask Jae about the second signal');
+    assert.equal(data.state.turn,0);
+    assert.equal(data.state.secondSignal,undefined);
+    assert.equal(data.director.sideQuest,undefined);
+    for(const line of ['Inspect the pillar','Inspect the prism','Go to Sect Archive','Read folio seven','Go to Testing Plaza']) await send(line);
+    for(let i=0;i<48&&data.state.progression.level<4;i++) {
+      if(data.director.options.includes('Break through')) await send('Take the Prism Trial independently');
+      else await send(data.state.stats.energy<5?'Rest':'Train to the next stage');
+    }
+    assert.equal(data.state.progression.level,4);
+    const before=structuredClone(data.state);
+    await send('Ask Jae about the second signal?');
+    assert.deepEqual(data.state,before);
+    await send('Ask Jae about the second signal');
+    assert.equal(data.state.turn,before.turn+1);
+    assert.deepEqual(data.state.clues,before.clues);
+    await send('Follow the second signal');
+    assert.equal(data.state.secondSignal.choice,undefined);
+    const pair={plate:'Inspect the signal plate',schedule:'Ask Wen about the signal schedule'};
+    for(const lead of order) {
+      const place=lead==='plate'?'Testing Plaza':'Sect Archive';
+      if(!data.state.location.includes(place)) await send('Go to '+place);
+      const earlier=data.state.turn;
+      await send(pair[lead]);
+      assert.equal(data.state.turn,earlier+1);
+      if(lead==='plate'&&trace) assert.match(data.narration,trace);
+      await send(pair[lead]);
+      assert.equal(data.state.turn,earlier+1);
+    }
+    assert.equal(data.director.sideQuest.findings.length,order.length===2?3:1);
+    if(!data.state.location.includes('Testing Plaza')) await send('Go to Testing Plaza');
+    const command=pick==='echo'?'Follow the second signal':'Sound the courier warning';
+    const held=structuredClone(data.state);
+    for(const line of [command+'?',command+' later',command+' and then Cultivate']) {
+      await send(line);
+      assert.deepEqual(data.state,held,line);
+    }
+    data=(await open(campaign,world)).data;
+    assert.equal(data.state.secondSignal.choice,undefined);
+    await send(command);
+    assert.equal(data.state.secondSignal.choice,pick);
+    assert.equal(data.state.turn,held.turn+1);
+    assert.deepEqual(data.state.stats,held.stats);
+    assert.deepEqual(data.state.quests,held.quests);
+    assert.deepEqual(data.state.clues,held.clues);
+    data=(await open(campaign,world)).data;
+    await send('Ask Jae about the second signal');
+    assert.match(data.narration,pick==='echo'?/remembers you followed/:/remembers you sounded/);
+    assert.equal(data.state.turn,held.turn+1);
+  }
+});

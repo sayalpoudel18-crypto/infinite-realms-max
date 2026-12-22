@@ -13,6 +13,7 @@ import {rememberOrRecall} from '../lib/character-memory.js';
 import {cultivationProfile,resolveCultivation} from '../lib/cultivation.js';
 import {resolveRootLead} from '../lib/chapter-two.js';
 import {HTML} from '../lib/ui.js';
+import {resolveSecondSignal,secondSignalPanel} from '../lib/second-signal.js';
 
 const maxBody = 16_384;
 const json = (res, status, payload) => res.status(status).json(payload);
@@ -55,7 +56,8 @@ function view(world, session) {
   const label = story.locations?.[state.location]?.name ?? state.location;
   const root=rootProfile(story,state);
   const countdown=towerCountdown(story,state);
-  return {state: {...state, location: label, ...(root ? {spiritRoot:root,cultivation:cultivationProfile(story,state)} : {})}, revision, turns, director: {options, recommendedNext: options[0], ...(countdown ? {countdown} : {})}};
+  const sideQuest=secondSignalPanel(story,state);
+  return {state: {...state, location: label, ...(root ? {spiritRoot:root,cultivation:cultivationProfile(story,state)} : {})}, revision, turns, director: {options, recommendedNext: options[0], ...(sideQuest ? {sideQuest} : {}), ...(countdown ? {countdown} : {})}};
 
 }
 
@@ -143,7 +145,7 @@ async function campaign(res, body, store, encryption) {
         ? 'No action taken. Send “Rest” to rest first, then send your next action separately.'
         : 'No action taken. Nothing is queued. Send the action on its own when you’re ready.', resolved: false}
       : recap ? null : rememberOrRecall(story, session.state, intent);
-  const result = memoryReply || (recap ? null : (resolveRootLead(story,session.state,intent) || resolveCultivation(story,session.state,intent))) || (recap ? {narration: session.state.memory.length
+  const result = memoryReply || (recap ? null : (resolveSecondSignal(story,session.state,intent) || resolveRootLead(story,session.state,intent) || resolveCultivation(story,session.state,intent))) || (recap ? {narration: session.state.memory.length
       ? '**Story so far**\n\n' + session.state.memory.slice(-6).map(m => '• Turn ' + m.turn + ': ' + m.text).join('\n')
       : 'Your story has just started. ' + world.premise,
     resolved: false} : story.custom || story.authored
