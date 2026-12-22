@@ -3846,3 +3846,45 @@ test('Tower finale requires a deliberate choice rather than a door mention or an
     assert.equal((await open(campaign,world)).data.state.ending?.id,ending);
   }
 });
+
+test('Hollow Star Archive directions and root questions do not move or change speakers',async()=>{
+  const campaign=key();
+  let data=(await open(campaign)).data;
+  const send=async message=>{
+    const r=await story(campaign,data.revision,message);
+    assert.equal(r.status,200,message);
+    return data=r.data;
+  };
+  const start=structuredClone(data.state);
+  await send('Where is Wen Ruo?');
+  assert.match(data.narration,/have not met a records keeper/);
+  assert.doesNotMatch(data.narration,/Sect Archive/);
+  assert.deepEqual(data.state,start);
+  await send('Inspect the pillar');
+  await send('Inspect the prism');
+  const plaza=structuredClone(data.state);
+  for(const line of ['Where is Wen Ruo?', 'How do I find the records keeper?']) {
+    await send(line);
+    assert.match(data.narration,/Wen Ruo is at the Sect Archive.*Go to Sect Archive/s);
+    assert.deepEqual(data.state,plaza);
+  }
+  await send('Who is Wen Ruo?');
+  assert.match(data.narration,/borrowed folio/);
+  assert.deepEqual(data.state,plaza);
+  await send('Go to Sect Archive');
+  await send('Ask Wen Ruo about folio seven');
+  const archive=structuredClone(data.state);
+  assert.equal(archive.conversation.person,'Wen Ruo');
+  await send('Where is the archivist?');
+  assert.match(data.narration,/here at the desk/);
+  assert.deepEqual(data.state,archive);
+  await send('What is my spirit toot?');
+  assert.match(data.narration,/Spirit root/);
+  assert.deepEqual(data.state,archive);
+  data=(await open(campaign)).data;
+  assert.deepEqual(data.state,archive);
+  await send('Ask him what it means');
+  assert.match(data.narration,/Wen Ruo turns the folio toward you/);
+  assert.equal(data.state.turn,archive.turn);
+  assert.equal(data.state.conversation.person,'Wen Ruo');
+});
