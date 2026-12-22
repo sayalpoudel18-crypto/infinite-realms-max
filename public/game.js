@@ -116,15 +116,20 @@ function publicWorldLink(id) {
   return location.origin + '/?' + new URLSearchParams({play: world}).toString();
 }
 const discoveredEvidence = s => [...s.clues, ...Object.values(s.chapterTwo?.evidence ?? {}), ...(s.chapterThree?.record ? [s.chapterThree.record] : [])];
+// Merely available quests and unearned findings stay out of the journal.
+const recordedSideQuest = (state,director) => state.secondSignal && director.sideQuest;
+const clueLines = entries => entries.length ? entries.map(e=>'• '+String(e)).join('\n') : 'None yet.';
 function downloadStory(game) {
-  const {state:s,turns}=game.data;
+  const {state:s,turns,director}=game.data;
   const root=s.spiritRoot?.confirmed ? s.spiritRoot.elements.join(' and ')+' · '+s.spiritRoot.grade+' Grade' : '';
   const objective=s.quests.find(q=>q.status==='active')?.description || (s.ending ? 'Ending: '+s.ending.title : 'No active objective.');
   const evidence=discoveredEvidence(s);
+  const side=recordedSideQuest(s,director);
   const transcript=turns.map(t=>(t.who === 'gm' ? 'Game Master' : 'You')+':\n'+t.text).join('\n\n');
   const text=[game.w.title+' — Story journal', 'Turn '+s.turn+' · '+s.location,
     'Realm: '+s.progression.realm, ...(root ? ['Confirmed root: '+root] : []),
-    'Objective: '+objective, 'Discovered clues:\n'+(evidence.length ? evidence.map(e=>'• '+String(e)).join('\n') : 'None yet.'),
+    'Objective: '+objective, 'Discovered clues:\n'+clueLines(evidence),
+    ...(side ? ['Side story: '+side.title+'\n'+side.summary+'\n'+clueLines(side.findings)] : []),
     'Recent transcript (up to 40 messages; not the full story):\n\n'+transcript].join('\n\n');
   downloadText(text, 'infinite-realms-' + game.w.id + '.txt');
 }
@@ -918,6 +923,7 @@ ${esc(text)}</textarea>`;
   const a = s.stats;
   const replay = s.ending && !s.cultivation && !data.launch;
   const evidence = discoveredEvidence(s);
+  const side = recordedSideQuest(s,director);
   const share = publicWorldLink(w.serverId ?? w.id);
   const restoreFeedScroll=paintStory(game, `<div class="game"><section class="story"><div class="head">
     <button id="back" class="btn" aria-label="Back to worlds">←</button>
@@ -960,6 +966,8 @@ ${esc(text)}</textarea>`;
       ${director.sideQuest.options.map(command=>`<button type="button" class="btn technique-action" data-command="${esc(command)}" ${busy || pending ? 'disabled' : ''}>${esc(command)}</button>`).join(' ')}
     </details>` : ''}<details class="panel" data-panel="journal"${game.panels?.journal ? ' open' : ''}><summary>Journal</summary>
       <p class="muted">Evidence discovered in this campaign.</p>${evidence.length ? '<ol class="journal">' + evidence.map(c => '<li>' + esc(c) + '</li>').join('') + '</ol>' : '<p>No evidence yet.</p>'}
+      ${side ? `<h3>${esc(side.title)}</h3><p>${esc(side.summary)}</p>
+        ${side.findings.length ? '<ul class="journal">'+side.findings.map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul>' : '<p>No side story clues yet.</p>'}` : ''}
       <p class="muted">Download your clues and recent story as text. Not a playable save.</p><button type="button" class="btn" id="story-export">Download story journal</button>
     </details><details class="panel" data-panel="memory"${game.panels?.memory ? ' open' : ''}><summary>Character memory</summary>
       <p class="muted">Characters remember the details you tell them. Other characters don’t automatically know.</p><p class="muted">To remove one remembered detail, try “Tell Lin to forget my name.” It won’t erase earlier messages.</p>
