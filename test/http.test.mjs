@@ -1549,7 +1549,7 @@ test('Villainess: Odile remembers context, optional testimony pays off, and an e
 });
 
 test('Orion understands alternate headings, explains the timestamp, and never chooses from a question', async () => {
-  for (const final of ['Set a course away from Orion','Turn the ship away from Orion','Destroy the Orion beacon']) {
+  for (const final of ['Set a course away from Orion','Turn the ship away from Orion','Disable the Orion beacon']) {
     const campaign=key();
     let current=(await open(campaign,'s')).data;
     const send=async message=>{
@@ -1582,7 +1582,16 @@ test('Orion understands alternate headings, explains the timestamp, and never ch
     assert.match((await send('Ask it why')).narration,/no independent clock/);
     for (const line of ['Go to bridge','Check the navigation chart','Go to cargo hold','Examine the survey beacons in the cargo hold']) await send(line);
     assert.equal(current.state.turn,7);
-    if (final==='Destroy the Orion beacon') {
+    if (final==='Disable the Orion beacon') {
+      const before=structuredClone(current.state);
+      for(const line of ['Destroy the spare beacon', 'Destroy the Orion beacon later',
+        'Destroy the Orion beacon and then go to the bridge','Leave the beacon alone']) {
+        await send(line);
+        assert.deepEqual(current.state,before,line);
+      }
+      await send('What happens if I disable the beacon?');
+      assert.match(current.narration,/out of the pull.*recorded warning/s);
+      assert.deepEqual(current.state,before);
       await send(final+'?');
       assert.equal(current.state.ending,undefined);
       assert.equal(current.state.turn,7);
@@ -1593,6 +1602,9 @@ test('Orion understands alternate headings, explains the timestamp, and never ch
       assert.equal(current.state.turn,7);
       await send('Go to bridge');
       assert.ok(current.state.sceneEvents.includes('pull'));
+      const before=structuredClone(current.state);
+      await send(final+' and then check the map');
+      assert.deepEqual(current.state,before);
       for (const line of ['Set a course away from Orion?','Change course away from Orion?','Do not turn the ship away from Orion','Set a course toward Orion']) {
         await send(line);
         assert.equal(current.state.turn,8);

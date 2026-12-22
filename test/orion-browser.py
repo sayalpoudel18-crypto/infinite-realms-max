@@ -60,6 +60,10 @@ with sync_playwright() as pw:
                  'Go to cargo hold','Examine the survey beacons in the cargo hold','Go to bridge']:
         result=send(line)
     assert 'pull' in result['state']['sceneEvents']
+    before=result['state']
+    query=send('What happens if I disable the beacon?')
+    assert query['state']==before and 'recorded warning' in query['narration']
+    assert send('Turn the ship away from Orion and then check the map')['state']==before
     assert 'ending' not in send('Set a course away from Orion?')['state']
     assert 'someone else can still follow it' in send('Ask Eun what she thinks we should do')['narration']
     if not upgrade:
