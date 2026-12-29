@@ -51,3 +51,8 @@ Post-repair phone-profile verification: fourteen fresh anonymous iPhone WebKit p
 Two genuine older v0.9.124 playthroughs (Maple and Iron Gate) migrated into v0.9.125 on the same local save storage/key in iPhone-profile WebKit. A remembered companion goal, clue, stats and quest records survived unchanged. The repaired indirect question and its clarification after reload correctly pointed at the current lead without a turn.
 
 Full current automated suite: 255 passed, one optional Redis REST test skipped, zero failures. Build and all three new targeted rules/memory tests passed. No new paid services.
+
+## 07:00 UTC follow-up — Signal Beyond Orion (v0.9.130)
+- Fresh anonymous Chromium player on v0.9.129: “Ask the navigator what happened” and “Why?” provided distinct lines, but “What should we do?” returned a generic location/menu. “Ask Eun what we should do next” repeated the zero-error line. In the lab, HORIZON repeated the timestamp instead of advising a voiceprint. First-player experience: 3/5.
+- Repair: Eun, HORIZON and the narrator give guidance specific to earned findings and current location. Advice after the four findings describes both final choices and their trade-offs, not an automatic decision. Short why follow-ups explain the actual proposed investigation; address/pronoun mismatches clarify rather than speaking for a remote NPC.
+- Regression: both endings, all four investigation stages, actual saved reload, all advice state unchanged, early spoiler checks and speaker mismatch. Browser route checks typed guidance, composer clearing and reload through the beacon ending. Revised experience 4/5 for this short guided path; longer improvisation still constrained by the authored engine, not a live LLM. No physical iPhone test.
