@@ -1,3 +1,4 @@
+import {customShareFragment,readCustomShare} from './custom-setup.js';
 import {inventoryEntries,inventoryLine} from './inventory.js';
 import {worlds,rootPathCatalog,rootVariantById,rootVariantByType} from './worlds.js';
 import {backupLimit, createBackup, readBackup} from './save-transfer.js';
@@ -21,6 +22,45 @@ let catalogRequest;
 let catalogNav = 0;
 let catalogError = '';
 let guestPresetId = '';
+let sharedSetup = null, sharedError = '';
+function clearSharedSetup() {
+  sharedSetup=null;sharedError='';
+  if(location.hash.startsWith('#adventure=')){
+    const url=new URL(location.href);url.hash='';
+    try {history.replaceState(history.state,'',url)} catch {}
+  }
+}
+function sharedSetupPanel() {
+  if(sharedError)return `<section class="panel discovery"><h2>Shared adventure</h2><p role="alert">${esc(sharedError)}</p><button class="btn" id="dismiss-shared">Dismiss link</button></section>`;
+  if(!sharedSetup)return '';
+  const labels={genre:'Genre',setting:'Setting',hero:'Hero',companion:'Companion',goal:'Personal aim'};
+  return `<section class="panel discovery" aria-labelledby="shared-title" id="shared-setup"><h2 id="shared-title">${esc(sharedSetup.title||sharedSetup.setting)}</h2>
+    <p>A shared adventure setup. Review it before starting. Your existing games and unfinished creator draft stay unchanged.</p>
+    <dl>${Object.entries(labels).filter(([k])=>sharedSetup[k]).map(([k,label])=>'<dt>'+label+'</dt><dd>'+esc(sharedSetup[k])+'</dd>').join('')}</dl>
+    <button class="btn pri" id="start-shared" type="button">Start a separate adventure</button> <button class="btn" id="dismiss-shared" type="button">Dismiss link</button><p role="status" id="shared-status"></p></section>`;
+}
+async function startShared(button) {
+  const setup=sharedSetup,status=$('shared-status');
+  if(!setup||!status||button.disabled)return;
+  button.disabled=true;
+  status.textContent='Preparing a separate adventure…';
+  const active=()=>button.isConnected&&!current&&sharedSetup===setup;
+  try {
+    const {status:code,result}=await api('/api/adventures',setup);
+    if(!active())return;
+    if(code!==200)throw Error(result.error||'This adventure could not be opened.');
+    const id='run-'+hex(16);
+    const added=await withRunCards(latest=>{
+      if(!active())return false;
+      if(latest.length>=32)throw Error('This browser already has 32 separate runs. Your existing playthroughs were not changed.');
+      writeRunCards([{...result,custom:setup,id,serverId:result.id,linkedSave:false},...latest]);
+      return true;
+    });
+    if(added&&active()){clearSharedSetup();await play(id);}
+  } catch(error){if(active())status.textContent=error.message||'Could not open this shared adventure.';}
+  finally{button.disabled=false;}
+}
+
 let presetResumeOnly = false;
 let browse = false;
 let savedOnly = false;
@@ -736,6 +776,7 @@ function home() {
     <p>${savedOnly ? 'Return to a story or check an interrupted opening on this device.' : 'Pick a story. Tap a choice or type what you want to do. No sign-in needed.'}</p>
     <div class="discover-actions"><button class="btn" id="open-library">Search & discover</button><button class="btn" id="saved-view" aria-pressed="${savedOnly}">${myGames}</button>
     <button class="btn" id="show-restore" aria-expanded="${restoreOpen}">Open transferred save</button><button class="btn" id="show-roots" aria-expanded="${rootsOpen}">Choose a spirit root</button><button class="btn pri" id="show-creator" aria-expanded="${creatorOpen}">New game</button></div></section>
+    ${sharedSetupPanel()}
     ${guestPresetId ? `<section class="panel discovery" aria-labelledby="guest-preset-title"><h2 id="guest-preset-title">Guest adventure</h2>
       <p id="guest-preset-status" role="status">${presetResumeOnly ? 'Reopen the story on this device.' : 'Open the story from your guest link.'}</p>
       <button class="btn" id="guest-preset-retry" type="button">${presetResumeOnly ? 'Retry saved adventure' : 'Retry guest link'}</button></section>` : ''}
@@ -775,6 +816,8 @@ function home() {
     </div><p id="library-results" class="library-results" role="status"></p>` : ''}
     <h2 class="section-title">${heading}</h2><div class="grid" id="world-list"></div>
     <div class="browse-footer"><button class="btn" id="browse" aria-expanded="${browse}">${browse ? 'Show original worlds' : 'Browse and create adventures'}</button></div></div>`;
+  if ($('start-shared')) $('start-shared').onclick=event=>startShared(event.currentTarget);
+  if ($('dismiss-shared')) $('dismiss-shared').onclick=()=>{clearSharedSetup();home();$('library-heading').focus();};
   if ($('guest-preset-retry')) $('guest-preset-retry').onclick = openGuestPreset;
   if ($('library-retry')) $('library-retry').onclick = async event => {
     const retry = event.currentTarget, status = $('library-retry-status'), previous = status.textContent;
@@ -1182,6 +1225,7 @@ function rememberSelectedCard(game) {
 async function play(id, resumeOnly = false, finishOpening = false, expectedRestoreKey = null) {
   const w = allWorlds().find(w => w.id === id);
   if (!w) return;
+  clearSharedSetup();
   guestPresetId = '';
   presetResumeOnly = false;
   let game = openWorlds.get(id);
@@ -1595,7 +1639,8 @@ ${esc(text)}</textarea>`;
   const replay = s.ending && !s.cultivation && !data.launch;
   const evidence = discoveredEvidence(s);
   const side = recordedSideQuest(s,director);
-  const share = publicWorldLink(w.serverId ?? w.id);
+  let share = publicWorldLink(w.serverId ?? w.id);
+  const customShare = !share && w.custom;
   const restoreMenuPosition=rememberMenuPosition(composerField(game) ? $('game-tools') : null);
   const restoreFeedScroll=paintStory(game, `<div class="game"><section class="story"><div class="head">
     <button id="back" class="btn" aria-label="Back to worlds">←</button>
@@ -1765,7 +1810,10 @@ ${esc(text)}</textarea>`;
       <p class="muted">Recent events that changed your story.</p>${s.memory.length ? '<ol class="journal">' + [...s.memory].reverse().slice(0,12).map(m => '<li><b>Turn ' + esc(m.turn) + '</b> · ' + fmt(m.text) + '</li>').join('') + '</ol>' : '<p>Your story has just started.</p>'}
     </details>${share ? `<details class="panel" data-panel="share"${game.panels?.share ? ' open' : ''}><summary>Share this adventure</summary>
       <p class="muted">Anyone can open this adventure. Your notes and save are not shared.</p>
-      <label for="guest-link">Guest link</label><input id="guest-link" type="url" readonly value="${esc(share)}"><button type="button" id="copy-guest-link" class="btn">Copy link</button><span id="copy-status" role="status"></span></details>` : ''}
+      <label for="guest-link">Guest link</label><input id="guest-link" type="url" readonly value="${esc(share)}"><button type="button" id="copy-guest-link" class="btn">Copy link</button><span id="copy-status" role="status"></span></details>` : customShare ? `<details class="panel" data-panel="share"${game.panels?.share ? ' open' : ''}><summary>Share this adventure</summary>
+      <p class="muted">Your adventure is private by default. Create a link only if you want anyone with it to read the setup: title, genre, setting, hero, companion and personal aim. Your saves, choices, notes and messages are never included.</p>
+      <button class="btn" id="generate-custom-link" type="button">Create share link</button>
+      <div id="custom-link-box" hidden><label for="guest-link">Guest link</label><input id="guest-link" type="url" readonly><button type="button" id="copy-guest-link" class="btn">Copy link</button></div><span id="copy-status" role="status"></span></details>` : ''}
     <details class="panel" data-panel="notes"${game.panels?.notes ? ' open' : ''}><summary>Private notes</summary>
       <label class="muted" for="my-notes">Saved on this device. Never sent to the game.</label>
       <textarea id="my-notes" maxlength="8000" aria-describedby="notes-status"></textarea>
@@ -2098,10 +2146,19 @@ ${esc(text)}</textarea>`;
       }
     }
   };
+  if ($('generate-custom-link')) $('generate-custom-link').onclick=()=>{
+    try {
+      share=location.origin+'/'+customShareFragment(w.custom);
+      $('guest-link').value=share;
+      $('custom-link-box').hidden=false;
+      $('copy-status').textContent=' Link ready. Share it only with people you want to see this setup.';
+    } catch { $('copy-status').textContent='This adventure setup could not be shared.'; }
+  };
   if ($('copy-guest-link')) {
     const link=$('guest-link'), status=$('copy-status'), button=$('copy-guest-link');
     let request=0;
     button.onclick = async () => {
+      if(!share)return;
       const copying=++request;
       const stillHere=()=>copying===request && current===game && status.isConnected &&
         link.closest('details').open && (!narrowGame.matches || game.menuOpen);
@@ -2368,6 +2425,7 @@ async function send(game, quickMessage) {
 }
 
 function goToWorlds() {
+  clearSharedSetup();
   const previousId=current?.w.id;
   // The error view gives the player a chance to copy the old draft. Opening
   // from Worlds after that must read the current device link from scratch.
@@ -2387,13 +2445,30 @@ function goToWorlds() {
 narrowGame.addEventListener('change', () => { if (!narrowGame.matches && $('game-tools')) current?.closeNarrowMenu?.(); });
 $('worlds').onclick = goToWorlds;
 bindTheme();
+function readSharedLocation() {
+  sharedSetup=null;sharedError='';
+  try {sharedSetup=readCustomShare(location.hash);}catch(error){sharedError=error.message;}
+}
+window.addEventListener('hashchange',()=>{
+  if(!location.hash.startsWith('#adventure=')){
+    if(sharedSetup||sharedError){clearSharedSetup();if(!current)home();}
+    return;
+  }
+  readSharedLocation();
+  ++catalogNav;guestPresetId='';presetResumeOnly=false;
+  home();
+  $('shared-title')?.scrollIntoView({block:'nearest'});
+});
+readSharedLocation();
 const guestId = publicWorldId(new URLSearchParams(location.search).get('play') ?? '');
 const localResume = history.state?.localResumeId ?? history.state?.customResumeId;
 const localPreset = publicWorldId(localResume ?? '');
 presetResumeOnly = localPreset.startsWith('p');
 guestPresetId = presetResumeOnly ? localPreset : !localResume && guestId.startsWith('p') ? guestId : '';
 home();
-if (allWorlds().some(w=>w.id===localResume)) {
+if (sharedSetup||sharedError) {
+  $('shared-title')?.scrollIntoView({block:'nearest'});
+} else if (allWorlds().some(w=>w.id===localResume)) {
   play(localResume, true);
 } else if (guestPresetId) {
   openGuestPreset();

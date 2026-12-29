@@ -1,3 +1,11 @@
+# Infinite Realms Max playtest v0.9.137
+
+- **Creator sharing:** opt-in guest link contains only canonical creator setup; recipient previews details and expressly starts a separate run, never the original save.
+- Links also work when opening one in a browser already on the game. Invalid/oversized links are rejected, and creator drafts, notes, campaign keys and progress are kept separate.
+- Full existing adventure engine, all original stories and legacy title identities retained. No community publication or global play-count claims.
+
+No account, database, paid AI or production change.
+
 # Infinite Realms Max playtest v0.9.136
 
 - **Neon Harbor:** missing-person questions, Sam's motive and immediate follow-up, original receipt evidence, witness trust, actual inaccessible pier, and deliberate rescue tradeoffs.

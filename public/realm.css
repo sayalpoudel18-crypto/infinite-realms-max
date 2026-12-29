@@ -173,3 +173,10 @@ body{background:#10100f;color:var(--t);font-family:var(--serif)}
 .cover .world-art[data-art-id="p9"]{object-position:center 48%}
 .cover .world-art[data-art-id="p11"]{object-position:center 41%}
 .cover .world-art[data-art-id="p13"]{object-position:center 42%}
+
+/* The setup review must fit long names and aims on narrow guest screens. */
+#shared-setup{overflow-wrap:anywhere}
+#shared-setup dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:6px 12px;margin:14px 0}
+#shared-setup dt{color:var(--m);font-size:13px}
+#shared-setup dd{margin:0;min-width:0}
+#shared-setup .btn{margin:4px 4px 4px 0;white-space:normal}
