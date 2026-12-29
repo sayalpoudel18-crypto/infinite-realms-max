@@ -1,0 +1,4 @@
+# Rosethorn — first-time guest review, December 29
+Baseline 0.9.140: 2/5. Seven of nine ordinary questions returned an identical action menu, and Pera's motive and follow-up returned the same line. The first suggested action did progress the story, so the issue was dialogue rather than a broken plot.
+Change 0.9.141: stage-aware answers identify the accusation without declaring guilt, explain the gate sentence and travel limits, distinguish Pera's motive from a follow-up, disclose signature evidence only as earned, and explicitly compare the two existing rescue choices. Both endings retain their original IDs and outcomes. No questions spend turns or resources. No additional service, account or database.
+Target: 4/5 on these tested conversations. The underlying engine remains authored, not an unrestricted AI. Tests cover both endings and reload on desktop and iPhone-profile WebKit; physical Safari hardware is not available.

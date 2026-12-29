@@ -1,3 +1,6 @@
+## 0.9.141 — Rosethorn natural questions
+- Clarify accusation, signature, danger, escape and both rescue choices as evidence is earned; Pera explains her motive and remembers the immediate follow-up after reload. Questions do not consume time or choose an ending.
+
 # Infinite Realms Max playtest v0.9.140
 
 - **Long-story recap:** actual saved evidence and choices now survive the rolling transcript in "Recap story", with distinct reached cultivation chapters, recorded outcomes and current objective.
