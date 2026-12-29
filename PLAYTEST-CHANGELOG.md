@@ -1,3 +1,6 @@
+## 0.9.143 — Aldmere dialogue and gate consequences
+- Explain why Ren was summoned, Quill’s motives, the keys, guild obligation and the two incompatible gate choices as evidence is earned. Keep the earlier ending’s actual recorded outcome. Ordinary questions never spend a turn or choose for the player.
+
 ## 0.9.142 — Creator opening scene
 - Optional creator-written opening, durable recap and read-only recall. Distinct opening scenes produce distinct worlds; blank fields retain existing identities. Share links and encrypted backups preserve the scene. The authored genre chapter and rules remain intact.
 

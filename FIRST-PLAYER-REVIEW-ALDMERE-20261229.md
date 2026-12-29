@@ -1,0 +1,4 @@
+# The Hero Who Doubts — Aldmere, first-player review
+Baseline 0.9.142: 2/5. Six ordinary questions returned the same action menu, one returned no evidence, and Quill's motive and follow-up repeated the same idle speech. The first suggested action correctly discovered the rune.
+0.9.143 addresses the questions about summoning, the previous hero, two distinct keys, reaching home, guild obligation and the two ending choices. Quill explains why he kept the previous hero's key, and the short follow-up after reload explains why he doubts the notice. Replies change with the four earned clues and the actual saved ending; asking a question cannot perform an action, reveal future knowledge or consume resources. The choice to go home alone leaves the other heroes' later fate unknown, whereas freeing them shuts the road home. Older outcomes remain recorded.
+Target 4/5 on these tested paths. Authored game, not a live unrestricted AI; physical iPhone hardware is untested.
