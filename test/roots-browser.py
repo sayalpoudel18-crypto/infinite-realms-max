@@ -19,7 +19,7 @@ def run(browser,device):
     errors=[]; page.on('pageerror',lambda error: errors.append(str(error)))
     page.goto(BASE)
     page.get_by_role('button',name='Choose a spirit root',exact=True).click()
-    page.get_by_role('button',name='Fire and Water · Normal Grade',exact=True).click()
+    page.get_by_role('button',name='Start: Fire and Water · Normal Grade',exact=True).click()
     expect(page.locator('.gm').last).to_contain_text('Fire and Water, Normal Grade')
     def say(text,result,turn):
         field=page.get_by_role('textbox',name='Your message')
@@ -52,9 +52,9 @@ def run(browser,device):
     page.get_by_label('Type DELETE to confirm').fill('DELETE')
     page.get_by_role('button',name='Delete playthrough',exact=True).click()
     expect(page.locator('#storage-status')).to_contain_text('Playthrough deleted')
-    if not page.get_by_role('button',name='Fire and Water · Normal Grade',exact=True).is_visible():
+    if not page.get_by_role('button',name='Start: Fire and Water · Normal Grade',exact=True).is_visible():
         page.get_by_role('button',name='Choose a spirit root',exact=True).click()
-    page.get_by_role('button',name='Fire and Water · Normal Grade',exact=True).click()
+    page.get_by_role('button',name='Start: Fire and Water · Normal Grade',exact=True).click()
     say('Ask Lin what my name is','haven’t told me your name',0)
     assert not errors,errors
     guest.close()

@@ -56,3 +56,31 @@ export const worlds = [
     premise: "Your ship receives a distress call in your own voice dated forty-two years in the future.",
   },
 ];
+
+// Known starting affinities share one registry across the picker, server,
+// save transfer and training terms. The mystery root is deliberately absent:
+// its affinity and grade belong to the player's discovered story state.
+export const rootPathCatalog = [
+  {id:'h-dual',variant:'dual',title:'Path of the Twin Current',icon:'🌊',name:'Twin Current',elements:['Fire','Water'],grade:'Normal',kind:'Mixed',startingQi:80,gain:7,cost:4,
+    premise:'Fire and Water · Normal Grade. Learn why two elements woke together.',
+    storyPremise:'You return seven years into the past. Your spirit root is Fire and Water, Normal Grade. When both elements awaken at once, steam rolls across the testing pillar. Lin reaches for a prism. You have three days to change what happens here.',
+    detail:'Slower Qi gain (7 per drill). Practice fire, raise a Water shield, and learn Steam Spiral at Qi Condensation.',launchLabel:'Start a separate Fire and Water run'},
+  {id:'h-fire',variant:'fire',title:'Path of the Sunheart',icon:'🔥',name:'Sunheart',elements:['Fire'],grade:'High',kind:'Single element',startingQi:92,gain:10,cost:4,
+    premise:'Fire · High Grade. Start with more Qi and learn to control it.',
+    storyPremise:'You return seven years into the past as an Outer Sect disciple. A red-gold flame bends inward around your hand during the spirit-root examination. Examiner Lin goes quiet. You remember that a murder three days from now once split the sect.',
+    detail:'Start at 92/100 Qi. Fast Qi gain (10 per drill). Ember Thread earns XP while practicing a precise flame.',launchLabel:'Start a separate fire-root run'},
+  {id:'h-wood',variant:'wood',title:'Path of the Jade Seed',icon:'🌱',name:'Jade Seed',elements:['Wood'],grade:'Normal',kind:'Single element',startingQi:80,gain:8,cost:4,
+    premise:'Wood · Normal Grade. Learn to restore health with Wood Qi.',
+    storyPremise:'You return seven years into the past. You have a Normal Grade Wood root. A green shoot breaks out of the old testing pillar where your hand touches it, and Lin reaches for a prism. You remember that the sect is three days away from a disaster.',
+    detail:'Steady Qi gain (8 per drill). Vital Bloom spends Qi to heal an injury. Learn Jade Lattice at Qi Condensation.',launchLabel:'Start a separate Wood-root run'},
+  {id:'h-earth',variant:'earth',title:'Path of the Deepstone',icon:'⛰️',name:'Deepstone',elements:['Earth'],grade:'Normal',kind:'Single element',startingQi:80,gain:8,cost:4,
+    premise:'Earth · Normal Grade. Anchor your Qi, guard yourself and uncover traces left in stone.',
+    storyPremise:'You return seven years into the past. Your Earth spirit root is Normal Grade. Dust settles in a ring around the testing pillar, tracing a fracture beneath your hand. Lin reaches for a prism. You remember that the sect has three days before disaster.',
+    detail:'Steady Qi gain (8 per drill). Stonepress Form earns 1 XP and raises a training shield for 8 Qi and 3 energy. Learn Faultline Lattice at Qi Condensation.',launchLabel:'Start a separate Earth-root run'},
+  {id:'h-metal',variant:'metal',title:'Path of the Silver Chime',icon:'🔔',name:'Silver Chime',elements:['Metal'],grade:'Normal',kind:'Single element',startingQi:80,gain:8,cost:4,
+    premise:'Metal · Normal Grade. Refine your timing and reveal hidden inscriptions through resonance.',
+    storyPremise:'You return seven years into the past. Your Metal spirit root is Normal Grade. The testing pillar rings without being struck. Lin reaches for a prism. You remember the third bell that changed the sect forever.',
+    detail:'Steady Qi gain (8 per drill). Silver Thread earns 2 XP and prepares one sparring focus for 10 Qi and 3 energy. Learn True Tone Lattice at Qi Condensation.',launchLabel:'Start a separate Metal-root run'},
+];
+export const rootVariantById = id => rootPathCatalog.find(path=>path.id===id);
+export const rootVariantByType = variant => rootPathCatalog.find(path=>path.variant===variant);

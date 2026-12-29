@@ -1,4 +1,4 @@
-"""An anonymous phone player carries the Chapter II bargain into Chapter III."""
+"""An anonymous phone player carries a Chapter II choice into Chapter III."""
 import os
 from urllib.parse import urlsplit, unquote
 from playwright.sync_api import expect, sync_playwright
@@ -53,24 +53,44 @@ with sync_playwright() as pw:
     for line in ['Tell Sui about the south gate','Publish the evidence after I speak with Mei']:
         result=send(line)
         assert result['state']==before,line
-    send('Make a deal with Sui to open the south gate')
-    send('Continue to Chapter III', shortcut=True)
-    expect(gm).to_contain_text('Wayside Shelter')
-    send('Ask Mei for the gate tally', shortcut=True)
-    expect(gm).to_contain_text('second keeper never signed in')
+    path=os.getenv('CHAPTER_PATH','bargain')
+    scene,choice,lead,proof={
+       'bargain':('Wayside Shelter','Make a deal with Sui to open the south gate','Ask Mei for the gate tally','second keeper never signed in'),
+       'public':('Lantern Steps','Publish the evidence in Rain Court','Ask Wen for the missing names','Three accounts'),
+       'inquiry':('Seal Room','Give Lin the evidence for a private inquiry','Check Lin’s second seal','second seal matches'),
+    }[path]
+    if path=='inquiry': send('Go to Testing Plaza')
+    before_choice=send('Show my stats')['state']
+    for probe in (choice+'; Rest',choice+' and then Rest','Should I '+choice.lower()+'?'):
+        answer=send(probe)
+        assert 'haven’t made a decision yet' in answer['narration']
+        assert answer['state']==before_choice
+    completed=send(choice)['state']
+    for probe in ('Continue to Chapter III; Rest','Continue to Chapter III and then Rest'):
+        assert send(probe)['state']==completed
+    started=send('Continue to Chapter III', shortcut=True)['state']
+    expect(page.locator(".sub")).to_contain_text(scene)
+    for probe in (lead+'; Rest',lead+' and then Rest'):
+        assert send(probe)['state']==started
+    send(lead, shortcut=True)
+    expect(gm).to_contain_text(proof)
     page.reload()
-    expect(gm).to_contain_text('second keeper never signed in')
+    expect(gm).to_contain_text(proof)
     pending=send('Go to the South Gate', shortcut=True)['state']
-    for hypothetical in ['Seal the shared record after I rest', 'Post the shared record or seal it']:
+    for hypothetical in ['Seal the shared record after I rest', 'Post the shared record or seal it',
+        'Should I post the shared record?', 'What happens if I seal the shared record?',
+        'Ask Sui whether to post or seal the shared record']:
         not_yet=send(hypothetical)
         assert 'Neither happens until you choose' in not_yet['narration']
         assert not_yet['state']==pending
     page.reload()
-    result = send('Seal the shared record', shortcut=True)
-    expect(gm).to_contain_text('Under Two Keys')
-    assert result['state']['chapterThree']['path']=='bargain'
-    assert result['state']['chapterThree']['ending']['id']=='private'
+    ending=os.getenv('CHAPTER_ENDING','private')
+    title='Under Two Keys' if ending=='private' else 'On the Public Board'
+    result = send('Seal the shared record' if ending=='private' else 'Post the shared record', shortcut=True)
+    expect(gm).to_contain_text(title)
+    assert result['state']['chapterThree']['path']==path
+    assert result['state']['chapterThree']['ending']['id']==ending
     assert not errors, errors
     guest.close()
     browser.close()
-    print('iphone WebKit: Chapter II bargain, Chapter III evidence, reload, and sealed ending passed')
+    print('iPhone WebKit: Chapter II '+path+', Chapter III '+ending+', natural questions, single-action guard and reload passed')

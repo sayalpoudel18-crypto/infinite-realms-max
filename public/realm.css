@@ -25,7 +25,9 @@ body{background:#10100f;color:var(--t);font-family:var(--serif)}
 .story{height:calc(100vh - 82px);height:calc(100dvh - 82px);min-height:410px;background:#12110f}
 .head{background:#161410;border-bottom-color:#413727;justify-content:space-between}.story-title{text-align:center;flex:1;min-width:0}.story-title b{display:block;color:var(--gold);font-variant:small-caps;font-size:clamp(16px,3.8vw,22px);overflow-wrap:anywhere}.story-title .sub{font:11px var(--sans);overflow-wrap:anywhere}
 .menu-toggle,.close-menu{display:none}.feed{overflow:auto;overscroll-behavior:contain;max-height:none;min-height:0;padding:clamp(9px,2vw,20px);flex:1}
-.turn{font-family:var(--serif);font-size:16px;line-height:1.65;padding:clamp(11px,2vw,17px);margin-bottom:10px}.feed[data-font="sans"] .turn{font-family:var(--sans)}.feed[data-size="large"] .turn{font-size:20px}
+.turn{font-family:var(--serif);font-size:16px;line-height:1.65;padding:clamp(11px,2vw,17px);margin-bottom:10px}.feed[data-font="sans"] .turn{font-family:var(--sans)}.feed[data-size="large"] .turn{font-size:20px}.feed[data-size="extra"] .turn{font-size:24px}
+/* Optional spacing, separate from font size. Preserve wrapping for narrow screens and long typed text. */
+.feed[data-spacing="spacious"] .turn{line-height:1.85;letter-spacing:.12em;word-spacing:.16em;margin-bottom:1em;overflow-wrap:anywhere}
 .gm{background:#1d1b17;border-color:#373021}.you{background:#292217;border-color:#514021}.turn b{color:#efd5a0}.who{font:700 10px var(--sans);color:#c5ab80;letter-spacing:.09em;margin-bottom:7px}
 .sug{padding:8px clamp(8px,2vw,14px);max-height:112px;overflow:auto;overscroll-behavior:contain}.sug button{color:#e4c88f;background:#201a13;border-color:#4f3f26;max-width:100%}
 .composer{border-top-color:#443724;background:#14120f;padding:8px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));}
@@ -60,3 +62,87 @@ body{background:#10100f;color:var(--t);font-family:var(--serif)}
 
 .story-title h1{margin:0}.navigation-heading:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .draft-recovery{margin-top:12px}.draft-recovery textarea{display:block;margin:6px 0}
+
+.root-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.root-choice{border:1px solid var(--l);border-radius:10px;padding:10px;min-width:0}.root-choice .btn{width:100%;margin:0!important;text-align:left}.root-choice p{font-size:14px;line-height:1.5;margin:8px 0 0;color:var(--m)}@media(max-width:620px){.root-choices{grid-template-columns:minmax(0,1fr)}}
+
+/* Keep composer labels readable on narrow screens with custom text spacing. */
+@media(max-width:360px){.composer .cbar{grid-template-columns:repeat(2,minmax(0,1fr))}.composer .cbar .btn{overflow-wrap:anywhere}}
+
+.note-version {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 12rem;
+  overflow-y: auto;
+  padding: .65rem;
+  border: 1px solid var(--line, #5c534a);
+  border-radius: .45rem;
+  font: inherit;
+}
+
+#story-update-notice,#older-text-notice{margin:4px 12px 0;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+
+/* The action count and scroll cue stay visible outside the scrollable choices. */
+.story-actions{flex:0 0 auto;border-top:1px solid #373021;min-width:0}
+.actions-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;padding:5px clamp(8px,2vw,14px) 0;font:600 12px var(--sans);color:var(--gold);overflow-wrap:anywhere}
+#actions-scroll-hint{font-weight:400;color:var(--m)}
+.story-actions .sug{padding-top:5px;scroll-padding:4px}
+
+.location-list{list-style:none;padding:0;margin:0}.location-list li+li{margin-top:8px}.location-list .btn{width:100%;min-height:44px;text-align:left;white-space:normal;overflow-wrap:anywhere}.location-list p{margin:5px 0 8px}
+
+/* Keep dismissal within reach while a phone player reads a long game panel. */
+@media(max-width:850px){
+  .game-tools.menu-open{padding-top:0;scroll-padding-top:calc(max(12px,env(safe-area-inset-top)) + 52px)}
+  .game-tools.menu-open .tools-heading{position:sticky;top:0;z-index:2;background:#15130f;padding-top:max(12px,env(safe-area-inset-top));padding-bottom:4px}
+  .game-tools.menu-open .close-menu{min-height:44px;flex:none}
+}
+
+/* Local story lookup, with readable results at phone widths. */
+.game-tools #story-search{display:block;width:100%;min-height:44px;margin:5px 0 8px;padding:7px 9px;color:var(--t);background:#1d1c18;border:1px solid var(--l);border-radius:8px;font:16px var(--sans)}
+#story-search-results h3{font-size:15px;color:var(--gold);margin:12px 0 6px}
+.story-search-list{padding:0;margin:0;list-style:none;font-size:14px;line-height:1.55}
+.story-search-list li{padding:9px 0;border-top:1px solid var(--l);overflow-wrap:anywhere}
+.story-search-list li>b{display:block;color:var(--gold);margin-bottom:4px;font:600 12px var(--sans)}
+.story-search-list li div{white-space:pre-wrap}
+
+.card-status{font:12px var(--sans);color:var(--gold);border:1px solid var(--l);padding:4px 8px;border-radius:8px;max-width:100%;overflow-wrap:anywhere}
+
+/* Tab-storage warnings stay near the field; no extra blank space when healthy. */
+.composer-storage-status{color:#f0bf89;font-size:12px;margin:4px 0;overflow-wrap:anywhere}
+.composer-storage-status:empty{margin:0}
+.composer-storage-actions{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.composer-storage-actions[hidden],.composer-storage-actions button[hidden]{display:none}
+
+/* Infinite Realms parchment theme. Illustration covers keep their authored
+   palette, while all interactive reading/working surfaces use high contrast. */
+.theme-toggle[aria-pressed="true"]{border-color:var(--gold);font-weight:750}
+.theme-warning{padding:8px 12px;color:#f0bf89;font:13px var(--sans);overflow-wrap:anywhere}
+.theme-warning[hidden]{display:none}
+.top .theme-toggle{white-space:nowrap}
+@media(max-width:620px){.top .brand{min-width:0;overflow-wrap:anywhere}.top .theme-toggle{font-size:11px;padding-inline:7px}.top #worlds{font-size:12px}}
+:root[data-theme="light"]{color-scheme:light;--bg:#f8f3e8;--p:#fffaf0;--l:#b7a78b;--t:#29231a;--m:#63533b;--a:#845b22;--gold:#714a14}
+[data-theme="light"] body{background:var(--bg);color:var(--t)}
+[data-theme="light"] .top{background:#f8f3e8f5;border-color:#bca98c}
+[data-theme="light"] .ok,[data-theme="light"] .eyebrow{color:#604718}
+[data-theme="light"] .btn,[data-theme="light"] .sug button{background:#f4ead9;color:#372b18;border-color:#b8a17b}
+[data-theme="light"] .btn:hover,[data-theme="light"] .sug button:hover{background:#ead9be;border-color:#845b22;color:#29231a}
+[data-theme="light"] .pri{background:#845b22;border-color:#845b22;color:#fffaf0}
+[data-theme="light"] .pri:hover{background:#6d4716;color:#fffaf0}
+[data-theme="light"] .card,[data-theme="light"] .discovery,[data-theme="light"] .panel{background:#fffaf0;border-color:#beac8e;box-shadow:0 6px 18px #46331612}
+[data-theme="light"] .section-title::before,[data-theme="light"] .section-title::after{background:#b7a78b}
+[data-theme="light"] .tag{background:#efe2cc;border-color:#c4ad85;color:#654619}
+[data-theme="light"] .card-tool{background:#fff9ed;color:#624315;border-color:#a58e68}
+[data-theme="light"] .card-tool[aria-pressed="true"]{background:#f0dcae;color:#5d3c11;border-color:#845b22}
+[data-theme="light"] .story{background:#faf5e9;border-color:#beac8e}
+[data-theme="light"] .head,[data-theme="light"] .composer{background:#f3e9d7;border-color:#c2ae8c}
+[data-theme="light"] .gm{background:#fffaf0;color:#29231a;border-color:#c9b697}
+[data-theme="light"] .you{background:#edddbf;color:#29231a;border-color:#bfa477}
+[data-theme="light"] .who,[data-theme="light"] .turn b{color:#704b19}
+[data-theme="light"] .story-actions,[data-theme="light"] .tools-heading,[data-theme="light"] .game-tools .kv,[data-theme="light"] .story-search-list li{border-color:#c2ae8c}
+[data-theme="light"] .game-tools.menu-open,[data-theme="light"] .game-tools.menu-open .tools-heading{background:#fffaf0}
+[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]),[data-theme="light"] textarea,[data-theme="light"] select,
+[data-theme="light"] .composer textarea,[data-theme="light"] .game-tools textarea,[data-theme="light"] .game-tools #guest-link,[data-theme="light"] .game-tools #backup-passphrase,[data-theme="light"] .game-tools #confirm-delete,[data-theme="light"] .game-tools #story-search{background:#fffdf6;color:#29231a;border-color:#a58e68}
+[data-theme="light"] :is(input,textarea)::placeholder{color:#75664f;opacity:1}
+[data-theme="light"] .composer-hint,[data-theme="light"] .theme-warning,[data-theme="light"] .notice,[data-theme="light"] .composer-storage-status,[data-theme="light"] .error,[data-theme="light"] #storage-status,[data-theme="light"] #delete-status{color:#784311}
+/* Keep labels inside the header buttons even at a 320px phone width. */
+.top #theme-toggle,.top #worlds{flex:0 0 auto;white-space:nowrap}
+.top .sp{min-width:0}

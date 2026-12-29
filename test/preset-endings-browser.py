@@ -1,4 +1,4 @@
-"""Play both endings of three public presets as independent mobile guests."""
+"""Play both endings of every public preset as independent mobile guests."""
 import os
 
 from playwright.sync_api import expect, sync_playwright
@@ -9,7 +9,10 @@ expect.set_options(timeout=12000)
 with sync_playwright() as pw, pw.webkit.launch() as browser:
     guests = [browser.new_context(**pw.devices['iPhone 13']) for _ in range(2)]
     pages = [guest.new_page() for guest in guests]
-    for world in ('p1', 'p8', 'p14'):  # Romance, Slice of Life, and Horror
+    catalog=guests[0].request.get(base+'/api/adventures').json()['worlds']
+    assert len(catalog)==14
+    for entry in catalog:
+        world=entry['id']
         chosen = []
         for option, page in enumerate(pages):
             page.goto(f'{base}/?play={world}')
@@ -67,6 +70,20 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
                 current = tap(0)
                 assert current['turn'] == last_turn + 1 and 'ending' not in current, (world, option, last_turn, current['turn'])
             assert len(current['clues']) == 4, world
+            if world=='p6' and option==0:
+                expect(buttons.first).to_have_text('Go to Training Floor')
+                current=tap(0)
+                assert 'ending' not in current
+            choice=buttons.nth(option).inner_text()
+            before=current
+            for probe in (choice+'?',choice+' after I rest',choice+' and then Rest'):
+                field=page.get_by_role('textbox',name='Your message')
+                field.fill(probe)
+                with page.expect_response(lambda r:r.url.endswith('/api/story')) as sent:
+                    page.get_by_role('button',name='Send',exact=True).click()
+                assert sent.value.ok
+                assert sent.value.json()['state']==before,(world,option,probe)
+                expect(field).to_have_value('')
             ending = tap(option)['ending']
             assert ending['id'] == ('a', 'b')[option], world
             if world=='p8':
@@ -80,6 +97,9 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
             expect(page.locator('.gm').last).to_contain_text(ending['title'])
         assert chosen[0] != chosen[1], world
         expect(pages[0].locator('.gm').last).to_contain_text(chosen[0])
+        for page in pages:
+            assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), world
+        print(entry['title']+': both endings, non-committing questions, reload, and independent guests passed',flush=True)
     for guest in guests:
         guest.close()
-    print('iPhone WebKit: both public endings passed for Romance, Slice of Life and Horror; guest progress stayed separate')
+    print('iPhone WebKit: all 28 public preset endings passed; guest progress stayed separate')

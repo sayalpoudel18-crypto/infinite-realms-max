@@ -65,7 +65,7 @@ const store = {
 const handler = createHandler({store, key: readFileSync(keyPath, 'utf8')});
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname;
-  if (['/game.js', '/worlds.js', '/realm.css', '/save-transfer.js'].includes(path)) {
+  if (['/game.js', '/worlds.js', '/realm.css', '/save-transfer.js', '/inventory.js'].includes(path)) {
     res.setHeader('Content-Type', path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8');
     return res.end(readFileSync(new URL('../public' + path, import.meta.url)));
   }

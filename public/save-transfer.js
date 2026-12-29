@@ -1,3 +1,4 @@
+import {rootVariantById} from './worlds.js';
 const type = 'infinite-realms-save';
 const version = 1;
 const utf8 = new TextEncoder();
@@ -5,12 +6,12 @@ const decoder = new TextDecoder('utf-8', {fatal: true});
 const aad = utf8.encode(type + ':v' + version);
 const to64 = bytes => btoa(String.fromCharCode(...bytes));
 const from64 = str => Uint8Array.from(atob(str), c => c.charCodeAt(0));
-const gameId = /^(?:[htnvas]|[tnvas]-full|h-fire|h-dual|h-wood|p(?:[1-9]|1[0-4])|c-[a-f0-9]{32})$/;
+const gameId = /^(?:[htnvas]|[tnvas]-full|p(?:[1-9]|1[0-4])|c-[a-f0-9]{32})$/;
 const capability = /^[a-f0-9]{64}$/;
 export const backupLimit = 20_000;
 
 function canonical(payload) {
-  if (!payload || typeof payload.world !== 'string' || !gameId.test(payload.world) ||
+  if (!payload || typeof payload.world !== 'string' || !(gameId.test(payload.world)||rootVariantById(payload.world)) ||
       typeof payload.key !== 'string' || !capability.test(payload.key)) throw Error('This campaign backup is not supported.');
   const data = {world: payload.world, key: payload.key};
   if (data.world.startsWith('c-')) {

@@ -16,3 +16,13 @@ test('portable backups encrypt the key, validate worlds, and reject wrong or mod
   await assert.rejects(createBackup({...source, world:'https://example.test/'},passphrase),/not supported/);
   await assert.rejects(readBackup('{"type":"unknown"}',passphrase),/not an Infinite Realms/);
 });
+
+test('known root-path registry preserves existing transfer IDs and adds the Earth and Metal paths without accepting lookalikes',async()=>{
+  const passphrase='Local registry verification';
+  for(const world of ['h','h-dual','h-fire','h-wood','h-earth','h-metal']){
+    const source={world,key:'34'.repeat(32)};
+    assert.deepEqual(await readBackup(await createBackup(source,passphrase),passphrase),source);
+  }
+  await assert.rejects(createBackup({world:'h-metalx',key:'34'.repeat(32)},passphrase),/not supported/);
+  await assert.rejects(createBackup({world:'h-earthx',key:'34'.repeat(32)},passphrase),/not supported/);
+});

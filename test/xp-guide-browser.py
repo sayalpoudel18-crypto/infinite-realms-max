@@ -28,6 +28,11 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
     guide=send('How can I earn XP?')
     assert guide['state']['turn']==0 and 'Ember Thread: 2 XP' in guide['narration']
     assert 'Steam Spiral: 3 XP' not in guide['narration']
+    for line,answer in [('How much energy do I need for my next stage?','12 energy'),
+        ('Ask Lin how much energy will it take to reach the next stage','3 cultivation turns'),
+        ('How much energy does cultivating cost?','One cultivation turn costs 4 energy')]:
+        cost=send(line)
+        assert cost['state']==guide['state'] and answer in cost['narration']
     qi=send('How do I recover Qi?')
     assert qi['state']==guide['state'] and 'Still Breath: recover 8 Qi for 3 energy' in qi['narration']
     assert 'Rest restores HP and energy, not Qi' in qi['narration']
@@ -44,6 +49,19 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
     assert guide['state']==trained
     assert 'XP: 1/3 (2 more needed)' in guide['narration']
     assert 'Qi: 100/100' in guide['narration']
+    away=send('Go to Sect Archive')['state']
+    advice=send('How can I earn XP?')
+    assert advice['state']==away and 'Return to the Testing Plaza to practice footwork' in advice['narration']
+    send('Go to Testing Plaza')
+    send('Practice footwork')
+    ready=send('Practice footwork')['state']
+    page.reload()
+    advice=send('How can I earn XP?')
+    assert 'already have enough XP for the next stage' in advice['narration'] and advice['state']==ready
+    budget=send('How much energy until the next stage?')
+    assert '4 energy' in budget['narration'] and '1 cultivation turn' in budget['narration'] and budget['state']==ready
+    result=send('Cultivate')
+    assert result['state']['progression']['level']==2 and result['state']['stats']['energy']==ready['stats']['energy']-4
     assert page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth')
     guest.close()
     print('320px iPhone WebKit: XP guide and menu agree before and after reload without spending a turn.')

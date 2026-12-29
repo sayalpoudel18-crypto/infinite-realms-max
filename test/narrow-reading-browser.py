@@ -3,7 +3,8 @@ import os
 from playwright.sync_api import expect, sync_playwright
 
 base = os.getenv('BASE_URL', 'http://127.0.0.1:3134')
-with sync_playwright() as pw, pw.webkit.launch() as browser:
+engine=os.getenv('BROWSER','webkit')
+with sync_playwright() as pw,(pw.webkit.launch() if engine=='webkit' else pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH') or None)) as browser:
     profile = {**pw.devices['iPhone 13'], 'viewport': {'width': 320, 'height': 568}}
     phone = browser.new_context(**profile)
     page = phone.new_page()
@@ -17,15 +18,20 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
     menu.get_by_text('Reading settings', exact=True).click()
     size = menu.get_by_label('Story text size')
     font = menu.get_by_label('Story font')
+    spacing=menu.get_by_label('Story spacing')
     no_horizontal_scroll()
-    for control in (size, font):
+    for control in (size, font, spacing):
         expect(control).to_have_css('font-size', '16px')
     size.select_option('large')
     font.select_option('sans')
+    spacing.select_option('spacious')
     page.keyboard.press('Escape')
     turn = page.locator('#feed .gm').first
     expect(turn).to_have_css('font-size', '20px')
     expect(page.locator('#feed')).to_have_attribute('data-font', 'sans')
+    expect(page.locator('#feed')).to_have_attribute('data-spacing','spacious')
+    assert turn.evaluate('el=>Math.abs(parseFloat(getComputedStyle(el).letterSpacing)-2.4)<0.1')
+    assert turn.evaluate('el=>Math.abs(parseFloat(getComputedStyle(el).wordSpacing)-3.2)<0.1')
     no_horizontal_scroll()
     suggestion = page.locator('.sug .pick').first
     page.locator('#feed').focus()
@@ -39,4 +45,49 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
     expect(page.locator('#feed .gm').first).to_have_css('font-size', '20px')
     expect(page.locator('#feed')).to_have_attribute('data-font', 'sans')
     no_horizontal_scroll()
-    print('320px iPhone WebKit: phone reading controls, keyboard action, and preferences after reload passed')
+    # Extra-large text still wraps inside the transcript and does not enlarge controls.
+    page.locator('#game-menu').click()
+    if menu.locator('[data-panel="reading"]').get_attribute('open') is None:menu.get_by_text('Reading settings',exact=True).click()
+    size.select_option('extra');page.keyboard.press('Escape')
+    expect(turn).to_have_css('font-size','24px')
+    assert turn.evaluate('el=>Math.abs(parseFloat(getComputedStyle(el).lineHeight)-44.4)<0.2')
+    no_horizontal_scroll()
+    assert page.locator('#feed').evaluate('el=>el.scrollWidth<=el.clientWidth')
+    field=page.get_by_role('textbox',name='Your message')
+    expect(field).to_have_css('font-size','16px')
+    # Send a long unbroken message to exercise wrapping of the actual typed row.
+    field.fill('x'*480)
+    with page.expect_response(lambda r:r.url.endswith('/api/story') and r.request.method=='POST'):page.get_by_role('button',name='Send',exact=True).click()
+    expect(field).to_have_value('')
+    assert page.locator('#feed').evaluate('el=>el.scrollWidth<=el.clientWidth')
+    assert page.locator('#feed .you').last.evaluate('el=>el.scrollWidth<=el.clientWidth')
+    page.reload();expect(turn).to_have_css('font-size','24px')
+    expect(page.locator('#feed')).to_have_attribute('data-spacing','spacious')
+    # A blocked preference write cannot roll back a choice during an in-flight reply.
+    held=[];page.route('**/api/story',lambda route:held.append(route),times=1)
+    field.fill('Look around');page.get_by_role('button',name='Send',exact=True).click()
+    for _ in range(100):
+        if held:break
+        page.wait_for_timeout(20)
+    assert len(held)==1
+    page.locator('#game-menu').click()
+    if menu.locator('[data-panel="reading"]').get_attribute('open') is None:menu.get_by_text('Reading settings',exact=True).click()
+    page.evaluate("""() => {const real=Storage.prototype.setItem;window.restoreWrite=()=>{Storage.prototype.setItem=real;};
+      Storage.prototype.setItem=function(k,v){if(k==='irm-reading-spacing')throw new Error('test storage denied');return real.call(this,k,v);}}""")
+    spacing.select_option('regular');spacing.focus()
+    expect(menu.locator('#reading-status')).to_contain_text('could not save all changes')
+    expect(page.locator('#feed')).to_have_attribute('data-spacing','regular')
+    with page.expect_response(lambda r:r.url.endswith('/api/story')):held[0].continue_()
+    expect(page.locator('.gm').last).to_contain_text('Jae waits by the stairs')
+    expect(spacing).to_be_focused();expect(spacing).to_have_value('regular')
+    expect(page.locator('#feed')).to_have_attribute('data-spacing','regular')
+    expect(turn).to_have_css('font-size','24px')
+    expect(menu.locator('#reading-status')).to_contain_text('could not save all changes')
+    page.evaluate('window.restoreWrite()')
+    spacing.select_option('spacious');expect(menu.locator('#reading-status')).to_have_text('')
+    page.keyboard.press('Escape')
+    expect(field).to_have_value('')
+    page.reload();expect(turn).to_have_css('font-size','24px')
+    expect(page.locator('#feed')).to_have_attribute('data-spacing','spacious')
+    no_horizontal_scroll()
+    print('320px '+engine+': extra-large text, spacing, wrapping, reply focus and local preference fallback passed')

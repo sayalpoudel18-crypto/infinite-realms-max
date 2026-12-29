@@ -35,16 +35,24 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
     panel(active, 'notes')
     active.locator('#my-notes').fill('Note for the replacement run')
 
-    assert play(stale, 'Cultivate').status == 410
-    restart = stale.get_by_role('button', name='Start a fresh playthrough', exact=True)
-    expect(restart).to_be_visible()
-    restart.click()
+    stale.get_by_role('textbox', name='Your message').fill('Cultivate')
+    requests=[]
+    stale.on('request',lambda r:requests.append(r.url) if r.url.endswith('/api/story') else None)
+    stale.get_by_role('button',name='Send',exact=True).click()
+    expect(stale.get_by_role('alert')).to_contain_text('save link changed')
+    expect(stale.get_by_role('textbox',name='Message awaiting confirmation')).to_have_value('Cultivate')
+    assert requests==[]
+    stale.get_by_role('button',name='Worlds',exact=True).click()
+    stale.get_by_role('button',name='Continue Path of the Hollow Star',exact=True).click()
+    expect(stale.locator('.sub')).to_contain_text('Turn 1')
+    assert play(stale, 'Reset the game').ok
+    stale.get_by_role('button',name='Start a separate run',exact=True).click()
     expect(stale.locator('.sub')).to_contain_text('Turn 0')
     assert play(stale, 'Cultivate').ok
 
     active.reload()
     expect(active.locator('.sub')).to_contain_text('Turn 1')
-    expect(active.locator('.gm').last).to_contain_text('star-shaped fracture')
+    expect(active.locator('.gm').filter(has_text='star-shaped fracture')).to_have_count(1)
     panel(active, 'notes')
     expect(active.locator('#my-notes')).to_have_value('Note for the replacement run')
     stale.reload()

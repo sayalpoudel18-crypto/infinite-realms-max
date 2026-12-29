@@ -1,16 +1,34 @@
+import {guardianCaseRecord} from '../lib/guardian-plan.js';
+import {isekaiGateRecord} from '../lib/isekai-guild.js';
+import {romanceCaseRecord} from '../lib/romance-relationship.js';
+import {bargainJournalRecord,syncBargainJournal} from '../lib/bargain-journal.js';
+import {courtCaseStatus} from '../lib/villainess-opening.js';
+import {customTiming} from '../lib/custom-timing.js';
+import {playerGuide,resolvePlayerGuide} from '../lib/player-guide.js';
+import {resolveJaeBooks,jaeBooksPanel} from '../lib/jae-books.js';
+import {hollowTiming} from '../lib/hollow-timing.js';
+import {resolveSectSupplies,sectSuppliesPanel} from '../lib/sect-supplies.js';
+import {resolvePeopleHere,peopleHere} from '../lib/people-here.js';
+import {resolveRelationshipQuery,relationshipPanel} from '../lib/relationship-query.js';
+import {resolveResourceQuery} from '../lib/stat-query.js';
+import {resolveInventory} from '../lib/inventory-query.js';
+import {generatedActionRank,actionCaseRecord} from '../lib/action-training.js';
+import {ironGateRank} from '../lib/iron-gate-retest.js';
+import {resolveLanternLesson,lanternLessonPanel} from '../lib/lantern-lesson.js';
 import {createHash, randomInt} from 'node:crypto';
-import {newCampaign, resolve, suggestions} from '../lib/core.js';
+import {newCampaign, resolve, suggestions, coreMap} from '../lib/core.js';
 import {interpret} from '../lib/intent.js';
 import {vault, redisStore} from '../lib/store.js';
 import {narrationMode} from '../lib/ai.js';
-import {worlds} from '../public/worlds.js';
-import {byPreset, CUSTOM_GENRES, buildCustomWorld, publicAdventure} from '../lib/custom.js';
-import {startAdventure, adventureOptions, resolveAdventure} from '../lib/adventure.js';
+import {worlds,rootVariantById} from '../public/worlds.js';
+import {byPreset, CUSTOM_GENRES, buildCustomWorld, publicAdventure, revisedPresetScene, customGoalProgress} from '../lib/custom.js';
+import {startAdventure, adventureOptions, resolveAdventure, adventureMap, recordedClues} from '../lib/adventure.js';
 import {authored} from '../lib/authored.js';
+import {towerSearchPanel} from '../lib/tower-search.js';
 import {towerCountdown} from '../lib/tower-opening.js';
 import {rootProfile} from '../lib/spirit-roots.js';
 import {rememberOrRecall} from '../lib/character-memory.js';
-import {cultivationProfile,resolveCultivation} from '../lib/cultivation.js';
+import {cultivationProfile,resolveCultivation,rootComparisonAdvice} from '../lib/cultivation.js';
 import {resolveRootLead} from '../lib/chapter-two.js';
 import {HTML} from '../lib/ui.js';
 import {resolveSecondSignal,secondSignalPanel} from '../lib/second-signal.js';
@@ -52,12 +70,29 @@ async function readBody(req) {
 function view(world, session) {
   const {state, revision, turns} = session;
   const story = state.storyModel === 'authored-v1' ? authored[world.id] : world;
+  syncBargainJournal(story,state);
+  const bargainRecord=bargainJournalRecord(story,state);
   const options = story.custom || story.authored ? adventureOptions(story, state) : suggestions(story, state);
   const label = story.locations?.[state.location]?.name ?? state.location;
+  const navigation=story.custom || story.authored ? adventureMap(story,state) : coreMap(story,state);
   const root=rootProfile(story,state);
+  const hunterRank=ironGateRank(story,state) || generatedActionRank(story,state);
   const countdown=towerCountdown(story,state);
+  const courtStatus=courtCaseStatus(story,state);
+  const romanceRecord=romanceCaseRecord(story,state);
+  const gateRecord=isekaiGateRecord(story,state);
+  const hunterCase=actionCaseRecord(story,state);
+  const guardianCase=guardianCaseRecord(story,state);
+  const towerSearch=towerSearchPanel(story,state);
+  const storyTiming=hollowTiming(story,state)||customTiming(story,state);
   const sideQuest=secondSignalPanel(story,state);
-  return {state: {...state, location: label, ...(root ? {spiritRoot:root,cultivation:cultivationProfile(story,state)} : {})}, revision, turns, director: {options, recommendedNext: options[0], ...(sideQuest ? {sideQuest} : {}), ...(countdown ? {countdown} : {})}};
+  const lanternLesson=lanternLessonPanel(story,state);
+  const jaeBooks=jaeBooksPanel(story,state);
+  const supplies=sectSuppliesPanel(story,state);
+  const revisedScene=revisedPresetScene(story,state);
+  const goalProgress=customGoalProgress(story,state);
+  const evidenceRecords=story.custom||story.authored ? recordedClues(story,state).map(({number,title})=>({number,title})) : null;
+  return {state: {...state, location: label, ...(hunterRank ? {hunterRank} : {}), ...(root ? {spiritRoot:root,cultivation:cultivationProfile(story,state)} : {})}, revision, turns, director: {options, navigation, playerGuide:playerGuide(story,state,{options,navigation}), relationships:relationshipPanel(story,state), peopleHere:peopleHere(story,state), recommendedNext: options[0], ...(evidenceRecords ? {evidenceRecords} : {}), ...(revisedScene ? {storyUpdate:revisedScene.message} : {}), ...(goalProgress ? {goalProgress} : {}), ...(sideQuest ? {sideQuest} : {}), ...(lanternLesson ? {lanternLesson} : {}), ...(jaeBooks ? {jaeBooks} : {}), ...(supplies ? {supplies} : {}), ...(countdown ? {countdown} : {}), ...(courtStatus ? {courtStatus} : {}), ...(romanceRecord ? {romanceRecord} : {}), ...(gateRecord ? {gateRecord} : {}), ...(hunterCase ? {hunterCase} : {}), ...(guardianCase ? {guardianCase} : {}), ...(bargainRecord ? (story.id==='p14'?{blackwoodRecord:bargainRecord}:{horrorRecord:bargainRecord}) : {}), ...(towerSearch ? {towerSearch} : {}), ...(storyTiming ? {storyTiming} : {})}};
 
 }
 
@@ -67,15 +102,9 @@ async function campaign(res, body, store, encryption) {
   if (typeof body.world === 'string' && /^c-[a-f0-9]{32}$/.test(body.world) && body.custom) {
     const generated = buildCustomWorld(body.custom);
     if (generated.id === body.world) world = generated;
-  } else if (body.world === 'h-wood') {
-    world = {...worlds.find(w => w.id === 'h'), variant:'wood', title:'Path of the Jade Seed',
-      premise:'You return seven years into the past. You have a Normal Grade Wood root. A green shoot breaks out of the old testing pillar where your hand touches it, and Lin reaches for a prism. You remember that the sect is three days away from a disaster.'};
-  } else if (body.world === 'h-dual') {
-    world = {...worlds.find(w => w.id === 'h'), variant:'dual', title:'Path of the Twin Current',
-      premise:'You return seven years into the past. Your spirit root is Fire and Water, Normal Grade. When both elements awaken at once, steam rolls across the testing pillar. Lin reaches for a prism. You have three days to change what happens here.'};
-  } else if (body.world === 'h-fire') {
-    world = {...worlds.find(w => w.id === 'h'), variant: 'fire', title: 'Path of the Sunheart',
-      premise: 'You return seven years into the past as an Outer Sect disciple. A red-gold flame bends inward around your hand during the spirit-root examination. Examiner Lin goes quiet. You remember that a murder three days from now once split the sect.'};
+  } else if (rootVariantById(body.world)) {
+    const path=rootVariantById(body.world);
+    world={...worlds.find(w=>w.id==='h'),variant:path.variant,title:path.title,premise:path.storyPremise};
   } else {
     const publicId = typeof body.world === 'string' && /^[tnvas]-full$/.test(body.world) ? body.world[0] : body.world;
     world = worlds.find(w => w.id === publicId) ?? (Object.hasOwn(byPreset, body.world) ? byPreset[body.world] : undefined);
@@ -84,7 +113,7 @@ async function campaign(res, body, store, encryption) {
   if (!world || !validKey(key) || !['open', 'story','delete'].includes(body.operation)) {
     return json(res, 400, {error: 'Invalid campaign request'});
   }
-  const fullCopy = body.world === world.id + '-full' || ['fire','dual','wood'].includes(world.variant);
+  const fullCopy = body.world === world.id + '-full' || Boolean(rootVariantById(body.world));
   const id = digest((fullCopy ? body.world : world.id) + ':' + key);
   const opening = body.operation === 'open';
   const {message, revision, requestId} = body;
@@ -137,6 +166,7 @@ async function campaign(res, body, store, encryption) {
 
   const intent = interpret(message);
   const story = session.state.storyModel === 'authored-v1' ? authored[world.id] : world;
+  syncBargainJournal(story,session.state);
   const recap = /^(?:recap(?: (?:the|my) story)?|summarize (?:my|the) (?:story|adventure)|what (?:has happened|happened) so far)[.!? ]*$/.test(intent.text);
   const memoryReply = intent.incompleteQuote
     ? {narration: 'That quote looks unfinished. Close it or remove the quote mark, then send it again. No action taken.', resolved: false}
@@ -144,8 +174,8 @@ async function campaign(res, body, store, encryption) {
       ? {narration: intent.plan === 'rest-first'
         ? 'No action taken. Send “Rest” to rest first, then send your next action separately.'
         : 'No action taken. Nothing is queued. Send the action on its own when you’re ready.', resolved: false}
-      : recap ? null : rememberOrRecall(story, session.state, intent);
-  const result = memoryReply || (recap ? null : (resolveSecondSignal(story,session.state,intent) || resolveRootLead(story,session.state,intent) || resolveCultivation(story,session.state,intent))) || (recap ? {narration: session.state.memory.length
+      : recap ? null : resolvePlayerGuide(story,session.state,intent) || rememberOrRecall(story, session.state, intent,session.turns);
+  const result = memoryReply || (recap ? null : (resolvePeopleHere(story,session.state,intent) || resolveRelationshipQuery(story,session.state,intent) || resolveResourceQuery(story,session.state,intent) || resolveSectSupplies(story,session.state,intent) || resolveSecondSignal(story,session.state,intent) || resolveJaeBooks(story,session.state,intent,session.turns) || resolveLanternLesson(story,session.state,intent,session.turns) || rootComparisonAdvice(story,session.state,intent) || resolveRootLead(story,session.state,intent) || resolveCultivation(story,session.state,intent,session.turns) || (!story.custom&&!story.authored?resolveInventory(session.state,intent):null))) || (recap ? {narration: session.state.memory.length
       ? '**Story so far**\n\n' + session.state.memory.slice(-6).map(m => '• Turn ' + m.turn + ': ' + m.text).join('\n')
       : 'Your story has just started. ' + world.premise,
     resolved: false} : story.custom || story.authored
@@ -162,8 +192,9 @@ async function campaign(res, body, store, encryption) {
       state.memory = [...state.memory, {turn: state.turn, text: narration.slice(0, 400)}].slice(-32);
     }
   }
+  syncBargainJournal(story,state);
   session.revision++;
-  session.turns = [...session.turns, {who: 'player', text: message}, {who: 'gm', text: result.narration}].slice(-40);
+  session.turns = [...session.turns, {who: 'player', text: message}, {who: 'gm', text: result.narration, ...(result.dialogueContext ? {dialogueContext: result.dialogueContext} : {})}].slice(-40);
   const response = {narration: result.narration, check: result.check, launch: result.launch, meta: {intent: {type: intent.type}, ai: narrationMode}, resolved: result.resolved};
   if (await store.commit(id, revision, requestId, encryption.seal(id, session), JSON.stringify({fingerprint, ...response}))) {
     return json(res, 200, {...view(world, session), ...response});
@@ -195,7 +226,7 @@ export function createHandler({store, key} = {}) {
     const vaultKey = key ?? process.env.IR_VAULT_KEY ?? process.env.IR_GM_KEY;
     if (route === 'home' || route === 'health') {
       if (req.method !== 'GET') return json(res, 405, {error: 'Method not allowed'});
-      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.59', ai: narrationMode,
+      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.123', ai: narrationMode,
         storageConfigured: Boolean(store || (redisUrl?.startsWith('https://') && redisToken && validKey(vaultKey?.toLowerCase())))});
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'");

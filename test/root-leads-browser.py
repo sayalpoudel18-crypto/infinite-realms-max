@@ -35,7 +35,7 @@ with sync_playwright() as pw:
     gm = page.locator('.gm').last
     page.goto(BASE)
     button('Choose a spirit root').click()
-    button('Fire and Water · Normal Grade').click()
+    button('Start: Fire and Water · Normal Grade').click()
     expect(page.locator('.sub')).to_contain_text('Turn 0')
     for line in ['Inspect the pillar', 'Inspect the prism', 'Go to Sect Archive', 'Read folio seven',
                  'Go to the Testing Plaza', 'Enter the Sealed Chamber', 'Inspect the chamber seal',

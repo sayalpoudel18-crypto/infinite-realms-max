@@ -11,10 +11,13 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
     page = ctx.new_page()
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.goto(base + '/?play=h-fire')
+    world=os.getenv('ROOT_WORLD','h-fire')
+    prism=os.getenv('PRISM_CHOICE','independently')
+    method=os.getenv('CHAMBER_CHOICE','Steady the practice seal')
+    page.goto(base + '/?play='+world)
     box = page.get_by_role('textbox', name='Your message')
     expect(box).to_be_enabled()
-    identity = {'world': 'h-fire', 'key': page.evaluate("localStorage.getItem('irm-v1-key-h-fire')")}
+    identity = {'world': world, 'key': page.evaluate("(id)=>localStorage.getItem('irm-v1-key-'+id)",world)}
     current = ctx.request.post(base + '/api/campaign', data=identity).json()
 
     def send(message):
@@ -31,17 +34,54 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
                 if state['stats']['energy'] < 4:
                     send('Rest')
                 return
-            send('Rest' if state['stats']['energy'] < 4 else 'Train to the next stage')
+            send('Rest' if state['stats']['energy'] < state['cultivation']['training']['cost'] else 'Train to the next stage')
         raise AssertionError(f'Did not reach level {level}')
 
     for line in ['Inspect the pillar','Inspect the prism','Go to Sect Archive','Read folio seven','Go to Testing Plaza',
                  'Enter the Sealed Chamber','Inspect the chamber seal','Go to Testing Plaza','Tell Lin about the murder plan']:
         send(line)
+    def trial(command, advance):
+        global current
+        page.reload()
+        expect(box).to_be_enabled()
+        before=current['state']
+        for line in [command+' and then Rest',command+'; Show my stats',command]:
+            box.fill(line)
+            with page.expect_response(lambda r:r.url.endswith('/api/story')) as got:
+                page.get_by_role('button',name='Send',exact=True).click()
+            assert got.value.ok
+            current=got.value.json()
+            expect(box).to_have_value('')
+            if line!=command:
+                assert current['state']==before,line
+                expect(page.locator('.gm').last).to_contain_text('by itself')
+        assert current['state']['progression']['level']==advance
+    def roadmap(level, current_text, next_text):
+        page.reload()
+        expect(box).to_be_enabled()
+        menu=page.get_by_role('button',name='Game menu',exact=True)
+        menu.click()
+        panel=page.locator('[data-panel="realm-map"]')
+        if panel.get_attribute('open') is None: panel.locator('summary').click()
+        expect(panel).to_contain_text(str(level)+'/12 stages reached')
+        expect(panel).to_contain_text(current_text)
+        expect(panel).to_contain_text(next_text)
+        if level>=4: expect(panel).to_contain_text('Prism Trial · Passed.')
+        if level==12: expect(panel).to_contain_text('Silent Bell Trial · Passed.')
+        page.get_by_role('button',name='Close',exact=True).click()
+        box.fill('What is my next realm?')
+        with page.expect_response(lambda r:r.url.endswith('/api/story')) as got:
+            page.get_by_role('button',name='Send',exact=True).click()
+        return got.value.json()
+    current=roadmap(1,'Body Tempering — 1/3 stages reached · Current realm','Prism Trial')
+    assert current['state']['progression']['level']==1 and 'Qi Condensation** is the next realm' in current['narration']
     train(3)
-    send('Take the Prism Trial independently')
+    trial('Take the Prism Trial '+prism,4)
+    current=roadmap(4,'Qi Condensation — 1/3 stages reached · Current realm','Chamber Trial')
+    assert 'Foundation Establishment** is the next realm' in current['narration']
     train(6)
-    send('Take the Chamber Trial')
-    send('Steady the practice seal')
+    trial('Take the Chamber Trial',6)
+    trial(method,7)
     train(9)
     for line in ['Read the letter','Go to Sect Archive','Compare the night ledger','Go to Bell Tower',
                  'Tell Mei I promise to keep her safe','Ask her what happened to the bell','Go to the Testing Plaza',
@@ -64,9 +104,10 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
         assert current['state']['turn'] == ready['turn']
         expect(page.locator('.gm').last).to_contain_text(words)
         expect(box).to_have_value('')
-    send('Attempt the Silent Bell Trial')
-    assert current['state']['progression']['level'] == 10
+    trial('Attempt the Silent Bell Trial',10)
     train(12, ready=False)
+    current=roadmap(12,'Spirit Core — 3/3 stages reached · Current realm','Highest playable stage reached.')
+    assert 'no higher realm' in current['narration']
     page.reload()
     turn = current['state']['turn']
     expect(page.locator('.sub')).to_contain_text(f'Turn {turn}')
