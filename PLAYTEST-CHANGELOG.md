@@ -1,3 +1,11 @@
+# Infinite Realms Max playtest v0.9.138
+
+- **Rank Zero Hunter:** original clearance-tag opening, Dex's personal motive, direct answers about rank, power, proof, test and council. New clue removes stock goal repetition.
+- Public roster invitation and overnight ledger correction are explicitly distinct; new ending titles match the actual saved clearance. Questions never choose a route. Previous saves and ending titles remain intact.
+- See FIRST-PLAYER-REVIEW-IRON-GATE-20261229.md and repeatable guest regressions.
+
+No account, database, paid service or production change.
+
 # Infinite Realms Max playtest v0.9.137
 
 - **Creator sharing:** opt-in guest link contains only canonical creator setup; recipient previews details and expressly starts a separate run, never the original save.
