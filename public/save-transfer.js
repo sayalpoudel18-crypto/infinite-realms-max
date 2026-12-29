@@ -1,3 +1,4 @@
+import {CUSTOM_SUPPLIES} from './custom-setup.js';
 import {rootVariantById} from './worlds.js';
 const type = 'infinite-realms-save';
 const version = 1;
@@ -32,6 +33,10 @@ function canonical(payload) {
     if (custom.opening !== undefined) {
       if (typeof custom.opening !== 'string' || custom.opening.length > 400) throw Error('The custom adventure details are invalid.');
       data.custom.opening = custom.opening;
+    }
+    if(custom.supplies!==undefined){
+      if(typeof custom.supplies!=='string'||!Object.hasOwn(CUSTOM_SUPPLIES,custom.supplies))throw Error('The custom adventure details are invalid.');
+      data.custom.supplies=custom.supplies;
     }
   }
   return data;

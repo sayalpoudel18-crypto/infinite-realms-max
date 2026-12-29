@@ -1,3 +1,6 @@
+## 0.9.144 — Creator starting resource rules
+- Standard, Scarce supplies and Well supplied set real initial stats and gold; scarce HP and energy limits persist through rest. Default preserves older world IDs, non-default choices have distinct saves, and shares/backups keep the rule.
+
 ## 0.9.143 — Aldmere dialogue and gate consequences
 - Explain why Ren was summoned, Quill’s motives, the keys, guild obligation and the two incompatible gate choices as evidence is earned. Keep the earlier ending’s actual recorded outcome. Ordinary questions never spend a turn or choose for the player.
 
