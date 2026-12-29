@@ -169,7 +169,7 @@ async function campaign(res, body, store, encryption) {
   const intent = interpret(message);
   const story = session.state.storyModel === 'authored-v1' ? authored[world.id] : world;
   syncBargainJournal(story,session.state);
-  const recap = /^(?:recap(?: (?:(?:the|my|our) )?(?:story|adventure))?|summari[sz]e (?:(?:my|the|our) )?(?:story|adventure)|what (?:has happened|happened) so far|what have (?:i|we) done so far|catch me up)[.!? ]*$/.test(intent.text);
+  const recap = /^(?:recap(?: (?:(?:the|my|our) )?(?:story|adventure))?|summari[sz]e (?:(?:my|the|our) )?(?:story|adventure)|what (?:has happened|happened) so far)[.!? ]*$/.test(intent.text);
   const memoryReply = intent.incompleteQuote
     ? {narration: 'That quote looks unfinished. Close it or remove the quote mark, then send it again. No action taken.', resolved: false}
     : intent.plan
