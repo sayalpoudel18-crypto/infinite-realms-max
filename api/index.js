@@ -1,3 +1,4 @@
+import {resolvePlayerIdentity} from '../lib/player-identity.js';
 import {guardianCaseRecord} from '../lib/guardian-plan.js';
 import {isekaiGateRecord} from '../lib/isekai-guild.js';
 import {romanceCaseRecord} from '../lib/romance-relationship.js';
@@ -174,7 +175,7 @@ async function campaign(res, body, store, encryption) {
       ? {narration: intent.plan === 'rest-first'
         ? 'No action taken. Send “Rest” to rest first, then send your next action separately.'
         : 'No action taken. Nothing is queued. Send the action on its own when you’re ready.', resolved: false}
-      : recap ? null : resolvePlayerGuide(story,session.state,intent) || rememberOrRecall(story, session.state, intent,session.turns);
+      : recap ? null : resolvePlayerIdentity(story,session.state,intent) || resolvePlayerGuide(story,session.state,intent) || rememberOrRecall(story, session.state, intent,session.turns);
   const result = memoryReply || (recap ? null : (resolvePeopleHere(story,session.state,intent) || resolveRelationshipQuery(story,session.state,intent) || resolveResourceQuery(story,session.state,intent) || resolveSectSupplies(story,session.state,intent) || resolveSecondSignal(story,session.state,intent) || resolveJaeBooks(story,session.state,intent,session.turns) || resolveLanternLesson(story,session.state,intent,session.turns) || rootComparisonAdvice(story,session.state,intent) || resolveRootLead(story,session.state,intent) || resolveCultivation(story,session.state,intent,session.turns) || (!story.custom&&!story.authored?resolveInventory(session.state,intent):null))) || (recap ? {narration: session.state.memory.length
       ? '**Story so far**\n\n' + session.state.memory.slice(-6).map(m => '• Turn ' + m.turn + ': ' + m.text).join('\n')
       : 'Your story has just started. ' + world.premise,
@@ -226,7 +227,7 @@ export function createHandler({store, key} = {}) {
     const vaultKey = key ?? process.env.IR_VAULT_KEY ?? process.env.IR_GM_KEY;
     if (route === 'home' || route === 'health') {
       if (req.method !== 'GET') return json(res, 405, {error: 'Method not allowed'});
-      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.128', ai: narrationMode,
+      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.129', ai: narrationMode,
         storageConfigured: Boolean(store || (redisUrl?.startsWith('https://') && redisToken && validKey(vaultKey?.toLowerCase())))});
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'");
