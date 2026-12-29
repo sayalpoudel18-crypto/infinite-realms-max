@@ -1,0 +1,11 @@
+# Browser-only playtest
+
+A separate opt-in static build of the full original game, not a reduced demo. Cloud-backed production, its old preview alias and online saves are unchanged. The first local-only release is v0.9.125; v0.9.126-local.2 adds distinct story steps and backups.
+
+Build with `node scripts/browser-preview.mjs /tmp/irm-browser-preview`. Serve the output directory's `public` over HTTPS (or localhost during development). No server endpoints, inference calls, database access, or API credentials are included in the generated deployment. CSP blocks network API connections. Browser game state stays on that origin, not encrypted at rest; browser data can be cleared by the user/OS. A modern browser with Web Locks is required for safe revision-checked local saves.
+
+In the game menu, **Back up this local save** downloads an encrypted, portable full snapshot, including recorded character facts, inventory, stats, progress and the bounded transcript, but not private notes or unsent drafts. Pick **Download previous-version checkpoint** to export the intact previous version snapshot after an upgraded release first commits a change. Keep the backup file and passphrase safe. **Restore local backup** opens a fresh independent copy; it does not overwrite or link to an existing run. Browser-only and online link-only backup formats are deliberately different. The previous cloud transfer workflow remains in the original cloud app.
+
+Each source release stays in GitHub and each immutable Vercel preview is retained. Test a real synthetic save before moving the new stable local alias, verify it after the move, and restore the previous compatible alias if verification fails. Do not change the old cloud alias or production.
+
+Tests: v0.9.125 -> v0.9.126-local.2 genuine same-origin save migration in Chromium and iPhone-profile WebKit; old action followed by distinct prism, exact turn count, encrypted current/previous backups, wrong passphrase rejection, separate copy without overwriting original, restore into a fresh browser. Local browser breadth test covers all 25 entry paths, 20 card art assets, themes, composer and revision idempotency without any network API. Physical iPhone is untested.
