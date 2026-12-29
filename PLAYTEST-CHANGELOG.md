@@ -1,3 +1,11 @@
+# Infinite Realms Max playtest v0.9.136
+
+- **Neon Harbor:** missing-person questions, Sam's motive and immediate follow-up, original receipt evidence, witness trust, actual inaccessible pier, and deliberate rescue tradeoffs.
+- The last clue now explains both choices, and new endings are titled One on the Launch and Seven at Sunrise. Old records retain their original titles and clue text; no automatically chosen ending.
+- FIRST-PLAYER-REVIEW-HARBOR-20261229.md records the real guest experience, including the initial test race and the corrected turn-based browser assertions.
+
+No account, database, paid service or production change.
+
 # Infinite Realms Max playtest v0.9.135
 
 - **The Silent Station:** public opening facts, passenger uncertainty, Kai's reason for staying, immediate pronoun follow-up after reload, evidence interpretations and trust/rescue options answer ordinary questions without taking the player's turn or revealing undiscovered facts.
