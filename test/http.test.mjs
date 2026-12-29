@@ -10801,3 +10801,56 @@ test('Whitespace-tolerant command boundaries preserve exact personal text and de
     assert.equal(d.state.turn,before.turn+2);
   }
 });
+
+test('every preset companion understands natural indirect next-step questions, grounded feelings and follows the real lead',async()=>{
+  const {byPreset}=await import('../lib/custom.js');
+  for(const [world,w] of Object.entries(byPreset)){
+    const identity={world,key:key()};
+    let d=(await post('/api/campaign',identity)).data;
+    const send=async(message)=>{const r=await post('/api/story',{...identity,revision:d.revision,requestId:requestId(),message});assert.equal(r.status,200,world+': '+message);return d=r.data;};
+    const ally=w.npcs.ally.name;
+    const invariant=()=>({turn:d.state.turn,stats:d.state.stats,clues:d.state.clues,inventory:d.state.inventory,ending:d.state.ending});
+    const ask=async(line,pattern)=>{const old=structuredClone(invariant());await send(line);if(pattern)assert.match(d.narration,pattern,world+': '+line);assert.equal(d.resolved,false,line);assert.deepEqual(invariant(),old,line);};
+    const prompt=w.clues.x1.prompt;
+    await send('Tell '+ally+' my goal is to help my family');
+    for(const line of ['Ask '+ally+' what I should do next','Ask my companion where we should go next','Ask '+ally+' how we should proceed']){
+      await ask(line,/Try this|start with the witness/);assert.ok(d.narration.includes(prompt),world+': '+d.narration);
+    }
+    await send('Show my stats');d=(await post('/api/campaign',{...identity,resumeOnly:true})).data;
+    await ask('Why?',/establish that part of the story/);assert.ok(d.narration.includes(prompt),d.narration);
+    await ask('Ask '+ally+' how they are feeling');
+    const scene=w.companionScene;assert.ok(scene?.lines?.[0],world+' missing scene');assert.ok(d.narration.includes(scene.lines[0]),world+': '+d.narration);
+    await ask('I offer my companion a reassuring smile and ask how they are feeling');assert.ok(d.narration.includes(scene.lines[0]),world);
+    await send(prompt);
+    const clue=w.clues.x2;const next=d.state.location===clue.at?clue.prompt:w.locations[clue.at].name;
+    await ask('Ask '+ally+' what we should do now');assert.ok(d.narration.includes(next),world+': '+d.narration);
+    await ask('Ask '+ally+' how they are feeling');assert.ok(d.narration.includes(scene.lines[1]),world);
+  }
+});
+
+test('Iron Gate companion Dex and Rookie Dex keep their separate identities through reload',async()=>{
+  const {byPreset}=await import('../lib/custom.js'),w=byPreset.p6,world='p6',campaign=key();let d=(await open(campaign,world)).data;
+  const send=async line=>{const r=await story(campaign,d.revision,line,{world});assert.equal(r.status,200,line);return d=r.data;};
+  await send('Tell Dex my goal is to protect my family');assert.match(d.narration,/remember your goal: protect my family/);
+  for(let i=0;i<8&&d.state.clues.length<2;i++)await send(d.director.options[0]);
+  if(d.state.location!==w.clues.x3.at)await send('Go to '+w.locations[w.clues.x3.at].name);
+  await send('Tell Rookie Dex my goal is to clear my record');assert.match(d.narration,/remember your goal: clear my record/);
+  d=(await open(campaign,world)).data;await send('Ask Dex what my goal is');assert.match(d.narration,/protect my family/);assert.doesNotMatch(d.narration,/clear my record/);
+  await send('Ask Rookie Dex what my goal is');assert.match(d.narration,/clear my record/);assert.doesNotMatch(d.narration,/protect my family/);
+  await send('Ask Dex what I should do next');assert.ok(d.narration.includes(w.clues.x3.prompt),d.narration);
+  assert.equal(d.state.characterMemory.facts['actor:Dex'].goal,'protect my family');
+  assert.equal(d.state.characterMemory.facts['actor:Rookie Dex'].goal,'clear my record');
+});
+
+test('generated genres answer indirect companion advice without granting or revealing new evidence',async()=>{
+  const {buildCustomWorld,CUSTOM_GENRES}=await import('../lib/custom.js');
+  for(const genre of CUSTOM_GENRES){
+    const custom={genre,setting:'Copper Gate '+genre,hero:'Arin',companion:'Tess',goal:'help my sister'},w=buildCustomWorld(custom),identity={world:w.id,custom,key:key()};
+    let d=(await post('/api/campaign',identity)).data;
+    for(const line of ['Ask Tess what I should do next','Ask my companion where we should go next','Ask Tess how we should continue','Show my stats','Why?']){
+      const old=structuredClone(d.state),r=await post('/api/story',{...identity,revision:d.revision,requestId:requestId(),message:line});assert.equal(r.status,200);d=r.data;
+      if(line!=='Show my stats')assert.ok(d.narration.includes(w.clues.x1.prompt),genre+': '+d.narration);
+      assert.deepEqual(d.state.stats,old.stats);assert.deepEqual(d.state.clues,old.clues);assert.equal(d.state.turn,old.turn);assert.equal(d.state.ending,undefined);
+    }
+  }
+});

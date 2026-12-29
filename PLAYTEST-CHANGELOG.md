@@ -1,3 +1,11 @@
+# Infinite Realms Max playtest v0.9.125
+
+- **All-world playtest:** Twenty public worlds and five additional roots were played as isolated guests. Both endings of every preset and every non-cultivation main world were sampled; all roots reached Chapter II. See WORLD-PLAYTEST-20261229.md.
+- **Natural companion guidance:** “Ask [companion] what I should do next”, “where we should go next”, “how we should proceed” now answer with the actual current lead; questions about feelings use the original scene dialogue instead of generic rejection. Short clarification after status/reload follows the actual recent lead, not an older topic.
+- **Iron Gate:** The companion Dex and the separately named witness Rookie Dex can be addressed independently, retaining their established names, separate memory and recorded evidence.
+
+No public preview or production deployment; no paid services or new database/login.
+
 # Infinite Realms Max playtest v0.9.124
 
 Local release candidate; not deployed.
