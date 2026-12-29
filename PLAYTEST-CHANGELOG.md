@@ -1,3 +1,6 @@
+## 0.9.145 — Spire rescue preparation and conversation
+- Explain roster clearance, Rex’s motive, first bell and rescue outcomes. Buy one optional spare sling for 3 gold and 2 energy, gaining actual gear and 1 trust when below cap; both endings remember it without fabricating a rescue.
+
 ## 0.9.144 — Creator starting resource rules
 - Standard, Scarce supplies and Well supplied set real initial stats and gold; scarce HP and energy limits persist through rest. Default preserves older world IDs, non-default choices have distinct saves, and shares/backups keep the rule.
 
