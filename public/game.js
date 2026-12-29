@@ -26,7 +26,7 @@ let browse = false;
 let savedOnly = false;
 let creatorOpen = false;
 const creatorDraftKey = 'irm-v1-creator-draft';
-const creatorFields = {genre:40,setting:60,hero:30,companion:30,goal:120};
+const creatorFields = {genre:40,title:60,setting:60,hero:30,companion:30,goal:120};
 let creatorDraft = {};
 try {
   const saved = JSON.parse(sessionStorage.getItem(creatorDraftKey));
@@ -282,7 +282,13 @@ const worldBlurbs={
 };
 function cardBlurb(w){
   const id=(w.serverId??w.id).replace(/-full$/,'');
-  return worldBlurbs[id]??w.premise;
+  if (worldBlurbs[id]) return worldBlurbs[id];
+  if (w.custom && /^c-[a-f0-9]{32}$/.test(id)) {
+    // The card is a short introduction; the full opening and personal aim stay in the story.
+    const text=String(w.premise??'').split(/\n\s*\n/)[0];
+    return text;
+  }
+  return w.premise;
 }
 const originalArtIds=new Set(['h','t','n','v','a','s',...Array.from({length:14},(_,i)=>'p'+(i+1)),'h-dual','h-fire','h-wood','h-earth','h-metal']);
 function worldArt(w){
@@ -745,8 +751,9 @@ function home() {
       <button class="btn pri" type="submit">Open playthrough</button>
       <button class="btn" id="cancel-restore" type="button">Cancel transfer</button><p id="restore-status" role="status"></p></form></section>` : ''}
     ${creatorOpen ? `<section class="panel discovery">
-    <form id="create-adventure"><h2>Custom adventure</h2><p class="muted">Choose your setting and hero. Each genre has a short playable mystery with no turn deadline. An optional personal aim is for role-play, not a separate guaranteed ending.</p>
+    <form id="create-adventure"><h2>Custom adventure</h2><p class="muted">Name your story and choose its world and hero. Each genre offers an original playable mystery with no turn deadline. An optional personal aim is for role-play, not a separate guaranteed ending.</p>
     <label>Genre <select name="genre" required>${(catalog?.genres || []).map(g => `<option>${esc(g)}</option>`).join('')}</select></label>
+    <label>Title (optional) <input name="title" maxlength="60" placeholder="The Bell Beneath the Waves" aria-describedby="creator-title-help"></label><p class="muted" id="creator-title-help">Leave blank to use the setting as the adventure name.</p>
     <label>Setting <input name="setting" minlength="2" maxlength="60" placeholder="The drowned city of Vael" required></label>
     <label>Hero <input name="hero" maxlength="30" required></label>
     <label>Companion (optional) <input name="companion" maxlength="30"></label>

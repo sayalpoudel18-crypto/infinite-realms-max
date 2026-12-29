@@ -23,6 +23,12 @@ function canonical(payload) {
       if (typeof v !== 'string' || v.length > max) throw Error('The custom adventure details are invalid.');
       data.custom[field] = v;
     }
+    // Older encrypted transfers have no title field. A titled adventure needs
+    // its title to reconstruct the same world ID, so preserve it when present.
+    if (custom.title !== undefined) {
+      if (typeof custom.title !== 'string' || custom.title.length > 60) throw Error('The custom adventure details are invalid.');
+      data.custom.title = custom.title;
+    }
   }
   return data;
 }

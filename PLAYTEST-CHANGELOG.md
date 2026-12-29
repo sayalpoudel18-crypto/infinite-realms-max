@@ -1,3 +1,11 @@
+# Infinite Realms Max playtest v0.9.134
+
+- **Creator:** optional distinct adventure title, with legacy blank-title IDs and story seeds unchanged; named versions can coexist and the same details still offer the duplicate-run choice.
+- **Saved games:** concise custom adventure card introductions, full personal aim retained in the story; title survives drafts, transfers and full browser-only backup restoration.
+- See FIRST-PLAYER-REVIEW-CREATOR-20261229.md for tested guest flow and remaining limitations.
+
+No new account, database or paid API. Separate browser-only preview candidate; production and older cloud saves unchanged.
+
 # Infinite Realms Max playtest v0.9.125
 
 - **All-world playtest:** Twenty public worlds and five additional roots were played as isolated guests. Both endings of every preset and every non-cultivation main world were sampled; all roots reached Chapter II. See WORLD-PLAYTEST-20261229.md.
