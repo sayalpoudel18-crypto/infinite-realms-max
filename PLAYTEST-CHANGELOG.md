@@ -1,3 +1,6 @@
+## 0.9.146 — Festival Rival real rehearsal and dialogue
+- Add an optional bounded rehearsal with actual hidden dice success/miss, energy cost, earned XP and trust, and retry guidance. Explain the letter, Theo’s feelings, the prize and voluntary final choices as evidence is earned. Saved rehearsal survives reload and appears in recap and ending.
+
 ## 0.9.145 — Spire rescue preparation and conversation
 - Explain roster clearance, Rex’s motive, first bell and rescue outcomes. Buy one optional spare sling for 3 gold and 2 energy, gaining actual gear and 1 trust when below cap; both endings remember it without fabricating a rescue.
 
