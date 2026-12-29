@@ -29,6 +29,10 @@ function canonical(payload) {
       if (typeof custom.title !== 'string' || custom.title.length > 60) throw Error('The custom adventure details are invalid.');
       data.custom.title = custom.title;
     }
+    if (custom.opening !== undefined) {
+      if (typeof custom.opening !== 'string' || custom.opening.length > 400) throw Error('The custom adventure details are invalid.');
+      data.custom.opening = custom.opening;
+    }
   }
   return data;
 }

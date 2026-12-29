@@ -1,3 +1,6 @@
+## 0.9.142 — Creator opening scene
+- Optional creator-written opening, durable recap and read-only recall. Distinct opening scenes produce distinct worlds; blank fields retain existing identities. Share links and encrypted backups preserve the scene. The authored genre chapter and rules remain intact.
+
 ## 0.9.141 — Rosethorn natural questions
 - Clarify accusation, signature, danger, escape and both rescue choices as evidence is earned; Pera explains her motive and remembers the immediate follow-up after reload. Questions do not consume time or choose an ending.
 

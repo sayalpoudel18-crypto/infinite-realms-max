@@ -33,7 +33,7 @@ function clearSharedSetup() {
 function sharedSetupPanel() {
   if(sharedError)return `<section class="panel discovery"><h2>Shared adventure</h2><p role="alert">${esc(sharedError)}</p><button class="btn" id="dismiss-shared">Dismiss link</button></section>`;
   if(!sharedSetup)return '';
-  const labels={genre:'Genre',setting:'Setting',hero:'Hero',companion:'Companion',goal:'Personal aim'};
+  const labels={genre:'Genre',setting:'Setting',hero:'Hero',companion:'Companion',goal:'Personal aim',opening:'Opening scene'};
   return `<section class="panel discovery" aria-labelledby="shared-title" id="shared-setup"><h2 id="shared-title">${esc(sharedSetup.title||sharedSetup.setting)}</h2>
     <p>A shared adventure setup. Review it before starting. Your existing games and unfinished creator draft stay unchanged.</p>
     <dl>${Object.entries(labels).filter(([k])=>sharedSetup[k]).map(([k,label])=>'<dt>'+label+'</dt><dd>'+esc(sharedSetup[k])+'</dd>').join('')}</dl>
@@ -66,7 +66,7 @@ let browse = false;
 let savedOnly = false;
 let creatorOpen = false;
 const creatorDraftKey = 'irm-v1-creator-draft';
-const creatorFields = {genre:40,title:60,setting:60,hero:30,companion:30,goal:120};
+const creatorFields = {genre:40,title:60,setting:60,hero:30,companion:30,goal:120,opening:400};
 let creatorDraft = {};
 try {
   const saved = JSON.parse(sessionStorage.getItem(creatorDraftKey));
@@ -799,6 +799,7 @@ function home() {
     <label>Hero <input name="hero" maxlength="30" required></label>
     <label>Companion (optional) <input name="companion" maxlength="30"></label>
     <label>Goal (optional) <input name="goal" maxlength="120" aria-describedby="personal-goal-help"></label><p class="muted" id="personal-goal-help">What does your character hope to achieve beyond this chapter?</p>
+    <label>Opening scene (optional) <textarea name="opening" maxlength="400" rows="3" aria-describedby="creator-opening-help" placeholder="Rain falls on the shattered palace. A stranger leaves a sealed letter at my feet."></textarea></label><p class="muted" id="creator-opening-help">Write up to 400 characters to set the scene. Your text opens the story; the genre still controls the playable chapter, rules and evidence.</p>
     <button class="btn pri" type="submit" ${catalog ? '' : 'disabled'}>Create adventure</button>
     <p id="create-status" role="status"></p><div id="create-choices"></div>
     <p class="muted">This unfinished setup stays in this tab until you create or discard it.</p>
@@ -1812,7 +1813,7 @@ ${esc(text)}</textarea>`;
     </details>${share ? `<details class="panel" data-panel="share"${game.panels?.share ? ' open' : ''}><summary>Share this adventure</summary>
       <p class="muted">Anyone can open this adventure. Your notes and save are not shared.</p>
       <label for="guest-link">Guest link</label><input id="guest-link" type="url" readonly value="${esc(share)}"><button type="button" id="copy-guest-link" class="btn">Copy link</button><span id="copy-status" role="status"></span></details>` : customShare ? `<details class="panel" data-panel="share"${game.panels?.share ? ' open' : ''}><summary>Share this adventure</summary>
-      <p class="muted">Your adventure is private by default. Create a link only if you want anyone with it to read the setup: title, genre, setting, hero, companion and personal aim. Your saves, choices, notes and messages are never included.</p>
+      <p class="muted">Your adventure is private by default. Create a link only if you want anyone with it to read the setup: title, genre, setting, hero, companion, personal aim and opening scene. Your saves, choices, notes and messages are never included.</p>
       <button class="btn" id="generate-custom-link" type="button">Create share link</button>
       <div id="custom-link-box" hidden><label for="guest-link">Guest link</label><input id="guest-link" type="url" readonly><button type="button" id="copy-guest-link" class="btn">Copy link</button></div><span id="copy-status" role="status"></span></details>` : ''}
     <details class="panel" data-panel="notes"${game.panels?.notes ? ' open' : ''}><summary>Private notes</summary>

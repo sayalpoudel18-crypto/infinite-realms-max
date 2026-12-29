@@ -10,7 +10,7 @@ body{background:#10100f;color:var(--t);font-family:var(--serif)}
 .hero p{margin:.6em auto 1.1em;color:var(--m)}.eyebrow{font:600 11px var(--sans);letter-spacing:.22em;text-transform:uppercase;color:#c8af86}
 .discover-actions,.discover-tools{display:flex;justify-content:center;align-items:end;flex-wrap:wrap;gap:9px}
 .discover-tools{margin:0 auto 20px}.discover-tools label{display:grid;font:600 11px var(--sans);color:var(--m);gap:4px}
-.discover-tools input,.discover-tools select,.discovery input,.discovery select,.game-tools select{min-height:44px;border:1px solid var(--l);border-radius:10px;background:#1d1c18;color:var(--t);padding:7px 10px;font:16px var(--sans);max-width:100%}
+.discover-tools input,.discover-tools select,.discovery input,.discovery select,.discovery textarea,.game-tools select{min-height:44px;border:1px solid var(--l);border-radius:10px;background:#1d1c18;color:var(--t);padding:7px 10px;font:16px var(--sans);max-width:100%}
 .library-results{margin:-10px 0 15px;text-align:center;color:var(--m);font:13px var(--sans)}
 .section-title{display:flex;align-items:center;gap:12px;color:var(--gold);font:small-caps 23px var(--serif);white-space:nowrap}
 .section-title::before,.section-title::after{flex:1;content:'';height:1px;background:#514433}.grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
@@ -20,7 +20,7 @@ body{background:#10100f;color:var(--t);font-family:var(--serif)}
 .card-copy{display:flex;flex:1;flex-direction:column;align-items:flex-start;padding:12px;gap:8px;min-width:0}.card h3{font-size:clamp(16px,2vw,21px);line-height:1.12;margin:0;overflow-wrap:anywhere}.card p{min-height:0;margin:0 0 auto;line-height:1.5;color:var(--m);font-size:14px;overflow-wrap:anywhere}
 .card .play{margin-top:5px;width:100%;font-size:12px}.tag{display:inline-block;border-color:#5b4b31;background:#262118;color:#e2c28b;font:600 10px var(--sans)}
 .browse-footer{text-align:center;padding:21px 0}.empty{grid-column:1/-1;text-align:center;color:var(--m)}
-.discovery{max-width:610px;margin:0 auto 20px;background:#191815;border-color:#3e372b;padding:16px}.discovery form{margin:0}.discovery h2,.discovery p{margin:0 0 4px}
+.discovery{max-width:610px;margin:0 auto 20px;background:#191815;border-color:#3e372b;padding:16px}.discovery form{margin:0}.discovery textarea{width:100%;resize:vertical;box-sizing:border-box;min-height:88px;overflow-wrap:anywhere}.discovery h2,.discovery p{margin:0 0 4px}
 .story,.panel{background:#181714;border-color:#403629}.game{grid-template-columns:minmax(0,1fr) 290px;max-width:1260px;gap:14px;padding:14px}
 .story{height:calc(100vh - 82px);height:calc(100dvh - 82px);min-height:410px;background:#12110f}
 .head{background:#161410;border-bottom-color:#413727;justify-content:space-between}.story-title{text-align:center;flex:1;min-width:0}.story-title b{display:block;color:var(--gold);font-variant:small-caps;font-size:clamp(16px,3.8vw,22px);overflow-wrap:anywhere}.story-title .sub{font:11px var(--sans);overflow-wrap:anywhere}

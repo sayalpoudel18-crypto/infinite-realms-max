@@ -1,0 +1,4 @@
+# Creator opening scene — first-time player review, December 29
+0.9.141: 3/5. On a 320px guest viewport, the creator offered genre, title, setting, hero, companion and personal goal, but could not accept my own opening scene. The existing generated story did open successfully.
+0.9.142 adds an optional 400-character opening scene. It appears before the genre chapter, remains in the creator draft after reload, follows the exact setup identity (an altered scene creates a distinct game), and can be recalled after the rolling chat window. It is story text, not a way to overwrite rules, add unearned items, or generate new gameplay. Opt-in share links and encrypted save backups retain only the intended scenario field; private notes and choices are not shared. An empty field preserves the old world ID.
+Target 4/5 on the tested creator path. No live LLM, no accounts or database, and no arbitrary custom rules. Physical iPhone remains untested.
