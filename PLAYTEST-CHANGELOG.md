@@ -1,3 +1,13 @@
+# Infinite Realms Max playtest v0.9.124
+
+Local release candidate; not deployed.
+
+- **Original artwork:** Distinct painterly illustrations for all twenty built-in stories and five root variants, eight named character portraits, labeled world banners, fixed cover proportions, lazy loading and a vector fallback. New original review-safe card descriptions. Art provenance in ART-SOURCES.md.
+- **Afterfall risk:** A one-time gate-side ration retrieval uses server-side d20 odds adjusted for fatigue/injury. It costs 5 energy; success earns a ration and XP, failure can cost up to 8 HP. The gate remains sealed and no clue or ending is chosen. Exact result survives reload and appears in the journal.
+- **Long-session regression:** Fifty actual travel turns and reload retain four independent character facts, invalid messages do not mutate progress, attempted story-rule overrides do not grant stats, separate guest keys cannot access the original save. A bounded 16-duplicate and 16-concurrent-command test proves exact-once turn/energy effects on local SQLite.
+
+No paid service, account setup or database provision. Public playtest and production unchanged pending verification of the existing no-charge storage plan.
+
 # Infinite Realms Max playtest v0.9.123
 
 Local release candidate; not deployed.

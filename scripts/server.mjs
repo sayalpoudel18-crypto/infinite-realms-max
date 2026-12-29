@@ -69,6 +69,20 @@ const server = createServer(async (req, res) => {
     res.setHeader('Content-Type', path.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8');
     return res.end(readFileSync(new URL('../public' + path, import.meta.url)));
   }
+  // Fixed public image allowlist. Assets are standalone, cacheable, and never
+  // routed through the story API; arbitrary filesystem paths are refused.
+  if(/^\/art\/(?:cover-(?:h(?:-(?:dual|fire|wood|earth|metal))?|t|n|v|a|s|p(?:[1-9]|1[0-4]))|portrait-(?:jae|lin|wen|mei|sui|kade|pike|eun))\.svg$/.test(path)){
+    try {
+      const art=readFileSync(new URL('../public'+path,import.meta.url));
+      res.setHeader('Content-Type','image/svg+xml; charset=utf-8');
+      res.setHeader('Cache-Control','public, max-age=3600');
+      return res.end(art);
+    } catch(error) {
+      if(error.code!=='ENOENT')throw error;
+      res.statusCode=404;
+      return res.end('Artwork unavailable');
+    }
+  }
   const routes = {'/': 'home', '/api/health': 'health', '/api/adventures': 'adventures', '/api/roll': 'roll', '/api/story': 'story', '/api/campaign': 'campaign'};
   req.query = {route: routes[path] || 'missing'};
   res.status = code => { res.statusCode = code; return res; };

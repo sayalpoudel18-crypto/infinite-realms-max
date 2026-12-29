@@ -253,6 +253,78 @@ const realms = {
   n:['#17262b','#337477','#e5ac88','city'], v:['#341f30','#965d71','#e7c18c','palace'],
   a:['#343126','#747655','#dfc38e','city'], s:['#191b35','#655e95','#efc68c','orbit'],
 };
+// Only known static art IDs may enter an asset URL. Separate saves retain
+// the source world's artwork; a custom story gets a decorative fallback,
+// not a fabricated illustration of its actual characters or events.
+// Card descriptions are original invitation copy. They never overwrite
+// a saved quest, clue, character memory, or the Game Master's actual opening.
+const worldBlurbs={
+  h:'Return seven years to a mountain sect where your closest friend has three nights left to live. Learn your root, uncover the order behind the third bell, and earn power through choices and trials.',
+  t:'A colossal tower gives humanity thirty days and ten floors. Your interface remembers ninety-nine failures that no one else can explain. Every climb is a choice.',
+  n:'A high-rise murder has no visible entrance or escape. Follow the camera record, ask the people who were there, and decide what to do with evidence in a city that sells its own truth.',
+  v:'An imperial capital remembers your ruin, but you wake a year before the trial. Challenge a contract, navigate divided loyalties, and decide who deserves your trust.',
+  a:'The evacuation route has gone quiet. Inside a fragile shelter, a voice outside sounds impossibly familiar. Manage supplies and choose who to trust without mistaking a voice for proof.',
+  s:'The Horizon receives a distress transmission in your own voice from forty-two years in the future. Investigate the signal, protect your crew, and decide whether to follow or silence it.',
+  p1:'A sealed letter reaches Maple Academy at the wrong time. Explore the music room, ask the people caught in the rumor, and decide how to handle the truth.',
+  p2:'A festival approaches, but unsigned letters have tangled several relationships. Follow the clues between the academy rooms before choosing how to confront the rival.',
+  p3:'Wake inside a noble household on the brink of scandal. Follow the withheld records and choose whether to reveal what you learn or protect someone from the consequences.',
+  p4:'A hero stands between duty and the truth of the summoned world. Explore the gate and the promises made around it before deciding which path is yours.',
+  p5:'A single spire climbs into the clouds. Trace the marks, survive the uncertainty, and decide what the next ascent should cost.',
+  p6:'Your public hunter rank does not reflect the work you have done. Search the guild records, prove what happened, and choose how to confront the system.',
+  p7:'Forty festival bowls, an empty pantry, and one promise from your mother. Follow the missing ingredients through Lantern Lane and decide what keeping the shop alive is worth.',
+  p8:'Frost has taken the orchard on fair day. A fox called Nuri carries a warm seed and an incomplete explanation. Discover where the warmth went and who needs it.',
+  p9:'At the Heian Court, rumor can end a career before a judge speaks. Find the messages tying your name to the intrigue and choose how to present the truth.',
+  p10:'A mountain village is haunted by a frightening presence. Follow the tracks and testimony to learn what the guardian actually needs before deciding how to act.',
+  p11:'Poison threatens Emberfall. Seek evidence through the court and its hidden passages, question people with reasons to stay silent, and choose who will hear what you find.',
+  p12:'Station Aurora has gone dark. Walk the empty steel corridors, trace the missing logs, and decide whether to expose or preserve what the station has recorded.',
+  p13:'Rain washes the neon harbor clean, but your brother is missing. Follow the ferry records and eyewitnesses before deciding how to bring the truth home.',
+  p14:'A house whispers from below the floorboards. Investigate the evidence, work with Wynn, and decide what to carry out alive.'
+};
+function cardBlurb(w){
+  const id=(w.serverId??w.id).replace(/-full$/,'');
+  return worldBlurbs[id]??w.premise;
+}
+const originalArtIds=new Set(['h','t','n','v','a','s',...Array.from({length:14},(_,i)=>'p'+(i+1)),'h-dual','h-fire','h-wood','h-earth','h-metal']);
+function worldArt(w){
+  const id=(w.serverId??w.id).replace(/-full$/,'');
+  return originalArtIds.has(id)?id:(/^h-(?:dual|fire|wood|earth|metal)$/.test(id)?'h':null);
+}
+function artImage(id,extra=''){
+  return '<img class="world-art" data-world-art data-art-id="'+id+'" src="/art/cover-'+id+'.svg" alt="" width="508" height="508" loading="lazy" decoding="async" '+extra+'>';
+}
+document.addEventListener('error',event=>{
+  const img=event.target;
+  if(img instanceof HTMLImageElement&&img.matches('[data-world-art]')){
+    img.hidden=true;img.parentElement?.classList.add('art-failed');
+  }
+},true);
+const knownPortraits={
+  h:{'Guard Jae':'jae','Examiner Lin':'lin','Wen Ruo':'wen','Courier Mei':'mei','Marshal Sui':'sui'},
+  t:{'Recruit Kade':'kade'}, n:{'Officer Pike':'pike'}, s:{'Navigator Eun':'eun'}
+};
+const portraitFlavor={
+  jae:'A young guard with an ordinary life beyond the watch.',
+  lin:'A patient examiner who prefers observation to public verdicts.',
+  wen:'A meticulous keeper who treats records as a responsibility.',
+  mei:'A courier carrying news through the sect’s shifting loyalties.',
+  sui:'A marshal balancing duty with the people affected by his orders.',
+  kade:'A fellow recruit trying to find a reason to keep climbing.',
+  pike:'An officer caught between procedure and the evidence in front of him.',
+  eun:'A navigator trying to make sense of an impossible transmission.'
+};
+function portraitId(w,person){
+  const world=(w.serverId??w.id).replace(/-full$/,'').replace(/^h-(?:dual|fire|wood|earth|metal)$/,'h');
+  return knownPortraits[world]?.[person.name];
+}
+function portrait(w,person){
+  const id=portraitId(w,person);
+  return '<span class="portrait" aria-hidden="true"><span class="portrait-fallback">'+esc(person.name.trim().at(0)??'?')+'</span>'+
+    (id?'<img data-world-art src="/art/portrait-'+id+'.svg" alt="" width="192" height="192" loading="lazy" decoding="async">':'')+'</span>';
+}
+function artBanner(w){
+  const id=worldArt(w);
+  return id?'<figure class="world-banner" aria-label="World illustration">'+artImage(id)+'<figcaption>'+esc(w.title)+' · World illustration</figcaption></figure>':'';
+}
 function cover(w) {
   const [low, high, sun, shape] = realms[w.id[0]] ??
     (w.genres.includes('Sci-Fi') ? realms.s : w.genres.includes('Romance') ? realms.v : realms.h);
@@ -263,14 +335,14 @@ function cover(w) {
     palace: 'M0 137H40V108H70V93H87L111 79 141 98V67H150V56L163 37 176 55V66H186V95L214 79 240 98H259V113H285V136H320V180H0Z',
     orbit: 'M0 147Q124 81 320 140V180H0Z'
   }[shape];
-  const id = 'cover-' + w.id;
-  return `<div class="cover"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" focusable="false" aria-hidden="true">
+  const id = 'cover-' + w.id, art=worldArt(w);
+  return `<div class="cover${art?' has-art':''}"><svg viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" focusable="false" aria-hidden="true">
     <defs><linearGradient id="${id}" x2="1" y2="1"><stop stop-color="${low}"/><stop offset="1" stop-color="${high}"/></linearGradient></defs>
     <rect width="320" height="180" fill="url(#${id})"/><circle cx="235" cy="51" r="28" fill="${sun}" opacity=".82"/>
     <path d="M55 42h2m39 15h2m39 -34h2m128 21h2m26 23h2m-90 -30h2M27 62h2m53 -26h2" stroke="${sun}" stroke-width="2" stroke-linecap="round"/>
     ${shape === 'orbit' ? '<ellipse cx="234" cy="52" rx="46" ry="11" transform="rotate(-22 234 52)" fill="none" stroke="#edcfaa" opacity=".68"/>' : ''}
     <path d="${line}" fill="${low}"/><path d="M0 149Q46 125 90 150T177 148T260 139T320 149V180H0Z" fill="#101014" opacity=".8"/>
-    </svg><span class="cover-mark" aria-hidden="true">${esc(w.icon)}</span></div>`;
+    </svg>${art?artImage(art):''}<span class="cover-mark" aria-hidden="true">${esc(w.icon)}</span></div>`;
 }
 const shortChoices = {
   'Investigate my spirit roots': 'Test my spirit root',
@@ -389,6 +461,7 @@ function downloadStory(game) {
     ...(shopStock(s) ? ['Shop stock: '+shopStock(s)] : []),
     ...(s.shopTasting ? ['Tasting round: '+s.shopTasting.summary] : []),
     ...(s.farmPreparation ? ['Spring preparation: '+s.farmPreparation.summary] : []),
+    ...(s.afterfallSalvage ? ['Gate salvage: '+s.afterfallSalvage.summary] : []),
     ...(s.lanternServiceResult ? ['Festival serving record: '+s.lanternServiceResult.summary] : s.lanternServingPlan ? ['Festival serving plan: '+(s.lanternServingPlan==='gift'?'One bowl reserved for the lantern lighter; nothing served yet.':'All forty bowls for service; nothing served yet.')] : []),
     ...(guardianPlan(s) ? ['Guardian plan: '+guardianPlan(s)] : []),
     ...(director.guardianCase ? ['Guardian: '+director.guardianCase.guardian,'Binding: '+director.guardianCase.binding,'Culprit: '+director.guardianCase.culprit] : []),
@@ -647,7 +720,7 @@ function home() {
           ${savedOnly && saved ? `<button type="button" class="btn card-tool" data-deck="pins" data-world="${esc(w.id)}" aria-pressed="${pinned}" aria-label="${pinned ? 'Unpin ' : 'Pin '}${esc(w.title)}">${pinned ? 'Pinned' : 'Pin'}</button>` : ''}
         </div>
         ${cover(w)}<div class="card-copy"><span class="tag">${esc(w.genres.slice(0, 2).join(' · '))}</span>
-        <h3>${esc(w.title)}</h3><p>${esc(w.premise)}</p>
+        <h3>${esc(w.title)}</h3><p>${esc(cardBlurb(w))}</p>
         ${checking ? '<span class="card-status" id="opening-status-'+esc(w.id)+'">Opening not confirmed</span>' : ''}
         <button class="btn pri play" data-id="${esc(w.id)}" data-resume="${saved}" aria-label="${checking ? 'Check opening of' : saved ? 'Continue' : 'Play'} ${esc(w.title)}"${checking ? ' aria-describedby="opening-status-'+esc(w.id)+'"' : ''}>${checking ? 'Check opening' : saved ? 'Continue story' : 'Play adventure'}</button></div></article>`;
   };
@@ -733,7 +806,7 @@ function home() {
     const entries = savedOnly ? all.filter(w => hasSave(w.id)) : browse ? all : [...worlds, ...additional];
     const matches = entries.filter(w => {
       if (sort==='bookmarks' && !bookmarks.includes(w.id) || genre && !w.genres.includes(genre)) return false;
-      const haystack=searchWords([w.title,w.genre,...w.genres,w.premise].join(' ')).join(' ');
+      const haystack=searchWords([w.title,w.genre,...w.genres,w.premise,cardBlurb(w)].join(' ')).join(' ');
       return query.every(word=>haystack.includes(word));
     });
     if (reset) {
@@ -1537,6 +1610,7 @@ ${esc(text)}</textarea>`;
     <div class="rejected-draft">${game.rejected?.length ? '<button type="button" id="restore-draft" class="btn">Restore unsent text ('+game.rejected.length+')</button>' : ''}</div></div>
     <div class="composer-hint">Enter to send · Shift + Enter for a new line</div>
     </section><aside id="game-tools" class="side game-tools${game.menuOpen ? ' menu-open' : ''}"><div class="tools-heading"><h2 id="game-menu-title">Game menu</h2><button class="btn close-menu" type="button" id="close-menu">Close</button></div>
+    ${artBanner(w)}
     ${recoveredPanel(game)}
     ${director.playerGuide ? `<details class="panel" data-panel="player-guide"${game.panels?.['player-guide'] ? ' open' : ''}><summary>How to play</summary>
       <p>Type what you want to do or say. One action at a time. The game understands many natural phrases, but not every possible action.</p>
@@ -1609,7 +1683,7 @@ ${esc(text)}</textarea>`;
       <p><b>You are here:</b> ${esc(director.navigation.current)}</p>
       ${director.navigation.previous ? '<p class="muted">Previous stop: '+esc(director.navigation.previous)+'</p>' : ''}
       <div id="local-contacts"><h3>${s.ending ? 'People in your last scene' : 'People here'}</h3>
-      ${director.peopleHere?.length ? '<ul class="journal">'+director.peopleHere.map(p=>'<li>'+esc(p.name)+(p.role?' — '+esc(p.role):'')+'</li>').join('')+'</ul>' : '<p class="muted">No named contacts here.</p>'}
+      ${director.peopleHere?.length ? '<ul class="journal">'+director.peopleHere.map(p=>'<li class="contact-art">'+portrait(w,p)+'<span><b>'+esc(p.name)+'</b>'+(p.role?'<br><span class="muted">'+esc(p.role)+'</span>':'')+(portraitFlavor[portraitId(w,p)]?'<br><span class="muted contact-description">'+esc(portraitFlavor[portraitId(w,p)])+'</span>':'')+'</span></li>').join('')+'</ul>' : '<p class="muted">No named contacts here.</p>'}
       </div>
       <p class="muted">Travel takes one turn. Viewing this list is free.</p>
       <ul class="location-list">${director.navigation.destinations.map((dest,i)=>`<li><button type="button" class="btn technique-action" data-command="${esc(dest.command)}" ${dest.blockedBy?'aria-describedby="location-block-'+i+'"':''} ${busy || pending || dest.blockedBy ? 'disabled' : ''}>${esc('Go to '+dest.name)}</button>${dest.blockedBy ? '<p class="muted" id="location-block-'+i+'">'+esc(dest.blockedBy)+'</p>' : ''}</li>`).join('')}</ul>
@@ -1652,6 +1726,7 @@ ${esc(text)}</textarea>`;
       ${shopStock(s) ? '<h3>Shop stock</h3><p>'+esc(shopStock(s))+'</p>' : ''}
       ${s.shopTasting ? '<h3>Tasting round</h3><p>'+esc(s.shopTasting.summary)+'</p>' : ''}
       ${s.farmPreparation ? '<h3>Spring preparation</h3><p>'+esc(s.farmPreparation.summary)+'</p>' : ''}
+      ${s.afterfallSalvage ? '<h3>Gate salvage</h3><p>'+esc(s.afterfallSalvage.summary)+'</p>' : ''}
       ${s.lanternServiceResult ? '<h3>Festival serving record</h3><p>'+esc(s.lanternServiceResult.summary)+'</p>' : s.lanternServingPlan ? '<h3>Festival serving plan</h3><p>'+esc(s.lanternServingPlan==='gift'?'One bowl reserved for the lantern lighter; nothing served yet.':'All forty bowls for service; nothing served yet.')+'</p>' : ''}
       ${guardianPlan(s) ? '<h3>Guardian plan</h3><p>'+esc(guardianPlan(s))+'</p>' : ''}
       ${director.guardianCase ? '<h3>Guardian case record</h3><p>'+esc(director.guardianCase.guardian)+'</p><p>'+esc(director.guardianCase.binding)+'</p><p>'+esc(director.guardianCase.culprit)+'</p>' : ''}
