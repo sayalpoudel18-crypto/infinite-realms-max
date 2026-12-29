@@ -1,3 +1,10 @@
+# Infinite Realms Max playtest v0.9.135
+
+- **The Silent Station:** public opening facts, passenger uncertainty, Kai's reason for staying, immediate pronoun follow-up after reload, evidence interpretations and trust/rescue options answer ordinary questions without taking the player's turn or revealing undiscovered facts.
+- Both rescue endings reflect actual passenger safety, privacy, and Hale's position. Older evidence is left intact. See FIRST-PLAYER-REVIEW-AURORA-20261229.md.
+
+No new account, database, paid service or production change.
+
 # Infinite Realms Max playtest v0.9.134
 
 - **Creator:** optional distinct adventure title, with legacy blank-title IDs and story seeds unchanged; named versions can coexist and the same details still offer the duplicate-run choice.
