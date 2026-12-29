@@ -519,7 +519,7 @@ function downloadStory(game) {
     ...(fantasyTestimony(s) ? ['Witness testimony: '+fantasyTestimony(s)] : []),
     ...(pinePlan(s) ? ['Mei’s flood plan: '+pinePlan(s)] : []),
     ...(dexRetest(s) ? ['Dex’s retest: '+dexRetest(s)] : []),
-    ...(director.blackwoodRecord ? ['Bargain journal: '+director.blackwoodRecord.journal] : []),
+    ...(director.blackwoodRecord ? ['Bargain journal: '+director.blackwoodRecord.journal,...(director.blackwoodRecord.echo?[director.blackwoodRecord.echo]:[])] : []),
     ...(director.horrorRecord ? ['Bargain journal: '+director.horrorRecord.journal, ...(s.clues.length>=4?['Warning copy: '+director.horrorRecord.warning]:[])] : []),
     ...(wynnPlan(s) ? ['Wynn’s plan: '+wynnPlan(s)] : []),
     ...(minaRehearsal(s) ? ['Mina’s rehearsal: '+minaRehearsal(s)] : []),
@@ -1790,7 +1790,7 @@ ${esc(text)}</textarea>`;
       ${fantasyTestimony(s) ? '<h3>Witness testimony</h3><p>'+esc(fantasyTestimony(s))+'</p>' : ''}
       ${pinePlan(s) ? '<h3>Mei’s flood plan</h3><p>'+esc(pinePlan(s))+'</p>' : ''}
       ${dexRetest(s) ? '<h3>Dex’s retest</h3><p>'+esc(dexRetest(s))+'</p>' : ''}
-      ${director.blackwoodRecord ? '<h3>Bargain journal</h3><p>'+esc(director.blackwoodRecord.journal)+'</p>' : ''}
+      ${director.blackwoodRecord ? '<h3>Bargain journal</h3><p>'+esc(director.blackwoodRecord.journal)+'</p>'+(director.blackwoodRecord.echo?'<h3>Whistle test</h3><p>'+esc(director.blackwoodRecord.echo)+'</p>':'') : ''}
       ${director.horrorRecord ? '<h3>Bargain journal</h3><p>'+esc(director.horrorRecord.journal)+'</p>'+(s.clues.length>=4?'<p>'+esc(director.horrorRecord.warning)+'</p>':'') : ''}
       ${wynnPlan(s) ? '<h3>Wynn’s plan</h3><p>'+esc(wynnPlan(s))+'</p>' : ''}
       ${minaRehearsal(s) ? '<h3>Mina’s rehearsal</h3><p>'+esc(minaRehearsal(s))+'</p>' : ''}

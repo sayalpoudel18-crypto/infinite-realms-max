@@ -1,3 +1,11 @@
+# Infinite Realms Max playtest v0.9.139
+
+- **Blackwood Manor:** natural questions about the locked door, voice, Wynn's fear and the danger; distinct immediate follow-up, original reason for entry, evidence-aware escape explanation.
+- Optional deliberate whistle response costs one turn and 2 energy once, remembered in the journal. Both escape paths preserve their different journal custody and outcomes; prior saves and endings are unchanged.
+- A 53-resolved-turn test proves the new echo and remembered character name outlast the recent transcript. See FIRST-PLAYER-REVIEW-BLACKWOOD-20261229.md.
+
+No account, database, paid service or production change.
+
 # Infinite Realms Max playtest v0.9.138
 
 - **Rank Zero Hunter:** original clearance-tag opening, Dex's personal motive, direct answers about rank, power, proof, test and council. New clue removes stock goal repetition.
