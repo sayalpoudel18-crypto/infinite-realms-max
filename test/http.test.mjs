@@ -10854,3 +10854,31 @@ test('generated genres answer indirect companion advice without granting or reve
     }
   }
 });
+
+
+// First-time players should never need to tap the same generic root action
+// twice to discover what the examiner just put in front of them.
+test('root examination shows a distinct next action after every clue across all six paths',async()=>{
+  for(const world of ['h','h-fire','h-dual','h-wood','h-earth','h-metal']){
+    const campaign=key();let d=(await open(campaign,world)).data;
+    const send=async message=>{const r=await story(campaign,d.revision,message,{world});assert.equal(r.status,200);return d=r.data;};
+    assert.equal(d.director.options[0],'Investigate my spirit roots');
+    const first=await send(d.director.options[0]);
+    assert.equal(first.state.clues.length,1);
+    assert.equal(first.director.options[0],'Inspect the prism');
+    assert.ok(!first.director.options.includes('Investigate my spirit roots'));
+    d=(await open(campaign,world)).data;
+    assert.equal(d.director.options[0],'Inspect the prism');
+    const second=await send(d.director.options[0]);
+    assert.equal(second.state.clues.length,2);
+    assert.notEqual(second.narration,first.narration);
+    assert.equal(second.director.options[0],'Go to Sect Archive');
+    const oldTurn=d.state.turn;
+    await send('Inspect the prism');
+    assert.equal(d.state.turn,oldTurn);
+    assert.match(d.narration,/already examined|already tested/i);
+    await send('Go to Sect Archive');
+    assert.equal(d.director.options[0],'Read folio seven');
+    await send(d.director.options[0]);assert.equal(d.state.clues.length,3);
+  }
+});

@@ -48,7 +48,7 @@ with sync_playwright() as pw,pw.webkit.launch() as browser:
     expect(player.locator('#storage-status')).to_contain_text('Playthrough deleted')
     btn(player,'Play '+title).click()
     btn(player,'Investigate my spirit roots').click()
-    btn(player,'Investigate my spirit roots').click()
+    btn(player,'Inspect the prism').click()
     expect(player.locator('.sub')).to_contain_text('Turn 2')
     replacement=player.evaluate("localStorage.getItem('irm-v1-key-h')")
     assert replacement!=original

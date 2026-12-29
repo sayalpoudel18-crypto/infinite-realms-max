@@ -908,3 +908,6 @@ Prepared for local QA; not a public release. This build includes the v0.9.32 dra
 ## Run locally
 
 Use Node.js 24. Run `npm run build` and `npm test`. Start a local server with `npm start` and test guest play at `http://localhost:3000`. The local server uses SQLite and the free deterministic narrator. Remote storage and physical iPhone behavior need their own verification before a public release.
+
+## v0.9.126 — 2026-12-29
+- First-time Hollow Star players see **Inspect the prism** after the pillar, not another identical **Investigate my spirit roots** button. All six root paths progress into the archive; older typed wording remains compatible, repeated explicit inspection is a review rather than a new clue.
