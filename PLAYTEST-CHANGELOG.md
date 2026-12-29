@@ -1,3 +1,11 @@
+# Infinite Realms Max playtest v0.9.140
+
+- **Long-story recap:** actual saved evidence and choices now survive the rolling transcript in "Recap story", with distinct reached cultivation chapters, recorded outcomes and current objective.
+- Game menu > Story timeline shows saved milestones separately from recent movements. Old evidence is not rewritten; hidden clues and future chapters are not revealed.
+- Real 54-resolved-turn regression, all 25 fresh recap paths and actual Hollow Star Chapter II/III path. See FIRST-PLAYER-REVIEW-RECAP-20261229.md.
+
+No new database, account, paid AI or production change.
+
 # Infinite Realms Max playtest v0.9.139
 
 - **Blackwood Manor:** natural questions about the locked door, voice, Wynn's fear and the danger; distinct immediate follow-up, original reason for entry, evidence-aware escape explanation.

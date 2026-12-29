@@ -1,3 +1,4 @@
+import {storyMilestones,recapNarration} from '../lib/story-recap.js';
 import {resolvePlayerIdentity} from '../lib/player-identity.js';
 import {guardianCaseRecord} from '../lib/guardian-plan.js';
 import {isekaiGateRecord} from '../lib/isekai-guild.js';
@@ -93,7 +94,7 @@ function view(world, session) {
   const revisedScene=revisedPresetScene(story,state);
   const goalProgress=customGoalProgress(story,state);
   const evidenceRecords=story.custom||story.authored ? recordedClues(story,state).map(({number,title})=>({number,title})) : null;
-  return {state: {...state, location: label, ...(hunterRank ? {hunterRank} : {}), ...(root ? {spiritRoot:root,cultivation:cultivationProfile(story,state)} : {})}, revision, turns, director: {options, navigation, playerGuide:playerGuide(story,state,{options,navigation}), relationships:relationshipPanel(story,state), peopleHere:peopleHere(story,state), recommendedNext: options[0], ...(evidenceRecords ? {evidenceRecords} : {}), ...(revisedScene ? {storyUpdate:revisedScene.message} : {}), ...(goalProgress ? {goalProgress} : {}), ...(sideQuest ? {sideQuest} : {}), ...(lanternLesson ? {lanternLesson} : {}), ...(jaeBooks ? {jaeBooks} : {}), ...(supplies ? {supplies} : {}), ...(countdown ? {countdown} : {}), ...(courtStatus ? {courtStatus} : {}), ...(romanceRecord ? {romanceRecord} : {}), ...(gateRecord ? {gateRecord} : {}), ...(hunterCase ? {hunterCase} : {}), ...(guardianCase ? {guardianCase} : {}), ...(bargainRecord ? (story.id==='p14'?{blackwoodRecord:bargainRecord}:{horrorRecord:bargainRecord}) : {}), ...(towerSearch ? {towerSearch} : {}), ...(storyTiming ? {storyTiming} : {})}};
+  return {state: {...state, location: label, ...(hunterRank ? {hunterRank} : {}), ...(root ? {spiritRoot:root,cultivation:cultivationProfile(story,state)} : {})}, revision, turns, director: {options, navigation, storyMilestones:storyMilestones(story,state), playerGuide:playerGuide(story,state,{options,navigation}), relationships:relationshipPanel(story,state), peopleHere:peopleHere(story,state), recommendedNext: options[0], ...(evidenceRecords ? {evidenceRecords} : {}), ...(revisedScene ? {storyUpdate:revisedScene.message} : {}), ...(goalProgress ? {goalProgress} : {}), ...(sideQuest ? {sideQuest} : {}), ...(lanternLesson ? {lanternLesson} : {}), ...(jaeBooks ? {jaeBooks} : {}), ...(supplies ? {supplies} : {}), ...(countdown ? {countdown} : {}), ...(courtStatus ? {courtStatus} : {}), ...(romanceRecord ? {romanceRecord} : {}), ...(gateRecord ? {gateRecord} : {}), ...(hunterCase ? {hunterCase} : {}), ...(guardianCase ? {guardianCase} : {}), ...(bargainRecord ? (story.id==='p14'?{blackwoodRecord:bargainRecord}:{horrorRecord:bargainRecord}) : {}), ...(towerSearch ? {towerSearch} : {}), ...(storyTiming ? {storyTiming} : {})}};
 
 }
 
@@ -168,7 +169,7 @@ async function campaign(res, body, store, encryption) {
   const intent = interpret(message);
   const story = session.state.storyModel === 'authored-v1' ? authored[world.id] : world;
   syncBargainJournal(story,session.state);
-  const recap = /^(?:recap(?: (?:the|my) story)?|summarize (?:my|the) (?:story|adventure)|what (?:has happened|happened) so far)[.!? ]*$/.test(intent.text);
+  const recap = /^(?:recap(?: (?:(?:the|my|our) )?(?:story|adventure))?|summari[sz]e (?:(?:my|the|our) )?(?:story|adventure)|what (?:has happened|happened) so far|what have (?:i|we) done so far|catch me up)[.!? ]*$/.test(intent.text);
   const memoryReply = intent.incompleteQuote
     ? {narration: 'That quote looks unfinished. Close it or remove the quote mark, then send it again. No action taken.', resolved: false}
     : intent.plan
@@ -176,9 +177,7 @@ async function campaign(res, body, store, encryption) {
         ? 'No action taken. Send “Rest” to rest first, then send your next action separately.'
         : 'No action taken. Nothing is queued. Send the action on its own when you’re ready.', resolved: false}
       : recap ? null : resolvePlayerIdentity(story,session.state,intent) || resolvePlayerGuide(story,session.state,intent) || rememberOrRecall(story, session.state, intent,session.turns);
-  const result = memoryReply || (recap ? null : (resolvePeopleHere(story,session.state,intent) || resolveRelationshipQuery(story,session.state,intent) || resolveResourceQuery(story,session.state,intent) || resolveSectSupplies(story,session.state,intent) || resolveSecondSignal(story,session.state,intent) || resolveJaeBooks(story,session.state,intent,session.turns) || resolveLanternLesson(story,session.state,intent,session.turns) || rootComparisonAdvice(story,session.state,intent) || resolveRootLead(story,session.state,intent) || resolveCultivation(story,session.state,intent,session.turns) || (!story.custom&&!story.authored?resolveInventory(session.state,intent):null))) || (recap ? {narration: session.state.memory.length
-      ? '**Story so far**\n\n' + session.state.memory.slice(-6).map(m => '• Turn ' + m.turn + ': ' + m.text).join('\n')
-      : 'Your story has just started. ' + world.premise,
+  const result = memoryReply || (recap ? null : (resolvePeopleHere(story,session.state,intent) || resolveRelationshipQuery(story,session.state,intent) || resolveResourceQuery(story,session.state,intent) || resolveSectSupplies(story,session.state,intent) || resolveSecondSignal(story,session.state,intent) || resolveJaeBooks(story,session.state,intent,session.turns) || resolveLanternLesson(story,session.state,intent,session.turns) || rootComparisonAdvice(story,session.state,intent) || resolveRootLead(story,session.state,intent) || resolveCultivation(story,session.state,intent,session.turns) || (!story.custom&&!story.authored?resolveInventory(session.state,intent):null))) || (recap ? {narration: recapNarration(story,session.state,(story.custom||story.authored?adventureOptions(story,session.state):suggestions(story,session.state))[0]),
     resolved: false} : story.custom || story.authored
     ? intent.type === 'restart'
       ? {narration: 'You can start separately without erasing this story. Use **Start a separate run** below.', resolved: false, launch: 'restart'}
@@ -227,7 +226,7 @@ export function createHandler({store, key} = {}) {
     const vaultKey = key ?? process.env.IR_VAULT_KEY ?? process.env.IR_GM_KEY;
     if (route === 'home' || route === 'health') {
       if (req.method !== 'GET') return json(res, 405, {error: 'Method not allowed'});
-      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.139', ai: narrationMode,
+      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.140', ai: narrationMode,
         storageConfigured: Boolean(store || (redisUrl?.startsWith('https://') && redisToken && validKey(vaultKey?.toLowerCase())))});
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'");

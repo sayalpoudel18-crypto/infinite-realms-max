@@ -1807,6 +1807,7 @@ ${esc(text)}</textarea>`;
         Object.entries(facts).map(([key,value])=>'<li>'+esc(key)+': '+esc(value)+'</li>').join('')+'</ul>').join('') ||
       (director.playerGuide?.actor?'<p>Try “Tell '+esc(director.playerGuide.actor)+' my name is Arin” or “Ask '+esc(director.playerGuide.actor)+' what my name is”.</p>':'<p>No character facts recorded yet. Find a character before sharing a detail.</p>')}
     </details><details class="panel" data-panel="timeline"${game.panels?.timeline ? ' open' : ''}><summary>Story timeline</summary>
+      ${director.storyMilestones ? '<h3>Saved milestones</h3><p class="muted">Findings and decisions retained beyond recent chat. This is not a complete transcript.</p>'+director.storyMilestones.sections.map(section=>'<h4>'+esc(section.title)+' · '+esc(section.status)+'</h4><ul class="journal">'+section.lines.map(line=>'<li>'+fmt(line)+'</li>').join('')+'</ul>').join('')+(director.storyMilestones.objective?'<p><b>Current objective:</b> '+esc(director.storyMilestones.objective)+'</p>':'') : ''}
       <p class="muted">Recent events that changed your story.</p>${s.memory.length ? '<ol class="journal">' + [...s.memory].reverse().slice(0,12).map(m => '<li><b>Turn ' + esc(m.turn) + '</b> · ' + fmt(m.text) + '</li>').join('') + '</ol>' : '<p>Your story has just started.</p>'}
     </details>${share ? `<details class="panel" data-panel="share"${game.panels?.share ? ' open' : ''}><summary>Share this adventure</summary>
       <p class="muted">Anyone can open this adventure. Your notes and save are not shared.</p>
