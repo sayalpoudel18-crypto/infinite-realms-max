@@ -1,3 +1,9 @@
+## 0.9.161 — Custom Mystery case details and receipt note
+
+- Natural case, victim, evidence, equipment, camera, companion and witness questions now reflect actual findings. No invented murder, phone or signature.
+- One optional handwritten receipt detail note costs 1 energy and one turn, creates an actual item, records the exact original clue, and never substitutes for the purchase file or automatically discloses evidence. Both original witness arrangements and endings remain available.
+- Added focused HTTP, 52 movement-turn memory, browser and older-save regressions. See FIRST-PLAYER-REVIEW-MYSTERY-RECEIPT-20261230.md.
+
 ## 0.9.160 — Preserve over-limit story drafts
 
 - Actual mobile text insertion in both browsers previously silently lost the last 258 characters of a 2,758-character draft. Now the full draft remains visible and saved in the tab, with a live count and explicit 2,500-character send limit.
