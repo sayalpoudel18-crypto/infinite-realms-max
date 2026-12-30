@@ -520,7 +520,7 @@ function downloadStory(game) {
     ...(director.gateRecord ? ['Summoning gate: '+director.gateRecord.gate,'Missing heroes: '+director.gateRecord.heroes,'Return home: '+director.gateRecord.home] : []),
     ...(actionTraining(s) ? ['Training record: '+actionTraining(s)] : []),
     ...(director.hunterCase ? ['Duel: '+director.hunterCase.duel,'Council: '+director.hunterCase.council,'Tower progress: '+director.hunterCase.tower,'Score copy: '+director.hunterCase.copy] : []),
-    ...(director.courtStatus ? ['Court case: '+director.courtStatus.hearing, 'Odile: '+director.courtStatus.witness] : []),
+    ...(director.courtStatus ? ['Court case: '+director.courtStatus.hearing, 'Odile: '+director.courtStatus.witness,...(director.courtStatus.copy?[director.courtStatus.copy]:[])] : []),
     ...(courtWitness(s) ? ['Court witness: '+courtWitness(s)] : []),
     ...(shopStock(s) ? ['Shop stock: '+shopStock(s)] : []),
     ...(s.shopTasting ? ['Tasting round: '+s.shopTasting.summary] : []),
@@ -1800,7 +1800,7 @@ ${esc(text)}</textarea>`;
       ${director.gateRecord ? '<h3>Summoning gate</h3><p>'+esc(director.gateRecord.gate)+'</p><p>'+esc(director.gateRecord.heroes)+'</p><p>'+esc(director.gateRecord.home)+'</p><p class="muted">Ask “Can I go home?” or “Did the heroes return home?”</p>' : ''}
       ${actionTraining(s) ? '<h3>Training record</h3><p>'+esc(actionTraining(s))+'</p>' : ''}
       ${director.hunterCase ? '<h3>Hunter case record</h3><p>'+esc(director.hunterCase.duel)+'</p><p>'+esc(director.hunterCase.council)+'</p><p>'+esc(director.hunterCase.tower)+'</p><p>'+esc(director.hunterCase.copy)+'</p><p class="muted">Ask “Did I fight the duel?” or “Can I climb the tower?”</p>' : ''}
-      ${director.courtStatus ? '<h3>Court case record</h3><p>'+esc(director.courtStatus.hearing)+'</p><p>'+esc(director.courtStatus.witness)+'</p><p class="muted">Ask “Did Odile testify?” or “Has the hearing started?” to review this record without spending time.</p>' : ''}
+      ${director.courtStatus ? '<h3>Court case record</h3><p>'+esc(director.courtStatus.hearing)+'</p><p>'+esc(director.courtStatus.witness)+'</p>'+(director.courtStatus.copy?'<p>'+esc(director.courtStatus.copy)+'</p>':'')+'<p class="muted">Ask “Did Odile testify?” or “Has the hearing started?” to review this record without spending time.</p>' : ''}
       ${courtWitness(s) ? '<h3>Court witness</h3><p>'+esc(courtWitness(s))+'</p>' : ''}
       ${shopStock(s) ? '<h3>Shop stock</h3><p>'+esc(shopStock(s))+'</p>' : ''}
       ${s.shopTasting ? '<h3>Tasting round</h3><p>'+esc(s.shopTasting.summary)+'</p>' : ''}

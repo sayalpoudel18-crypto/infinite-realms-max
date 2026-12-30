@@ -1,3 +1,6 @@
+## 0.9.152 — Villainess contract copies
+- Copy the carried engagement contract at the study after seal examination: 2 in-game gold, one turn, exact known seal/ink marks only. Keep it private or deliberately deposit under seal at the open court for a receipt. No new clue, name disclosure, signature or verdict. Both routes and Odile choice remain; copy state visible in court journal/recap and ending. Basic engagement/title questions answer honestly.
+
 ## 0.9.151 — Afterfall ration choices
 - Eat one actual Ration Pack at the shelter to recover up to 35 energy and prepare once for gate retrieval. The 15-point dice bonus is consumed on success or failure. No hunger countdown, invented HP treatment, clue, or automatic choice. Food used personally cannot also be shared. Honest safety replies use known evidence. Saved meal and retrieval records survive reload and both endings.
 
