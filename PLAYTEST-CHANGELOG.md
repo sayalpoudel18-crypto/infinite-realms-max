@@ -1,3 +1,6 @@
+## 0.9.150 — Earned Fantasy Lantern Spark
+- Custom Fantasy magic questions now explain an optional supervised lamp exercise. Actual bounded dice practice costs 3 energy, can fail, unlocks Lantern Spark and a real glass lantern on success. Casting costs 2 energy and lights the carried item; neither action gives unauthorised clues or determines the ending. Saved skill, attempts and light appear in recap and ending, distinct from the witness decision.
+
 ## 0.9.149 — Custom creator keepsakes
 - Optional actual starting keepsake and creator-written inscription/contents. Inspect or open it once to record the details in milestones; questions and repeated inspections do not advance. No fabricated evidence or powers. Older opening objects receive a truthful contextual response instead of a stock menu. Optional blank fields preserve existing game IDs; shared setup and encrypted backups preserve actual item data.
 
