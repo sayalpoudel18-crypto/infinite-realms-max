@@ -1,3 +1,6 @@
+## 0.9.151 — Afterfall ration choices
+- Eat one actual Ration Pack at the shelter to recover up to 35 energy and prepare once for gate retrieval. The 15-point dice bonus is consumed on success or failure. No hunger countdown, invented HP treatment, clue, or automatic choice. Food used personally cannot also be shared. Honest safety replies use known evidence. Saved meal and retrieval records survive reload and both endings.
+
 ## 0.9.150 — Earned Fantasy Lantern Spark
 - Custom Fantasy magic questions now explain an optional supervised lamp exercise. Actual bounded dice practice costs 3 energy, can fail, unlocks Lantern Spark and a real glass lantern on success. Casting costs 2 energy and lights the carried item; neither action gives unauthorised clues or determines the ending. Saved skill, attempts and light appear in recap and ending, distinct from the witness decision.
 
