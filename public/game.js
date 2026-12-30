@@ -33,7 +33,7 @@ function clearSharedSetup() {
 function sharedSetupPanel() {
   if(sharedError)return `<section class="panel discovery"><h2>Shared adventure</h2><p role="alert">${esc(sharedError)}</p><button class="btn" id="dismiss-shared">Dismiss link</button></section>`;
   if(!sharedSetup)return '';
-  const labels={genre:'Genre',setting:'Setting',hero:'Hero',companion:'Companion',goal:'Personal aim',opening:'Opening scene',supplies:'Starting resources'};
+  const labels={genre:'Genre',setting:'Setting',hero:'Hero',companion:'Companion',goal:'Personal aim',opening:'Opening scene',supplies:'Starting resources',keepsake:'Starting keepsake',keepsakeNote:'Keepsake details'};
   return `<section class="panel discovery" aria-labelledby="shared-title" id="shared-setup"><h2 id="shared-title">${esc(sharedSetup.title||sharedSetup.setting)}</h2>
     <p>A shared adventure setup. Review it before starting. Your existing games and unfinished creator draft stay unchanged.</p>
     <dl>${Object.entries(labels).filter(([k])=>sharedSetup[k]).map(([k,label])=>'<dt>'+label+'</dt><dd>'+esc(k==='supplies'?supplyDescription(sharedSetup[k]):sharedSetup[k])+'</dd>').join('')}</dl>
@@ -66,7 +66,7 @@ let browse = false;
 let savedOnly = false;
 let creatorOpen = false;
 const creatorDraftKey = 'irm-v1-creator-draft';
-const creatorFields = {genre:40,title:60,setting:60,hero:30,companion:30,goal:120,opening:400,supplies:20};
+const creatorFields = {genre:40,title:60,setting:60,hero:30,companion:30,goal:120,opening:400,supplies:20,keepsake:40,keepsakeNote:240};
 let creatorDraft = {};
 try {
   const saved = JSON.parse(sessionStorage.getItem(creatorDraftKey));
@@ -817,7 +817,9 @@ function home() {
     <label>Hero <input name="hero" maxlength="30" required></label>
     <label>Companion (optional) <input name="companion" maxlength="30"></label>
     <label>Goal (optional) <input name="goal" maxlength="120" aria-describedby="personal-goal-help"></label><p class="muted" id="personal-goal-help">What does your character hope to achieve beyond this chapter?</p>
-    <label>Opening scene (optional) <textarea name="opening" maxlength="400" rows="3" aria-describedby="creator-opening-help" placeholder="Rain falls on the shattered palace. A stranger leaves a sealed letter at my feet."></textarea></label><p class="muted" id="creator-opening-help">Write up to 400 characters to set the scene. Your text opens the story; the genre still controls the playable chapter, rules and evidence.</p>
+    <label>Opening scene (optional) <textarea name="opening" maxlength="400" rows="3" aria-describedby="creator-opening-help" placeholder="Rain falls on the shattered palace. A stranger leaves a sealed letter at my feet."></textarea></label><p class="muted" id="creator-opening-help">Write up to 400 characters to set the scene. Your text opens the story; it does not create inventory items, powers or evidence automatically.</p>
+    <label>Starting keepsake (optional) <input name="keepsake" maxlength="40" placeholder="Sealed envelope" aria-describedby="keepsake-help"></label><p class="muted" id="keepsake-help">An actual item in your inventory. Inspect or open it once to record its details. It does not grant special powers or solve the mystery.</p>
+    <label>What is inside or inscribed? (optional) <textarea name="keepsakeNote" maxlength="240" rows="2" placeholder="Return to the garden at dusk."></textarea></label><p class="muted">Creator-written details, included only if you share the setup.</p>
     <label>Starting resources <select name="supplies" aria-describedby="creator-supplies-preview creator-supplies-help">${Object.keys(CUSTOM_SUPPLIES).map(mode=>'<option value="'+mode+'">'+esc(CUSTOM_SUPPLIES[mode].label)+'</option>').join('')}</select></label><p id="creator-supplies-preview" role="status">${esc(supplyDescription())}</p><p class="muted" id="creator-supplies-help">This rule changes actual HP, energy, their limits and in-game gold. Rest respects those limits. The genre’s story and dice odds stay the same.</p>
     <button class="btn pri" type="submit" ${catalog ? '' : 'disabled'}>Create adventure</button>
     <p id="create-status" role="status"></p><div id="create-choices"></div>
@@ -1837,7 +1839,7 @@ ${esc(text)}</textarea>`;
     </details>${share ? `<details class="panel" data-panel="share"${game.panels?.share ? ' open' : ''}><summary>Share this adventure</summary>
       <p class="muted">Anyone can open this adventure. Your notes and save are not shared.</p>
       <label for="guest-link">Guest link</label><input id="guest-link" type="url" readonly value="${esc(share)}"><button type="button" id="copy-guest-link" class="btn">Copy link</button><span id="copy-status" role="status"></span></details>` : customShare ? `<details class="panel" data-panel="share"${game.panels?.share ? ' open' : ''}><summary>Share this adventure</summary>
-      <p class="muted">Your adventure is private by default. Create a link only if you want anyone with it to read the setup: title, genre, setting, hero, companion, personal aim, opening scene and starting resource rule. Your saves, choices, notes and messages are never included.</p>
+      <p class="muted">Your adventure is private by default. Create a link only if you want anyone with it to read the setup: title, genre, setting, hero, companion, personal aim, opening scene, starting resource rule and any starting keepsake and its details. Your saves, choices, notes and messages are never included.</p>
       <button class="btn" id="generate-custom-link" type="button">Create share link</button>
       <div id="custom-link-box" hidden><label for="guest-link">Guest link</label><input id="guest-link" type="url" readonly><button type="button" id="copy-guest-link" class="btn">Copy link</button></div><span id="copy-status" role="status"></span></details>` : ''}
     <details class="panel" data-panel="notes"${game.panels?.notes ? ' open' : ''}><summary>Private notes</summary>

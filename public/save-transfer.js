@@ -34,6 +34,12 @@ function canonical(payload) {
       if (typeof custom.opening !== 'string' || custom.opening.length > 400) throw Error('The custom adventure details are invalid.');
       data.custom.opening = custom.opening;
     }
+    for(const [field,max] of Object.entries({keepsake:40,keepsakeNote:240})){
+      if(custom[field]!==undefined){
+        if(typeof custom[field]!=='string'||custom[field].length>max)throw Error('The custom adventure details are invalid.');
+        data.custom[field]=custom[field];
+      }
+    }
     if(custom.supplies!==undefined){
       if(typeof custom.supplies!=='string'||!Object.hasOwn(CUSTOM_SUPPLIES,custom.supplies))throw Error('The custom adventure details are invalid.');
       data.custom.supplies=custom.supplies;

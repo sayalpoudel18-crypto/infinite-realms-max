@@ -16,7 +16,7 @@ export function supplyDescription(mode='standard') {
 const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001F\u007F*{}<>`\\[\]|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 export function sanitizeCustom(input) {
   if (!isObj(input)) throw invalid('Custom adventure details are missing.');
-  if (['genre', 'setting', 'hero', 'companion', 'goal', 'title', 'opening', 'supplies'].some(k => input[k] !== undefined && typeof input[k] !== 'string')) throw invalid('Adventure details must be text.');
+  if (['genre', 'setting', 'hero', 'companion', 'goal', 'title', 'opening', 'supplies', 'keepsake', 'keepsakeNote'].some(k => input[k] !== undefined && typeof input[k] !== 'string')) throw invalid('Adventure details must be text.');
   const genre = CUSTOM_GENRES.find(g => g === input.genre);
   if (!genre) throw invalid(`Pick a genre: ${CUSTOM_GENRES.join(', ')}.`);
   const setting = clean(input.setting, 60), hero = clean(input.hero, 30);
@@ -25,7 +25,9 @@ export function sanitizeCustom(input) {
   const supplies=input.supplies||'standard';
   if(!Object.hasOwn(CUSTOM_SUPPLIES,supplies))throw invalid('Choose a valid starting resource rule.');
   const title = clean(input.title, 60), opening = clean(input.opening, 400);
-  return { genre, setting, hero, companion: clean(input.companion, 30), goal: clean(input.goal, 120), ...(title && title !== setting ? {title} : {}), ...(opening ? {opening} : {}), ...(supplies!=='standard'?{supplies}:{}) };
+  const keepsake=clean(input.keepsake,40), keepsakeNote=clean(input.keepsakeNote,240);
+  if(keepsakeNote&&!keepsake)throw invalid('Name your starting keepsake before describing it.');
+  return { genre, setting, hero, companion: clean(input.companion, 30), goal: clean(input.goal, 120), ...(title && title !== setting ? {title} : {}), ...(opening ? {opening} : {}), ...(supplies!=='standard'?{supplies}:{}), ...(keepsake?{keepsake,...(keepsakeNote?{keepsakeNote}:{})}:{}) };
 }
 
 // A share link contains only the canonical setup, never a campaign identity or state.
@@ -38,7 +40,7 @@ export function readCustomShare(fragment) {
   if (fragment.length > 12000) throw invalid('This adventure link is too long.');
   try {
     const raw = JSON.parse(decodeURIComponent(fragment.slice(prefix.length)));
-    if (!isObj(raw) || Object.keys(raw).some(k=>!['genre','setting','hero','title','companion','goal','opening','supplies'].includes(k)))
+    if (!isObj(raw) || Object.keys(raw).some(k=>!['genre','setting','hero','title','companion','goal','opening','supplies','keepsake','keepsakeNote'].includes(k)))
       throw Error();
     return sanitizeCustom(raw);
   } catch { throw invalid('This adventure link is invalid or incomplete. Ask for a new link.'); }

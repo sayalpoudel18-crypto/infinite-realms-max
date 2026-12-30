@@ -1,3 +1,6 @@
+## 0.9.149 — Custom creator keepsakes
+- Optional actual starting keepsake and creator-written inscription/contents. Inspect or open it once to record the details in milestones; questions and repeated inspections do not advance. No fabricated evidence or powers. Older opening objects receive a truthful contextual response instead of a stock menu. Optional blank fields preserve existing game IDs; shared setup and encrypted backups preserve actual item data.
+
 ## 0.9.148 — Honest library and recently opened games
 - All adventures returns to the complete library, not the six featured cards. Built-in presets are no longer mislabeled as Custom (including older separate saves). Your Games defaults to confirmed recent openings on this device, pinned games first; old unrecorded games remain visible. No global play counts or fictional activity.
 
