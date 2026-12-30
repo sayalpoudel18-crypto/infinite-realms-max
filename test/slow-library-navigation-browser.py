@@ -38,7 +38,7 @@ with sync_playwright() as pw, pw.webkit.launch() as browser:
     with page.expect_response(lambda r:r.url.endswith('/api/adventures')):
         pending[0].fulfill(response=pending[0].fetch())
     expect(page.get_by_role('heading',name='Custom adventure',exact=True)).to_be_visible()
-    expect(page.locator('#create-adventure select')).to_be_focused()
+    expect(page.locator('#create-adventure select[name=genre]')).to_be_focused()
     ctx.close()
     ctx = browser.new_context(**pw.devices['iPhone 13'])
     page = ctx.new_page()

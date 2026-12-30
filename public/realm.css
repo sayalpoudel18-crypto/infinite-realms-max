@@ -206,3 +206,11 @@ body{background:#10100f;color:var(--t);font-family:var(--serif)}
   .card .card-copy{gap:6px}
   .card .play{font-size:13px}
 }
+
+/* Static feedback is visible even before any game JavaScript is downloaded. */
+.startup{max-width:520px;margin:clamp(18px,5vw,48px) auto;padding:20px 18px;text-align:center;border:1px solid var(--l);border-radius:14px;background:var(--p);color:var(--t)}
+.startup[hidden],.startup [hidden]{display:none}
+.startup h1{font:small-caps clamp(22px,5vw,30px) var(--serif);color:var(--gold);margin:0 0 12px}
+.startup p{line-height:1.5;margin:8px 0}
+.startup .btn{margin-top:8px}
+@media(max-width:620px){.startup{margin:18px 14px;padding:16px 12px}}

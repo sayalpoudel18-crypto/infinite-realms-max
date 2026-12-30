@@ -44,8 +44,8 @@ test('home, health and actual served browser modules', async () => {
   const page = await fetch(base + '/');
   assert.equal(page.status, 200);
   const html = await page.text();
-  assert.match(html, /<script src="\/game.js" type="module">/);
-  for (const path of ['/game.js', '/worlds.js', '/inventory.js']) assert.equal((await fetch(base + path)).status, 200);
+  assert.match(html, /<script src="\/startup.js" type="module">/);
+  for (const path of ['/startup.js', '/game.js', '/worlds.js', '/inventory.js']) assert.equal((await fetch(base + path)).status, 200);
   const health = await fetch(base + '/api/health');
   assert.equal(health.status, 200);
   const status = await health.json();

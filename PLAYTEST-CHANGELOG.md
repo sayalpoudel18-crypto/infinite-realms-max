@@ -1,3 +1,6 @@
+## 0.9.155 — Reliable first load
+- Shows a loading message before the game code arrives, and keeps header controls disabled until their handlers are ready. A delayed or failed game module gives honest guidance and a reload button without clearing existing saves, drafts or guest links. Works on conventional and browser-only builds.
+
 ## 0.9.154 — Focused library navigation
 - Searching or opening Your Games now closes creator, root picker and backup forms without discarding the creator draft. Each tool opens alone; the browse footer no longer opens the creator unexpectedly. Compact phone layout keeps cards and search controls closer to the first screen, without shrinking 44px controls.
 
