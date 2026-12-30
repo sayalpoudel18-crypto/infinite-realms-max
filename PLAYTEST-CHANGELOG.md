@@ -1,3 +1,6 @@
+## 0.9.153 — Neon Detective Pocket Recorder
+- Record actual earned observations as a private case memo on the carried Pocket Recorder. One turn per recording session, one real inventory entry; update only after new evidence. Playback and recap preserve the exact recorded words. No copied video, fabricated fingerprints, new evidence or automatic disclosure. Existing camera-signature/badge decisions and both endings still work.
+
 ## 0.9.152 — Villainess contract copies
 - Copy the carried engagement contract at the study after seal examination: 2 in-game gold, one turn, exact known seal/ink marks only. Keep it private or deliberately deposit under seal at the open court for a receipt. No new clue, name disclosure, signature or verdict. Both routes and Odile choice remain; copy state visible in court journal/recap and ending. Basic engagement/title questions answer honestly.
 
