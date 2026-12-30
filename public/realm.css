@@ -180,3 +180,29 @@ body{background:#10100f;color:var(--t);font-family:var(--serif)}
 #shared-setup dt{color:var(--m);font-size:13px}
 #shared-setup dd{margin:0;min-width:0}
 #shared-setup .btn{margin:4px 4px 4px 0;white-space:normal}
+
+/* Keep actual stories within reach on small phones. Preserve 44px targets and
+   complete card descriptions; use the same full controls instead of hiding them. */
+@media(max-width:620px){
+  .shell{padding-top:8px}
+  .hero{padding:10px 0 8px}
+  .hero h1{font-size:29px;margin:.18em 0}
+  .hero p{font-size:14px;line-height:1.4;margin:.5em auto .75em}
+  .discover-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-items:stretch}
+  .discover-actions .btn{min-height:44px;padding:6px 5px;font-size:13px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+  .discover-actions #show-creator{grid-column:1/-1}
+  .section-title{margin:12px 0 9px}
+  .discover-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:14px}
+  .discover-tools label{min-width:0}
+  .discover-tools label:first-child{grid-column:1/-1}
+  .discover-tools select{width:100%;min-width:0}
+  .discover-tools #clear-filters{grid-column:1/-1}
+}
+@media(max-width:420px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .card{display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr);align-items:stretch}
+  .card .cover{height:100%;aspect-ratio:auto;min-height:155px}
+  .card .card-controls{top:6px;left:6px;right:auto;flex-direction:column}
+  .card .card-copy{gap:6px}
+  .card .play{font-size:13px}
+}

@@ -1,3 +1,6 @@
+## 0.9.154 — Focused library navigation
+- Searching or opening Your Games now closes creator, root picker and backup forms without discarding the creator draft. Each tool opens alone; the browse footer no longer opens the creator unexpectedly. Compact phone layout keeps cards and search controls closer to the first screen, without shrinking 44px controls.
+
 ## 0.9.153 — Neon Detective Pocket Recorder
 - Record actual earned observations as a private case memo on the carried Pocket Recorder. One turn per recording session, one real inventory entry; update only after new evidence. Playback and recap preserve the exact recorded words. No copied video, fabricated fingerprints, new evidence or automatic disclosure. Existing camera-signature/badge decisions and both endings still work.
 

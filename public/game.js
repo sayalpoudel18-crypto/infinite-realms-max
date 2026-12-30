@@ -86,6 +86,12 @@ function creatorValues(form) {
 }
 let restoreOpen = false;
 let rootsOpen = false;
+// Only one library task panel can be open. Creator drafts live separately.
+function setLibraryPanel(panel = '') {
+  rootsOpen = panel === 'roots';
+  restoreOpen = panel === 'restore';
+  creatorOpen = panel === 'creator';
+}
 const rootVariants = rootPathCatalog.map(({id,title,icon,premise})=>({...worlds[0],id,title,icon,premise}));
 const rootPicker = [...rootPathCatalog.map(path=>({id:path.id,label:path.elements.join(' and ')+' · '+path.grade+' Grade',detail:path.detail})),
   {id:'h',label:'Mystery root',detail:'Discover your root and its potential through the examination. Its identity stays hidden until you find evidence.'},
@@ -837,7 +843,7 @@ function home() {
       <button type="button" class="btn" id="clear-filters">Clear filters</button>
     </div><p id="library-results" class="library-results" role="status"></p>` : ''}
     <h2 class="section-title">${heading}</h2><div class="grid" id="world-list"></div>
-    <div class="browse-footer"><button class="btn" id="browse" aria-expanded="${browse}">${browse ? 'Show original worlds' : 'Browse and create adventures'}</button></div></div>`;
+    <div class="browse-footer"><button class="btn" id="browse" aria-expanded="${browse}">${browse ? 'Show original worlds' : 'Browse all adventures'}</button></div></div>`;
   if ($('start-shared')) $('start-shared').onclick=event=>startShared(event.currentTarget);
   if ($('dismiss-shared')) $('dismiss-shared').onclick=()=>{clearSharedSetup();home();$('library-heading').focus();};
   if ($('guest-preset-retry')) $('guest-preset-retry').onclick = openGuestPreset;
@@ -939,14 +945,15 @@ function home() {
     };
   }
   $('show-roots').onclick = () => {
-    rootsOpen = !rootsOpen;
+    ++catalogNav;
+    setLibraryPanel(rootsOpen ? '' : 'roots');
     home();
     ($('root-options')?.querySelector('button') ?? $('show-roots')).focus();
   };
   for (const button of document.querySelectorAll('[data-root]')) button.onclick = () => play(button.dataset.root,button.dataset.resume==='true');
   $('show-restore').onclick = () => {
-    restoreOpen = !restoreOpen;
-    if (restoreOpen) creatorOpen = false;
+    ++catalogNav;
+    setLibraryPanel(restoreOpen ? '' : 'restore');
     home();
     if (restoreOpen) $('restore-campaign').querySelector('input').focus();
     else $('show-restore').focus();
@@ -1011,21 +1018,20 @@ function home() {
     focus()?.focus();
   }
   $('open-library').onclick = event => navigateLibrary(event, true,
-    () => { savedOnly = false; browse = true; creatorOpen = false; }, () => $('filter'));
+    () => { savedOnly = false; browse = true; setLibraryPanel(); }, () => $('filter'));
   $('saved-view').onclick = event => {
     const next = !savedOnly;
-    return navigateLibrary(event, true, () => { savedOnly = next; if (!next) browse = true; }, () => $('saved-view'));
+    return navigateLibrary(event, true, () => { savedOnly = next; if (!next) browse = true; setLibraryPanel(); }, () => $('saved-view'));
   };
   $('show-creator').onclick = event => {
     const next = !creatorOpen;
     return navigateLibrary(event, next, () => {
-      creatorOpen = next;
-      if (next) restoreOpen = false;
+      setLibraryPanel(next ? 'creator' : '');
     }, () => next ? $('create-adventure')?.querySelector('select') : $('show-creator'));
   };
   $('browse').onclick = event => {
     const next = !browse;
-    return navigateLibrary(event, next, () => { browse = next; savedOnly = false; creatorOpen = next; }, () => $('browse'));
+    return navigateLibrary(event, next, () => { browse = next; savedOnly = false; setLibraryPanel(); }, () => $('browse'));
   };
   const creatorForm=$('create-adventure');
   if (creatorForm) {
@@ -2453,6 +2459,8 @@ async function send(game, quickMessage) {
 }
 
 function goToWorlds() {
+  ++catalogNav;
+  if (!current) setLibraryPanel();
   clearSharedSetup();
   const previousId=current?.w.id;
   // The error view gives the player a chance to copy the old draft. Opening
