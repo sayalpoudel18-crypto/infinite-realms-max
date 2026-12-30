@@ -1,3 +1,9 @@
+## 0.9.159 — Supernatural village warning and summoner questions
+
+- Natural spirit, summoner, power, sensing, protection and ward queries follow earned facts rather than recycling the menu.
+- Optional factual village warning after inspecting the shrine costs 1 energy and one turn, and is remembered at either ending. No unsupported safety guarantee, new clue, binding, or duplicate payment. Ward/talisman maps to the original spare charm choice.
+- Added focused tests, both original preparations and endings, 52-turn memory, browser and older-save migration. See FIRST-PLAYER-REVIEW-SUPERNATURAL-WARNING-20261230.md.
+
 ## 0.9.158 — Custom Slice of Life market work
 
 - Natural work, income, housing, food, clock and personal goal queries no longer recycle the opening/menu.
