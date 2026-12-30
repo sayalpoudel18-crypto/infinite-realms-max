@@ -1,3 +1,9 @@
+## 0.9.157 — Orion ship systems and natural questions
+
+- Fresh guest ignored seven natural equipment, life support, tablet, communication, repair and supply questions. Grounded exact answers and optional initial/post-pull bridge diagnostics now work.
+- Each report records a local reading for 1 energy and one turn, with no invented oxygen number or automatic course selection. Reports persist, appear in recaps and remain available after either ending.
+- Added targeted HTTP and browser regressions including typos, 52 moves, preserved clues and repeat guards. See FIRST-PLAYER-REVIEW-ORION-SYSTEMS-20261230.md.
+
 ## 0.9.156 — Tower cull rescue
 - The carried Interface Wristband provides real status and optional two-energy calibration before the cull. Help Kade guide two recruits after the cull starts: a real single dice check, 5 energy, success grants XP and trust; failure costs HP and does not invent deaths. Calibration adds 15 percentage points. Saved results survive recap and both existing endings, without revealing the attempt log or locating Kade’s sister.
 
