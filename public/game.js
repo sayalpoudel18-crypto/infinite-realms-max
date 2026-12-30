@@ -282,6 +282,24 @@ const deck = name => {
     return Array.isArray(list) ? list.filter(id => typeof id === 'string').slice(0, 64) : [];
   } catch { return []; }
 };
+// Recent means successfully opened on this device, not a fabricated global
+// play count or a guess from the order of the built-in registry.
+const recentKey = 'irm-recent';
+async function rememberRecent(game) {
+  try {
+    const record = () => {
+      if (current !== game || readDevice(keyName(game.w.id)) !== game.key || !game.data) return;
+      localStorage.setItem(recentKey, JSON.stringify([game.w.id, ...deck('recent').filter(id=>id!==game.w.id)].slice(0,64)));
+    };
+    if (navigator.locks) await navigator.locks.request(recentKey, record);
+    else record();
+  } catch { /* Sorting preferences must not block an otherwise valid game. */ }
+}
+// Presets reuse the custom engine, but were authored as built-in adventures.
+// Existing separate copies carry their source ID, including older saved cards.
+const isPresetCard = w => /^p(?:[1-9]|1[0-4])$/.test(w.serverId ?? w.id);
+const cardGenres = w => isPresetCard(w) ? w.genres.filter(genre=>genre!=='Custom') : w.genres;
+const cardTags = w => isPresetCard(w) ? [...cardGenres(w),'Built-in'] : cardGenres(w);
 const actionList = (name, id) => {
   const list = deck(name);
   const next = list.includes(id) ? list.filter(x => x !== id) : [id, ...list].slice(0, 64);
@@ -568,7 +586,7 @@ window.addEventListener('storage', event => {
   // Storage.clear() sends one event with a null key, not a delete for each card.
   if (event.key===null) reconcileShelfCache();
   else if (id) invalidateStaleShelfCache(id);
-  if (!current && (event.key===null || id || event.key?.startsWith(openingName('')) || [customDraftKey,restartKey,'irm-bookmarks','irm-pins'].includes(event.key)))
+  if (!current && (event.key===null || id || event.key?.startsWith(openingName('')) || [customDraftKey,restartKey,'irm-bookmarks','irm-pins',recentKey].includes(event.key)))
     refreshVisibleShelf?.();
 });
 // Safari can suspend a tab and omit individual storage events. Reconcile the
@@ -765,7 +783,7 @@ function home() {
           <button type="button" class="btn card-tool" data-deck="bookmarks" data-world="${esc(w.id)}" aria-pressed="${bookmarked}" aria-label="${bookmarked ? 'Remove bookmark for ' : 'Bookmark '}${esc(w.title)}">${bookmarked ? '★' : '☆'}</button>
           ${savedOnly && saved ? `<button type="button" class="btn card-tool" data-deck="pins" data-world="${esc(w.id)}" aria-pressed="${pinned}" aria-label="${pinned ? 'Unpin ' : 'Pin '}${esc(w.title)}">${pinned ? 'Pinned' : 'Pin'}</button>` : ''}
         </div>
-        ${cover(w)}<div class="card-copy"><span class="tag">${esc(w.genres.slice(0, 2).join(' · '))}</span>
+        ${cover(w)}<div class="card-copy"><span class="tag">${esc(cardTags(w).slice(0, 2).join(' · '))}</span>
         <h3>${esc(w.title)}</h3><p>${esc(cardBlurb(w))}</p>
         ${checking ? '<span class="card-status" id="opening-status-'+esc(w.id)+'">Opening not confirmed</span>' : ''}
         <button class="btn pri play" data-id="${esc(w.id)}" data-resume="${saved}" aria-label="${checking ? 'Check opening of' : saved ? 'Continue' : 'Play'} ${esc(w.title)}"${checking ? ' aria-describedby="opening-status-'+esc(w.id)+'"' : ''}>${checking ? 'Check opening' : saved ? 'Continue story' : 'Play adventure'}</button></div></article>`;
@@ -773,7 +791,7 @@ function home() {
   const myGames = savedOnly ? 'All adventures' : 'Your games';
   const heading = savedOnly ? 'Your games' : browse ? 'Adventure library' : 'Featured adventures';
   $('app').innerHTML = `<div class="shell"><section class="hero"><span class="eyebrow">The adventure library</span><h1 id="library-heading" class="navigation-heading" tabindex="-1">${savedOnly ? 'Your games' : 'Select a game'}</h1>
-    <p>${savedOnly ? 'Return to a story or check an interrupted opening on this device.' : 'Pick a story. Tap a choice or type what you want to do. No sign-in needed.'}</p>
+    <p>${savedOnly ? 'Return to a story or check an interrupted opening on this device. Pinned games stay first; recently opened games follow.' : 'Pick a story. Tap a choice or type what you want to do. No sign-in needed.'}</p>
     <div class="discover-actions"><button class="btn" id="open-library">Search & discover</button><button class="btn" id="saved-view" aria-pressed="${savedOnly}">${myGames}</button>
     <button class="btn" id="show-restore" aria-expanded="${restoreOpen}">Open transferred save</button><button class="btn" id="show-roots" aria-expanded="${rootsOpen}">Choose a spirit root</button><button class="btn pri" id="show-creator" aria-expanded="${creatorOpen}">New game</button></div></section>
     ${sharedSetupPanel()}
@@ -812,8 +830,8 @@ function home() {
       <button class="btn" id="library-retry" type="button">Retry adventure library</button></section>` : ''}
     ${browse || savedOnly ? `<div class="discover-tools">
       <label>Search <input id="filter" type="search" maxlength="120" placeholder="Title, genre, or story"></label>
-      <label>Sort <select id="adventure-sort"><option value="">Featured</option><option value="az">Name A–Z</option><option value="saved">Saved first</option><option value="bookmarks">Bookmarks</option></select></label>
-      <label>Genre <select id="genre-filter"><option value="">All genres</option>${[...new Set(allWorlds().flatMap(w => w.genres))].sort().map(g => `<option>${esc(g)}</option>`).join('')}</select></label>
+      <label>Sort <select id="adventure-sort"><option value="">${savedOnly ? 'Recently opened' : 'Featured'}</option><option value="az">Name A–Z</option>${savedOnly ? '' : '<option value="recent">Recently opened</option><option value="saved">Saved first</option>'}<option value="bookmarks">Bookmarks</option></select></label>
+      <label>Genre <select id="genre-filter"><option value="">All genres</option>${[...new Set(['Custom',...allWorlds().flatMap(cardGenres)])].sort().map(g => `<option>${esc(g)}</option>`).join('')}</select></label>
       <button type="button" class="btn" id="clear-filters">Clear filters</button>
     </div><p id="library-results" class="library-results" role="status"></p>` : ''}
     <h2 class="section-title">${heading}</h2><div class="grid" id="world-list"></div>
@@ -857,8 +875,8 @@ function home() {
     const all = [...worlds, ...(catalog?.worlds ?? []), ...customDrafts, ...additional];
     const entries = savedOnly ? all.filter(w => hasSave(w.id)) : browse ? all : [...worlds, ...additional];
     const matches = entries.filter(w => {
-      if (sort==='bookmarks' && !bookmarks.includes(w.id) || genre && !w.genres.includes(genre)) return false;
-      const haystack=searchWords([w.title,w.genre,...w.genres,w.premise,cardBlurb(w)].join(' ')).join(' ');
+      if (sort==='bookmarks' && !bookmarks.includes(w.id) || genre && !cardGenres(w).includes(genre)) return false;
+      const haystack=searchWords([w.title,w.genre,...cardGenres(w),w.premise,cardBlurb(w)].join(' ')).join(' ');
       return query.every(word=>haystack.includes(word));
     });
     if (reset) {
@@ -867,6 +885,10 @@ function home() {
       if ($('library-results').textContent!==count) $('library-results').textContent=count;
     }
     if (sort === 'az') matches.sort((a,b) => a.title.localeCompare(b.title));
+    if (sort==='recent' || (savedOnly && !sort)) {
+      const recent = new Map(deck('recent').map((id,index)=>[id,index]));
+      matches.sort((a,b)=>(recent.get(a.id)??65)-(recent.get(b.id)??65));
+    }
     if (sort === 'saved') matches.sort((a,b) => Number(hasSave(b.id)) - Number(hasSave(a.id)));
     if (savedOnly) matches.sort((a,b) => Number(pins.includes(b.id)) - Number(pins.includes(a.id)));
     $('world-list').innerHTML = matches.length ? matches.map(card).join('') :
@@ -990,7 +1012,7 @@ function home() {
     () => { savedOnly = false; browse = true; creatorOpen = false; }, () => $('filter'));
   $('saved-view').onclick = event => {
     const next = !savedOnly;
-    return navigateLibrary(event, next, () => { savedOnly = next; }, () => $('saved-view'));
+    return navigateLibrary(event, true, () => { savedOnly = next; if (!next) browse = true; }, () => $('saved-view'));
   };
   $('show-creator').onclick = event => {
     const next = !creatorOpen;
@@ -1328,7 +1350,7 @@ async function play(id, resumeOnly = false, finishOpening = false, expectedResto
     game.missingCampaign = false;
     game.data = result;
     if (game.pending) await submit(game, game.pending);
-    if (game.data) rememberSelectedCard(game);
+    if (game.data) { rememberSelectedCard(game); await rememberRecent(game); }
   } catch (error) {
     if (game.resumeOnly) game.data = null;
     game.error = error.message || 'Could not load the campaign.';

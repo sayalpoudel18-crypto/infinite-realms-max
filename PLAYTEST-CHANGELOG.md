@@ -1,3 +1,6 @@
+## 0.9.148 — Honest library and recently opened games
+- All adventures returns to the complete library, not the six featured cards. Built-in presets are no longer mislabeled as Custom (including older separate saves). Your Games defaults to confirmed recent openings on this device, pinned games first; old unrecorded games remain visible. No global play counts or fictional activity.
+
 ## 0.9.147 — Farm and Fox seed and real-world rule failure
 - Natural questions explain Nuri, frost and finite warmth; the actual opening gift is now inventory. Deliberate fallen pear warming fails with 2 energy cost, persists in recap, and allows rest. Both original fair and seed endings preserved.
 
