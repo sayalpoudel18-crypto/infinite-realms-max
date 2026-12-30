@@ -1,3 +1,9 @@
+## 0.9.160 — Preserve over-limit story drafts
+
+- Actual mobile text insertion in both browsers previously silently lost the last 258 characters of a 2,758-character draft. Now the full draft remains visible and saved in the tab, with a live count and explicit 2,500-character send limit.
+- Enter and Send cannot submit overlong content; quick actions and explicit retry of an earlier request preserve the overlong next draft. Exact-boundary requests still work. Server error gives the clear limit without changing saved state.
+- Added actual browser, API boundary, retry and older-save regression. See FIRST-PLAYER-REVIEW-COMPOSER-LENGTH-20261230.md.
+
 ## 0.9.159 — Supernatural village warning and summoner questions
 
 - Natural spirit, summoner, power, sensing, protection and ward queries follow earned facts rather than recycling the menu.

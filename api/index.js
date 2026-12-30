@@ -131,8 +131,11 @@ async function campaign(res, body, store, encryption) {
     return json(res,409,{error:'This campaign changed in another tab. Reload it before deciding to delete.'});
   }
   const deletedCampaign = () => json(res,410,{error:'This playthrough was deleted. Start a fresh playthrough to continue.',deleted:true});
+  if (!opening && typeof message === 'string' && message.length > 2500) {
+    return json(res, 400, {error: 'Message exceeds 2,500 characters. Shorten it and send again.'});
+  }
   if (!opening && (!validRequest(requestId) || !Number.isSafeInteger(revision) || revision < 0 ||
-      typeof message !== 'string' || !message.trim() || message.length > 2500)) {
+      typeof message !== 'string' || !message.trim())) {
     return json(res, 400, {error: 'Invalid story request'});
   }
   const loaded = await store.read(id, opening ? 'create' : requestId);
@@ -230,7 +233,7 @@ export function createHandler({store, key} = {}) {
     const vaultKey = key ?? process.env.IR_VAULT_KEY ?? process.env.IR_GM_KEY;
     if (route === 'home' || route === 'health') {
       if (req.method !== 'GET') return json(res, 405, {error: 'Method not allowed'});
-      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.159', ai: narrationMode,
+      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.160', ai: narrationMode,
         storageConfigured: Boolean(store || (redisUrl?.startsWith('https://') && redisToken && validKey(vaultKey?.toLowerCase())))});
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'");

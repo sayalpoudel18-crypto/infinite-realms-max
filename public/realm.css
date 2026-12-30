@@ -214,3 +214,11 @@ body{background:#10100f;color:var(--t);font-family:var(--serif)}
 .startup p{line-height:1.5;margin:8px 0}
 .startup .btn{margin-top:8px}
 @media(max-width:620px){.startup{margin:18px 14px;padding:16px 12px}}
+
+/* A long draft is never truncated or sent. Keep the limit next to the input. */
+.composer-limit{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;color:var(--m);font:11px var(--sans);line-height:1.25;margin:2px 2px 0;overflow-wrap:anywhere}
+.composer-limit #composer-limit-warning,.composer-limit .over-limit{color:#f0bf89}
+.composer-limit #composer-limit-warning:empty{display:none}
+[data-theme="light"] .composer-limit #composer-limit-warning,[data-theme="light"] .composer-limit .over-limit{color:#784311}
+.composer textarea[aria-invalid="true"]{border-color:#f0bf89}
+[data-theme="light"] .composer textarea[aria-invalid="true"]{border-color:#784311}

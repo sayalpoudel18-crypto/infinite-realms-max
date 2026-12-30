@@ -5,6 +5,7 @@ import {backupLimit, createBackup, readBackup} from './save-transfer.js';
 
 const narrowGame = matchMedia('(max-width: 850px)');
 const $ = id => document.getElementById(id);
+const storyMessageLimit = 2500;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
   ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
 const fmt = text => esc(text).replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
@@ -1303,7 +1304,7 @@ async function play(id, resumeOnly = false, finishOpening = false, expectedResto
       try {
         const savedDraft = JSON.parse(sessionStorage.getItem(draftName(id)));
         if (savedDraft?.key === game.key && typeof savedDraft.text === 'string') {
-          setDraft(game, savedDraft.text.slice(0, 2500));
+          setDraft(game, savedDraft.text);
         } else if (savedDraft?.key===game.key) {
           sessionStorage.removeItem(draftName(id));
         }
@@ -1576,6 +1577,21 @@ function updateComposerStorage(game) {
   actions.hidden=!message;
   download.hidden=!(game.draft?.trim() || game.pending?.message?.trim());
 }
+// Keep the full typed or pasted draft. The request limit is checked before a
+// receipt is created, and never disables checking a different pending message.
+function updateComposerLimit(game) {
+  const field = composerField(game), count = $('composer-length'), warning = $('composer-limit-warning'), sendButton = $('send');
+  if (!field || !count || !warning || !sendButton) return;
+  const length = field.value.trim().length;
+  const over = length > storyMessageLimit;
+  const label = length.toLocaleString('en-US') + ' / 2,500 characters';
+  if (count.textContent !== label) count.textContent = label;
+  const message = over ? 'Too long. Shorten to send. Your full draft is kept.' : '';
+  if (warning.textContent !== message) warning.textContent = message;
+  field.setAttribute('aria-invalid', String(over));
+  count.classList.toggle('over-limit', over);
+  sendButton.disabled = Boolean(game.busy || (!game.pending && over));
+}
 function setDraft(game, value) {
   game.draft = value;
   if (game.key) {
@@ -1588,6 +1604,7 @@ function setDraft(game, value) {
   const field = composerField(game);
   if (field && field.value !== value) field.value = value;
   updateComposerStorage(game);
+  updateComposerLimit(game);
 }
 
 function setRejected(game, messages) {
@@ -1687,7 +1704,8 @@ ${esc(text)}</textarea>`;
     <section id="story-actions" class="story-actions" aria-labelledby="actions-label">
     <div class="actions-heading"><span id="actions-label">Suggested actions · ${director.options.length}</span><span class="muted" id="action-mode-hint"></span><span id="actions-scroll-hint" aria-hidden="true" hidden>Scroll for more</span></div>
     <div class="sug" id="action-choices">${director.options.map(x => `<button type="button" class="pick" ${busy || pending ? 'disabled' : ''} data-v="${esc(x)}" aria-label="${esc(x)}" ${choiceCosts[x]?'aria-description="'+esc(choiceCosts[x])+'"':''}>${esc(choiceLabel(x))}</button>`).join('')}</div></section>
-    <div class="composer"><div class="composer-status">${message}${pending ? '<p class="muted pending-preview">Waiting for confirmation: “'+esc(pending.message.slice(0,120))+(pending.message.length>120?'…':'')+'”. '+(busy?'You can write your next draft now.':'Retry send checks this earlier message only. Your next draft stays here.')+'</p>' : ''}<p class="choice-notice muted" id="choice-notice" role="status"></p><p id="composer-storage-status" role="status" class="composer-storage-status">${esc(composerStorageMessage(game))}</p><div id="composer-storage-actions" class="composer-storage-actions" ${composerStorageMessage(game)?'':'hidden'}><button type="button" class="btn" id="retry-composer-storage">Try saving text again</button> <button type="button" class="btn" id="download-composer-text" ${game.draft?.trim()||game.pending?.message?.trim()?'':'hidden'}>Download text</button></div></div><textarea id="msg" aria-label="Your message" ${game.loading ? 'disabled' : ''} maxlength="2500" placeholder="What do you do or say?" autocomplete="off">\n${esc(game.draft)}</textarea>
+    <div class="composer"><div class="composer-status">${message}${pending ? '<p class="muted pending-preview">Waiting for confirmation: “'+esc(pending.message.slice(0,120))+(pending.message.length>120?'…':'')+'”. '+(busy?'You can write your next draft now.':'Retry send checks this earlier message only. Your next draft stays here.')+'</p>' : ''}<p class="choice-notice muted" id="choice-notice" role="status"></p><p id="composer-storage-status" role="status" class="composer-storage-status">${esc(composerStorageMessage(game))}</p><div id="composer-storage-actions" class="composer-storage-actions" ${composerStorageMessage(game)?'':'hidden'}><button type="button" class="btn" id="retry-composer-storage">Try saving text again</button> <button type="button" class="btn" id="download-composer-text" ${game.draft?.trim()||game.pending?.message?.trim()?'':'hidden'}>Download text</button></div></div><textarea id="msg" aria-label="Your message" aria-describedby="composer-length composer-limit-warning" aria-invalid="false" ${game.loading ? 'disabled' : ''} placeholder="What do you do or say?" autocomplete="off">\n${esc(game.draft)}</textarea>
+    <div class="composer-limit"><span id="composer-length"></span><span id="composer-limit-warning" role="status"></span></div>
     <div class="cbar"><button class="btn quick" data-v="Show me my stats" ${busy || pending ? 'disabled' : ''}>Stats</button>
     <button class="btn quick" data-v="What should I do next?" ${busy || pending ? 'disabled' : ''}>Advice</button>
     <button type="button" id="clear-msg" class="btn clear-msg" aria-label="Clear message">Clear</button>
@@ -2257,6 +2275,7 @@ ${esc(text)}</textarea>`;
     compositionBound.add(field);
   }
   updateComposerStorage(game);
+  updateComposerLimit(game);
   $('retry-composer-storage').onclick=()=>{
     if(game.draftStorageProblem)setDraft(game,field.value);
     if(game.pendingStorageProblem)remember(game,game.pending??null);
@@ -2445,6 +2464,10 @@ async function send(game, quickMessage) {
     if (fromComposer && game.composing) return;
     const message = (fromComposer ? (composerField(game)?.value ?? game.draft) : quickMessage).trim();
     if (!message) return;
+    if (message.length > storyMessageLimit) {
+      if (fromComposer) updateComposerLimit(game);
+      return;
+    }
     remember(game, {world: game.w.serverId ?? game.w.id, key: game.key, message, fromComposer,
       revision: game.data.revision, requestId: hex(16)});
     // Only consume the draft the player actually sent, including its whitespace.
