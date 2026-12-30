@@ -1,3 +1,9 @@
+## 0.9.158 — Custom Slice of Life market work
+
+- Natural work, income, housing, food, clock and personal goal queries no longer recycle the opening/menu.
+- One optional market commission: steady packing costs 3 energy and earns 3 in-game gold; rush delivery costs 4 energy and has a real 60% starting chance for 7 gold, no wage on failure. Both preserve evidence and stock; wages can fund the existing tasting round.
+- Added exact boundary, 52-turn, save, browser and both original ending regressions. See FIRST-PLAYER-REVIEW-CUSTOM-MARKET-WORK-20261230.md.
+
 ## 0.9.157 — Orion ship systems and natural questions
 
 - Fresh guest ignored seven natural equipment, life support, tablet, communication, repair and supply questions. Grounded exact answers and optional initial/post-pull bridge diagnostics now work.
