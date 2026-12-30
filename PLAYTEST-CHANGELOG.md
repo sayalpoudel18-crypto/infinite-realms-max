@@ -1,3 +1,6 @@
+## 0.9.156 — Tower cull rescue
+- The carried Interface Wristband provides real status and optional two-energy calibration before the cull. Help Kade guide two recruits after the cull starts: a real single dice check, 5 energy, success grants XP and trust; failure costs HP and does not invent deaths. Calibration adds 15 percentage points. Saved results survive recap and both existing endings, without revealing the attempt log or locating Kade’s sister.
+
 ## 0.9.155 — Reliable first load
 - Shows a loading message before the game code arrives, and keeps header controls disabled until their handlers are ready. A delayed or failed game module gives honest guidance and a reload button without clearing existing saves, drafts or guest links. Works on conventional and browser-only builds.
 
