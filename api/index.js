@@ -1,3 +1,4 @@
+import {syncOrchardSeed} from '../lib/orchard-story.js';
 import {storyMilestones,recapNarration} from '../lib/story-recap.js';
 import {resolvePlayerIdentity} from '../lib/player-identity.js';
 import {guardianCaseRecord} from '../lib/guardian-plan.js';
@@ -73,6 +74,7 @@ function view(world, session) {
   const {state, revision, turns} = session;
   const story = state.storyModel === 'authored-v1' ? authored[world.id] : world;
   syncBargainJournal(story,state);
+  syncOrchardSeed(story,state);
   const bargainRecord=bargainJournalRecord(story,state);
   const options = story.custom || story.authored ? adventureOptions(story, state) : suggestions(story, state);
   const label = story.locations?.[state.location]?.name ?? state.location;
@@ -169,6 +171,7 @@ async function campaign(res, body, store, encryption) {
   const intent = interpret(message);
   const story = session.state.storyModel === 'authored-v1' ? authored[world.id] : world;
   syncBargainJournal(story,session.state);
+  syncOrchardSeed(story,session.state);
   const recap = /^(?:recap(?: (?:(?:the|my|our) )?(?:story|adventure))?|summari[sz]e (?:(?:my|the|our) )?(?:story|adventure)|what (?:has happened|happened) so far)[.!? ]*$/.test(intent.text);
   const memoryReply = intent.incompleteQuote
     ? {narration: 'That quote looks unfinished. Close it or remove the quote mark, then send it again. No action taken.', resolved: false}
@@ -193,6 +196,7 @@ async function campaign(res, body, store, encryption) {
     }
   }
   syncBargainJournal(story,state);
+  syncOrchardSeed(story,state);
   session.revision++;
   session.turns = [...session.turns, {who: 'player', text: message}, {who: 'gm', text: result.narration, ...(result.dialogueContext ? {dialogueContext: result.dialogueContext} : {})}].slice(-40);
   const response = {narration: result.narration, check: result.check, launch: result.launch, meta: {intent: {type: intent.type}, ai: narrationMode}, resolved: result.resolved};
@@ -226,7 +230,7 @@ export function createHandler({store, key} = {}) {
     const vaultKey = key ?? process.env.IR_VAULT_KEY ?? process.env.IR_GM_KEY;
     if (route === 'home' || route === 'health') {
       if (req.method !== 'GET') return json(res, 405, {error: 'Method not allowed'});
-      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.146', ai: narrationMode,
+      if (route === 'health') return json(res, 200, {ok: true, version: '0.9.147', ai: narrationMode,
         storageConfigured: Boolean(store || (redisUrl?.startsWith('https://') && redisToken && validKey(vaultKey?.toLowerCase())))});
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'");

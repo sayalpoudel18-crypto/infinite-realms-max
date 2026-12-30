@@ -1,3 +1,6 @@
+## 0.9.147 — Farm and Fox seed and real-world rule failure
+- Natural questions explain Nuri, frost and finite warmth; the actual opening gift is now inventory. Deliberate fallen pear warming fails with 2 energy cost, persists in recap, and allows rest. Both original fair and seed endings preserved.
+
 ## 0.9.146 — Festival Rival real rehearsal and dialogue
 - Add an optional bounded rehearsal with actual hidden dice success/miss, energy cost, earned XP and trust, and retry guidance. Explain the letter, Theo’s feelings, the prize and voluntary final choices as evidence is earned. Saved rehearsal survives reload and appears in recap and ending.
 
