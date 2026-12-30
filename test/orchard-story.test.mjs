@@ -56,6 +56,14 @@ test('Apple seed inventory reflects the actual saved opening; never invents it i
  syncOrchardSeed(w,s);syncOrchardSeed(w,s);
  assert.equal(s.inventory.filter(i=>i.name==='Warm apple seed').length,1);assert.deepEqual(s.stats,before.stats);assert.deepEqual(s.clues,before.clues);assert.equal(s.turn,before.turn);
  const old=structuredClone(before);old.quests[0].description='Older generic opening';syncOrchardSeed(w,old);assert.ok(!old.inventory.some(i=>i.name==='Warm apple seed'));
+ const progressed=structuredClone(before);progressed.quests[0].description='Check the delivery receipt';progressed.clues=[w.clues.x1.text];
+ const original=[{who:'gm',text:w.premise+'\n\n'+w.locations.l1.desc}];
+ syncOrchardSeed(w,progressed,original);syncOrchardSeed(w,progressed,original);
+ assert.equal(progressed.inventory.filter(i=>i.name==='Warm apple seed').length,1);
+ const truncated=structuredClone(before);truncated.quests[0].description='Check the delivery receipt';syncOrchardSeed(w,truncated,[{who:'gm',text:'Unrelated later scene'}]);
+ assert.ok(!truncated.inventory.some(i=>i.name==='Warm apple seed'));
+ const action=reviewOrchardStory(w,truncated,{text:'accept a warm apple seed',type:'action'},[],narration=>({narration,resolved:true}));
+ assert.equal(action.resolved,true);assert.equal(truncated.inventory.filter(i=>i.name==='Warm apple seed').length,1);
  const done=structuredClone(before);done.ending={id:'a',title:'Old ending'};syncOrchardSeed(w,done);assert.ok(!done.inventory.some(i=>i.name==='Warm apple seed'));
 });
 test('Farm warming failure is real and bounded, natural questions honor distinct seeds and both endings',async()=>{
