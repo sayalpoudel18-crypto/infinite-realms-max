@@ -1,3 +1,9 @@
+## 0.9.162 — Horror exit and safety questions
+
+- Custom Horror answers ordinary questions about the locked entrance, companion, evidence and carried gear.
+- An optional physical exit check costs 2 energy and one turn; it fails without opening the door and is remembered through the ending. No duplicate charge or automatic solution.
+- Added browser, HTTP and old-save tests. See FIRST-PLAYER-REVIEW-HORROR-EXIT-20261230.md.
+
 ## 0.9.161 — Custom Mystery case details and receipt note
 
 - Natural case, victim, evidence, equipment, camera, companion and witness questions now reflect actual findings. No invented murder, phone or signature.
