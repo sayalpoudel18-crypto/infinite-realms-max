@@ -10,5 +10,8 @@
     "start": "node scripts/server.mjs",
     "build": "node --experimental-vm-modules scripts/check.mjs",
     "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
   }
 }

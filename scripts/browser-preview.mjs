@@ -2,7 +2,7 @@ import {cp, mkdir, readFile, writeFile, readdir, rm} from 'node:fs/promises';
 import {resolve,basename} from 'node:path';
 import {HTML} from '../lib/ui.js';
 const sourceVersion=JSON.parse(await readFile('package.json','utf8')).version;
-const releaseVersion=sourceVersion+'-local.1';
+const releaseVersion=sourceVersion+'-local.2';
 const out=resolve(process.argv[2]||'/tmp/irm-browser-preview');
 if(!out.startsWith('/tmp/irm-'))throw Error('Use a dedicated /tmp/irm- output directory');
 await mkdir(out,{recursive:true});
@@ -90,6 +90,17 @@ for(const name of await readdir(root)) {
   if(name.endsWith('.js') || name==='engine')
     await cp(resolve(root,name),resolve(moduleRoot,name),{recursive:true});
 }
+// A single release-scoped game module avoids a long chain of Safari module
+// requests on slow connections. Keep the original graph for older open tabs.
+const {build}=await import('esbuild');
+const bundled=await build({
+  entryPoints:[resolve(moduleRoot,'game.js')],
+  bundle:true,format:'esm',platform:'browser',target:['safari16.4'],
+  write:false,metafile:true,legalComments:'inline',
+});
+if(bundled.outputFiles.length!==1 || Object.values(bundled.metafile.outputs).some(o=>o.imports.length))
+  throw Error('Preview game bundle must be self-contained');
+await writeFile(resolve(moduleRoot,'game.js'),bundled.outputFiles[0].contents);
 // Optionally retain the preceding release's immutable modules for tabs
 // that were opened while the alias was switching. Never overwrite this release.
 if(process.env.IR_PREVIOUS_PREVIEW) {
