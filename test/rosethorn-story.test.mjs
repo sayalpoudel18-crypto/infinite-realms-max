@@ -80,3 +80,42 @@ test('Older Rosethorn ending reports saved outcome, not a revised verdict',()=>{
  const r=reviewRosethornStory(world,state,{text:'can i leave the duchy'});
  assert.match(r.narration,/Original recorded outcome/);assert.doesNotMatch(r.narration,/sentence was struck out/);assert.equal(r.resolved,false);
 });
+
+test('Rosethorn answers about Petra without inventing consent or confusing the two Peras',async()=>{
+ for(const ending of ['a','b']){
+  const world='p3',campaign=key();let d=(await open(campaign,world)).data;
+  const send=async message=>{const r=await story(campaign,d.revision,message,{world});assert.equal(r.status,200,message);return d=r.data};
+  const ask=async(msg,re)=>{const before=structuredClone(d.state);await send(msg);assert.match(d.narration,re,msg);assert.equal(d.resolved,false);assert.deepEqual(d.state,before,msg)};
+  await ask('Ask Pera about her sister',/sister is Petra/);
+  d=(await open(campaign,world)).data;
+  await ask('What does she want?',/don’t know what she wants/);
+  for(let i=0;i<12&&d.state.clues.length<2;i++)await send(d.director.options[0]);
+  assert.equal(d.state.location,'Guild Hall');
+  await ask('Ask Pera about her sister',/two Peras/);
+  await ask('Ask my companion about her sister',/sister is Petra/);
+  for(let i=0;i<12&&d.state.clues.length<4;i++)await send(d.director.options[0]);
+  await ask('Is Petra alive?',/not spoken to Petra/);
+  await send(d.director.options[ending==='a'?0:1]);assert.equal(d.state.ending.id,ending);
+  await ask('What does Petra want?',ending==='a'?/wishes are hers/:/not asked to testify/);
+ }
+});
+
+test('Old Rosethorn records do not inherit new claims about Petra',()=>{
+ const world={id:'p3',custom:true,premise:'New opening',clues:{x1:{text:'New clue'}}};
+ const state={clues:['Old clue'],quests:[{description:'Old opening'}]};
+ const r=reviewRosethornStory(world,state,{text:'ask pera about her sister'});
+ assert.equal(r.resolved,false);assert.match(r.narration,/original save.*Old opening/);assert.doesNotMatch(r.narration,/drew a flower/);
+});
+
+test('Rosethorn understands ordinary sister questions without inventing Petra’s location or wishes',async()=>{
+ const world='p3',campaign=key();let d=(await open(campaign,world)).data;
+ const send=async message=>{const r=await story(campaign,d.revision,message,{world});assert.equal(r.status,200,message);return d=r.data};
+ const ask=async(message,expected)=>{const before=structuredClone(d.state);await send(message);assert.equal(d.resolved,false);assert.match(d.narration,expected,message);assert.deepEqual(d.state,before)};
+ await ask('Ask Pera if Petra is alive',/not established who Petra is/);
+ await ask('Ask my companion where her sister is',/sister is Petra.*don’t know where/s);
+ await ask('Where is Petra?',/don’t know where/);
+ await ask("Why couldn't Petra write?",/has not said why/);
+ await ask('Is her sister alive?',/don’t know where/);
+ await ask('What happened to her sister?',/don’t know where/);
+ await ask('Ask my companion about Petra',/sister is Petra/);
+});
