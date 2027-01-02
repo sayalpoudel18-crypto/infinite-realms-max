@@ -96,6 +96,7 @@ test('Festival normal questions are read-only; real rehearsal effects persist on
    d=(await open(campaign,world)).data;await ask('Ask him why',/judges even saw our steps/);
   }
   await send(d.director.options[0]);
+  await ask('Did I apologize to Theo?',/No apology to Theo is recorded/);
   const beforeApology=structuredClone(d.state);
   await send('Apologize to Theo');
   assert.equal(d.state.turn,beforeApology.turn+1);
@@ -103,6 +104,7 @@ test('Festival normal questions are read-only; real rehearsal effects persist on
   assert.equal(d.state.stats.energy,beforeApology.stats.energy);
   assert.equal(d.state.festivalApology,true);
   await ask('Apologize to Theo',/already apologized/);
+  await ask('Did Theo forgive me?',/not a promise to forgive everything/);
   await ask('Recap the story',/You apologized to Theo/);
   await ask('Can I practice dancing with Theo?',/60%/);
   await ask('Practice dancing with Theo?',/60%/);
