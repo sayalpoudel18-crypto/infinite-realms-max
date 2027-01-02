@@ -99,3 +99,10 @@ test('Rosethorn answers about Petra without inventing consent or confusing the t
   await ask('What does Petra want?',ending==='a'?/wishes are hers/:/not asked to testify/);
  }
 });
+
+test('Old Rosethorn records do not inherit new claims about Petra',()=>{
+ const world={id:'p3',custom:true,premise:'New opening',clues:{x1:{text:'New clue'}}};
+ const state={clues:['Old clue'],quests:[{description:'Old opening'}]};
+ const r=reviewRosethornStory(world,state,{text:'ask pera about her sister'});
+ assert.equal(r.resolved,false);assert.match(r.narration,/original save.*Old opening/);assert.doesNotMatch(r.narration,/drew a flower/);
+});
