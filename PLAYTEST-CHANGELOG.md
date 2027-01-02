@@ -1,3 +1,7 @@
+## 0.9.171 — Recall the Festival apology
+
+- Ask whether you apologized or whether Theo forgave you. The answer distinguishes the actual conversation from unrecorded forgiveness, before and after the ending. No turn is spent.
+
 ## 0.9.170 — Festival apology
 
 - Explicitly apologize to Theo in the Courtyard once. It costs one turn, no energy, and can earn one trust without admitting authorship of the letters. Questions and remote requests do not act.
