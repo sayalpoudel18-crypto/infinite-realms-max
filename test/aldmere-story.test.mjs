@@ -83,3 +83,17 @@ test('Aldmere older ending reports original recorded outcome without inventing a
  const r=reviewAldmereStory(world,state,{text:'can i go home'});
  assert.match(r.narration,/Original ending record/);assert.doesNotMatch(r.narration,/crossed home alone/);assert.equal(r.resolved,false);
 });
+
+test('Aldmere key comparison follows earned evidence without opening a gate',async()=>{
+ for(const ending of ['a','b']){
+  const world='p4',campaign=key();let d=(await open(campaign,world)).data;
+  const send=async message=>{const r=await story(campaign,d.revision,message,{world});assert.equal(r.status,200);return d=r.data};
+  const ask=async(pattern)=>{const before=structuredClone(d.state);await send('Which key should I use?');assert.match(d.narration,pattern);assert.equal(d.resolved,false);assert.deepEqual(d.state,before)};
+  await ask(/not examined the runes/);
+  await send(d.director.options[0]);await ask(/shares the mark/);
+  for(let i=0;i<20&&d.state.clues.length<4;i++)await send(d.director.options[0]);
+  assert.equal(d.state.clues.length,4);await ask(/No ending has been chosen/);
+  await send(d.director.options[ending==='a'?0:1]);assert.equal(d.state.ending.id,ending);
+  await ask(/chapter is complete/);
+ }
+});

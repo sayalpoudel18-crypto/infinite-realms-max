@@ -90,6 +90,15 @@ for(const name of await readdir(root)) {
   if(name.endsWith('.js') || name==='engine')
     await cp(resolve(root,name),resolve(moduleRoot,name),{recursive:true});
 }
+// Optionally retain the preceding release's immutable modules for tabs
+// that were opened while the alias was switching. Never overwrite this release.
+if(process.env.IR_PREVIOUS_PREVIEW) {
+  const previous=resolve(process.env.IR_PREVIOUS_PREVIEW,'public/releases');
+  for(const name of await readdir(previous)) {
+    if(name===releaseVersion)continue;
+    await cp(resolve(previous,name),resolve(root,'releases',name),{recursive:true});
+  }
+}
 const page=HTML.replace('</header>','</header>'+banner)
   .replace('src="/startup.js"','src="'+modulePath+'/startup.js"');
 await writeFile(resolve(root,'index.html'),page);
