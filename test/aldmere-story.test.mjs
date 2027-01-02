@@ -97,3 +97,23 @@ test('Aldmere key comparison follows earned evidence without opening a gate',asy
   await ask(/chapter is complete/);
  }
 });
+
+test('Aldmere can read Eli’s name once without deciding the gate, across reload and both endings',async()=>{
+ for(const ending of ['a','b']){
+  const world='p4',campaign=key();let d=(await open(campaign,world)).data;
+  const send=async message=>{const r=await story(campaign,d.revision,message,{world});assert.equal(r.status,200,message);return d=r.data};
+  await send('Ask Quill to read Eli’s name');assert.equal(d.resolved,false);
+  for(let i=0;i<25&&d.state.clues.length<4;i++)await send(d.director.options[0]);
+  assert.equal(d.state.clues.length,4);
+  const option='Ask Quill to read Eli’s name';
+  assert.ok(d.director.options.includes(option));
+  const before=structuredClone(d.state);
+  await send('Ask Quill to read Eli’s name?');assert.equal(d.resolved,false);assert.deepEqual(d.state,before);
+  await send(option);assert.equal(d.resolved,true);assert.match(d.narration,/No one turns a key/);
+  assert.equal(d.state.ending,undefined);assert.ok(!d.director.options.includes(option));
+  d=(await open(campaign,world)).data;
+  await send(option);assert.equal(d.resolved,false);assert.match(d.narration,/already read/);
+  await send(d.director.options[ending==='a'?0:1]);assert.equal(d.state.ending.id,ending);
+  assert.match(d.narration,ending==='a'?/cannot tell whether Eli heard/:/he answers in the same voice/);
+ }
+});
