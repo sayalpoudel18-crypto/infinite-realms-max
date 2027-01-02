@@ -58,3 +58,29 @@ test('Actual HTTP cull preparation, both endings, real rescue, 52 turns of memor
   }
  }finally{child.kill();await rm(dir,{recursive:true,force:true});}
 });
+test('Failed rescue permits one separate intake check, with honest confirmation and no secret discovery',()=>{
+ for(const die of [1,20]){
+  const s=make();s.sceneEvents=['cull'];run(s,'Help Kade guide the recruits to safety',()=>1);
+  const first=structuredClone(s.towerCullResponse),before=structuredClone(s);
+  assert.ok(towerCullChoices(world,s).includes('Ask intake staff to check the recruits'));
+  assert.match(run(s,'Can I ask intake staff to check the recruits?').narration,/75%/);
+  assert.deepEqual(s,before);
+  assert.equal(run(s,'Ask intake staff to check the recruits?',()=>{throw Error('rolled question')}).resolved,false);
+  assert.deepEqual(s,before);
+  const r=run(s,'Ask intake staff to check the recruits',()=>die);
+  assert.equal(r.resolved,true);assert.equal(s.towerCullFollowup.found,die===20);
+  assert.equal(s.stats.energy,before.stats.energy-3);
+  assert.equal(s.stats.xp,before.stats.xp+(die===20?1:0));
+  assert.deepEqual(s.towerCullResponse,first);assert.deepEqual(s.discovered,before.discovered);
+  assert.equal(s.ending,undefined);assert.equal(s.towerLog,undefined);
+  assert.match(towerCullEnding(world,s),die===20?/confirmed the two recruits/:/couldn’t confirm/);
+  assert.match(run(s,'Are the two recruits safe?').narration,die===20?/confirmed both recruits arrived/:/still unconfirmed/);
+  const after=structuredClone(s);assert.equal(run(s,'Ask intake staff to check the recruits').resolved,false);assert.deepEqual(s,after);
+ }
+ const s=make();assert.equal(run(s,'Ask intake staff to check the recruits').resolved,false);
+ s.sceneEvents=['cull'];run(s,'Help Kade guide the recruits to safety',()=>1);
+ for(const patch of [{location:'stair'},{stats:{...s.stats,energy:2}},{stats:{...s.stats,hp:0}},{ending:{id:'door'}}]){
+  const a={...structuredClone(s),...patch},before=structuredClone(a);
+  assert.equal(run(a,'Ask intake staff to check the recruits',()=>{throw Error('blocked rolled')}).resolved,false);assert.deepEqual(a,before);
+ }
+});

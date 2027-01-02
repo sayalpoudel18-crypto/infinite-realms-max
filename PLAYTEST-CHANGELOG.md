@@ -1,3 +1,8 @@
+## 0.9.173 — Tower intake follow-up
+
+- After a failed cull rescue, ask the lobby intake staff to check the two recruits. One separate 3-energy check can confirm their arrival, or leave their safety unconfirmed. The original attempt remains recorded.
+- A confirmed check earns 1 XP and up to 1 Kade trust. Neither result reveals his sister or chooses an ending. Recap and ending preserve the result.
+
 ## 0.9.172 — Farm apple seed for spring
 
 - After finding the warmth, reserve the actual carried apple seed with Nuri as an alternative spring preparation. It costs 2 energy, removes the seed from inventory, and earns 1 XP.
