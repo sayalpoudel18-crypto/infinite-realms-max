@@ -28,7 +28,7 @@ with sync_playwright() as pw:
    p.reload(wait_until='domcontentloaded',timeout=90000);expect(f).to_be_enabled(timeout=60000)
    ask('Where is my apple seed?','Nuri has the wrapped apple seed')
    ask('Accept a warm apple seed','already has your seed')
-   ask('Show my inventory','Inventory')
+   ask('Show my inventory','Your inventory')
    expect(gm).not_to_contain_text('Warm apple seed ×1')
    ask('Reserve the apple seed for spring','already completed')
    p.get_by_role('button',name=end,exact=True).click();expect(gm).to_contain_text('apple seed',timeout=30000)
