@@ -62,7 +62,7 @@ test('Rehearsal rolls are deterministic under test: real miss costs energy, retr
  assert.equal(state.stats.energy,94);assert.equal(state.stats.xp,1);assert.equal(state.relationships[0].trust,1);assert.equal(state.turn,3);
  assert.deepEqual(state.festivalRehearsal,{attempts:2,success:true,energySpent:6,trustEarned:1});
  const before=structuredClone(state);r=reviewFestivalStory(stubWorld,state,action,[],move,()=>{throw Error('replayed dice')});
- assert.match(r.narration,/already completed/);assert.deepEqual(state,before);assert.equal(calls,2);assert.deepEqual(festivalChoices(stubWorld,state),[]);
+ assert.match(r.narration,/already completed/);assert.deepEqual(state,before);assert.equal(calls,2);assert.deepEqual(festivalChoices(stubWorld,state),['Apologize to Theo']);
  assert.match(festivalRehearsalEnding(stubWorld,state,'b'),/did not win tonight’s key/);
 });
 test('Three genuine misses, fatigue odds, and blocked or hypothetical action never add unearned effects',()=>{
@@ -85,7 +85,7 @@ test('Festival normal questions are read-only; real rehearsal effects persist on
   if(iteration===0){
    await ask('Why is Theo upset?',/better story for the|impress the judges/);
    await ask('What is on the letter?',/No author has been established/,/Reika rewrote/);
-   await ask('I apologize to Theo',/Thank you for talking/);
+   await ask('Can I apologize to Theo?',/one turn, no energy/);
    await ask('Can I practice dancing with Theo?',/check the letter first/);
    await ask('Practice dancing with Theo',/check the letter first/);
    await ask('Try the dance again',/check the letter first/);
@@ -96,6 +96,14 @@ test('Festival normal questions are read-only; real rehearsal effects persist on
    d=(await open(campaign,world)).data;await ask('Ask him why',/judges even saw our steps/);
   }
   await send(d.director.options[0]);
+  const beforeApology=structuredClone(d.state);
+  await send('Apologize to Theo');
+  assert.equal(d.state.turn,beforeApology.turn+1);
+  assert.equal(d.state.relationships.find(x=>x.name==='Theo').trust,1);
+  assert.equal(d.state.stats.energy,beforeApology.stats.energy);
+  assert.equal(d.state.festivalApology,true);
+  await ask('Apologize to Theo',/already apologized/);
+  await ask('Recap the story',/You apologized to Theo/);
   await ask('Can I practice dancing with Theo?',/60%/);
   await ask('Practice dancing with Theo?',/60%/);
   const before=structuredClone(d.state);
@@ -121,10 +129,24 @@ test('Festival normal questions are read-only; real rehearsal effects persist on
   for(let i=0;i<8&&d.state.clues.length<4;i++)await send(d.director.options[0]);
   assert.equal(d.state.clues.length,4);
   await ask('Can I refuse to compete?',/nobody wins the key tonight.*No choice has been made/s);
-  await send(ending==='a'?'Keep our slot and dance with Theo':'Ask for a fair redraw');assert.equal(d.state.ending.id,ending);
+  await send(ending==='a'?'Keep our slot and dance with Theo':'Ask for a fair redraw');assert.equal(d.state.ending.id,ending);assert.match(d.narration,/You apologized for leaving Theo unsure/);
   d=(await open(campaign,world)).data;
   await ask('What happens if we lose?',ending==='a'?/won the rehearsal hall key/:/no one won the hall key/);
  }
  // Pure forced-roll tests above guarantee both branches; this live sample checks actual random outcomes as well.
  assert.ok(seen.size>=1);console.log('Actual live rehearsal outcomes observed:',[...seen].join(', '));
+});
+
+test('Apology needs Theo present, is explicit and cannot farm trust',()=>{
+ const s=stub();let turns=0;
+ const move=narration=>{turns++;return {narration,resolved:true}};
+ const run=text=>reviewFestivalStory(stubWorld,s,{text,type:'action'},[],move);
+ let before=structuredClone(s);
+ assert.match(run('can i apologize to theo?').narration,/one turn, no energy/);assert.deepEqual(s,before);
+ s.location='l2';before=structuredClone(s);
+ assert.match(run('apologize to theo').narration,/Return there/);assert.deepEqual(s,before);
+ s.location='l1';s.relationships[0].trust=5;
+ assert.match(run('apologize to theo').narration,/trust already at cap/);assert.equal(turns,1);
+ before=structuredClone(s);assert.match(run('apologize to theo').narration,/already apologized/);
+ assert.deepEqual(s,before);assert.equal(turns,1);
 });
