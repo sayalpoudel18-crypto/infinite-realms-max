@@ -1,3 +1,8 @@
+## 0.9.170 — Festival apology
+
+- Explicitly apologize to Theo in the Courtyard once. It costs one turn, no energy, and can earn one trust without admitting authorship of the letters. Questions and remote requests do not act.
+- The apology survives reload, appears in the recap and either ending, and cannot be repeated for more trust.
+
 ## 0.9.169 — Neon case memo questions
 
 - Ask what is on your Pocket Recorder, whether the case memo is current, or what earned findings are missing. Answers distinguish the saved snapshot from newer discoveries without recording or spending a turn.

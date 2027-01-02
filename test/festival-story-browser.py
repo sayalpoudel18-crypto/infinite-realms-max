@@ -22,7 +22,7 @@ with sync_playwright() as pw:
     expect(f).to_be_enabled(timeout=30000);expect(f).to_have_value('');expect(sub).to_have_text(before)
    ask('Why is Theo upset?','impress the judges')
    ask('What is on the letter?','No author has been established')
-   ask('I apologize to Theo','Thank you for talking')
+   ask('Can I apologize to Theo?','one turn, no energy')
    ask('Can I practice dancing with Theo?','check the letter first')
    ask('Practice dancing with Theo','check the letter first')
    ask('What happens if we lose?','month in the rehearsal hall')
@@ -31,16 +31,20 @@ with sync_playwright() as pw:
    ask('Ask Theo what my name is','You told me your name is Hana')
    # Use a real first suggested clue only after attempting plain language.
    p.locator('#action-choices .pick').first.click();expect(sub).to_contain_text('Turn 1',timeout=30000)
+   f.fill('Apologize to Theo');p.locator('#send').click();expect(sub).to_contain_text('Turn 2',timeout=30000)
+   expect(gm).to_contain_text('Apology shared');expect(f).to_have_value('')
+   ask('Apologize to Theo','already apologized')
+   ask('Recap the story','You apologized to Theo')
    ask('Can I practice dancing with Theo?','60%')
-   f.fill('Practice dancing with Theo');p.locator('#send').click();expect(sub).to_contain_text('Turn 2',timeout=30000)
+   f.fill('Practice dancing with Theo');p.locator('#send').click();expect(sub).to_contain_text('Turn 3',timeout=30000)
    expect(gm).to_contain_text('−3 energy');success='Clean rehearsal' in gm.inner_text();outcomes.append('clean' if success else 'miss')
    ask('Show my stats','Energy: 97/100')
    if not success:
-    f.fill('Try the dance again');p.locator('#send').click();expect(sub).to_contain_text('Turn 3',timeout=30000);expect(gm).to_contain_text('−3 energy')
+    f.fill('Try the dance again');p.locator('#send').click();expect(sub).to_contain_text('Turn 4',timeout=30000);expect(gm).to_contain_text('−3 energy')
     success='Clean rehearsal' in gm.inner_text();outcomes.append('clean' if success else 'miss')
-    start=4
+    start=5
    else:
-    ask('Try the dance again','already completed');start=3
+    ask('Try the dance again','already completed');start=4
    p.reload(wait_until='domcontentloaded',timeout=90000);expect(f).to_be_enabled(timeout=30000)
    ask('Review my rehearsal record','clean rehearsal achieved' if success else 'no clean rehearsal yet')
    for i in range(start,12):
