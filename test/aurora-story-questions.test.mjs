@@ -83,3 +83,19 @@ test('Aurora legacy saves keep original clues when asked for a recap',async()=>{
  const reply=resolveAdventure(byPreset.p12,session,interpret('What happened here?'));
  assert.match(reply.narration,/original save records/);assert.ok(reply.narration.includes(legacy.clues.x1.text));assert.doesNotMatch(reply.narration,/Mara responded|damaged air pump/);assert.deepEqual(session.state,before);
 });
+
+test('Aurora optional private speaker line is earned, exact once and remembered in either ending',async()=>{
+ for(const ending of ['Call the station tug for a private rescue','Send the full report to independent rescue']){
+  const world='p12',campaign=key();let d=(await open(campaign,world)).data;
+  const send=async message=>{const r=await story(campaign,d.revision,message,{world});assert.equal(r.status,200,message);return d=r.data};
+  const before=structuredClone(d.state);await send('Keep the speaker open');assert.deepEqual(d.state,before);
+  for(let i=0;i<20&&d.state.clues.length<4;i++)await send(d.director.options[0]);
+  assert.equal(d.state.clues.length,4);assert.ok(d.director.options.includes('Keep the speaker open'));
+  const turn=d.state.turn;await send('Keep the speaker open');assert.equal(d.state.turn,turn+1);
+  assert.match(d.narration,/No names were broadcast/);assert.equal(d.state.ending,undefined);
+  d=(await open(campaign,world)).data;assert.equal(d.state.auroraSpeaker.open,true);
+  const saved=structuredClone(d.state);await send('Keep the speaker open');assert.deepEqual(d.state,saved);
+  await send(ending);assert.ok(d.state.ending);assert.match(d.narration,/Kai keeps the (?:private )?line open/);
+  const done=structuredClone(d.state);await send('Keep the speaker open');assert.deepEqual(d.state,done);
+ }
+});
