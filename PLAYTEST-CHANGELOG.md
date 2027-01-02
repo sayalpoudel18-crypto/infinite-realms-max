@@ -1,3 +1,8 @@
+## 0.9.172 — Farm apple seed for spring
+
+- After finding the warmth, reserve the actual carried apple seed with Nuri as an alternative spring preparation. It costs 2 energy, removes the seed from inventory, and earns 1 XP.
+- The seed is stored, not planted; it cannot replace the shared warmth. Both endings remember the handoff, and the seed cannot be collected again after reserving it.
+
 ## 0.9.171 — Recall the Festival apology
 
 - Ask whether you apologized or whether Theo forgave you. The answer distinguishes the actual conversation from unrecorded forgiveness, before and after the ending. No turn is spent.
