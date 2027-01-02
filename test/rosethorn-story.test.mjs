@@ -106,3 +106,16 @@ test('Old Rosethorn records do not inherit new claims about Petra',()=>{
  const r=reviewRosethornStory(world,state,{text:'ask pera about her sister'});
  assert.equal(r.resolved,false);assert.match(r.narration,/original save.*Old opening/);assert.doesNotMatch(r.narration,/drew a flower/);
 });
+
+test('Rosethorn understands ordinary sister questions without inventing Petra’s location or wishes',async()=>{
+ const world='p3',campaign=key();let d=(await open(campaign,world)).data;
+ const send=async message=>{const r=await story(campaign,d.revision,message,{world});assert.equal(r.status,200,message);return d=r.data};
+ const ask=async(message,expected)=>{const before=structuredClone(d.state);await send(message);assert.equal(d.resolved,false);assert.match(d.narration,expected,message);assert.deepEqual(d.state,before)};
+ await ask('Ask Pera if Petra is alive',/not established who Petra is/);
+ await ask('Ask my companion where her sister is',/sister is Petra.*don’t know where/s);
+ await ask('Where is Petra?',/don’t know where/);
+ await ask("Why couldn't Petra write?",/has not said why/);
+ await ask('Is her sister alive?',/don’t know where/);
+ await ask('What happened to her sister?',/don’t know where/);
+ await ask('Ask my companion about Petra',/sister is Petra/);
+});
