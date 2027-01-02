@@ -2,7 +2,7 @@ import {cp, mkdir, readFile, writeFile, readdir, rm} from 'node:fs/promises';
 import {resolve,basename} from 'node:path';
 import {HTML} from '../lib/ui.js';
 const sourceVersion=JSON.parse(await readFile('package.json','utf8')).version;
-const releaseVersion=sourceVersion+(sourceVersion==='0.9.147'?'-local.3':'-local.2');
+const releaseVersion=sourceVersion+(sourceVersion==='0.9.163'?'-local.3':'-local.2');
 const out=resolve(process.argv[2]||'/tmp/irm-browser-preview');
 if(!out.startsWith('/tmp/irm-'))throw Error('Use a dedicated /tmp/irm- output directory');
 await mkdir(out,{recursive:true});
@@ -80,7 +80,19 @@ await writeFile(resolve(root,'game.js'),game);
 const css=await readFile(resolve(root,'realm.css'),'utf8');
 await writeFile(resolve(root,'realm.css'),css+'\n.preview-banner{font:14px/1.45 system-ui,sans-serif;max-width:100%;padding:10px 16px;background:#302c1e;color:#f7e8ba;text-align:center;border-bottom:1px solid #69562f}.preview-short,.preview-mobile{display:none}body:has(.game) .preview-banner{font-size:12px;padding:5px 8px}body:has(.game) .preview-long{display:none}body:has(.game) .preview-short{display:inline}@media(max-width:620px){body:not(:has(.game)) .preview-banner{font-size:12px;padding:6px 8px}body:not(:has(.game)) .preview-long{display:none}body:not(:has(.game)) .preview-mobile{display:block}}@media(max-width:850px){body:has(.game) .story{height:calc(100dvh - 126px - env(safe-area-inset-bottom));}}');
 const banner='<aside class="preview-banner" role="note"><strong>Browser-only playtest · v'+releaseVersion+'</strong> <span class="preview-long">· Progress stays on this browser. Keep encrypted backup files to recover a separate copy. Online saves remain separate.</span><span class="preview-mobile">Saves stay here · Export backups · Cloud saves separate</span><span class="preview-short">· Local saves · Backups in game menu</span></aside>';
-await writeFile(resolve(root,'index.html'),HTML.replace('</header>','</header>'+banner));
+// Keep each release's entire module graph under an immutable path. A browser
+// switching aliases may retain an older startup.js or one of its imports.
+// Keep the legacy root modules for already-open older documents.
+const modulePath='/releases/'+releaseVersion;
+const moduleRoot=resolve(root,'.'+modulePath);
+await mkdir(moduleRoot,{recursive:true});
+for(const name of await readdir(root)) {
+  if(name.endsWith('.js') || name==='engine')
+    await cp(resolve(root,name),resolve(moduleRoot,name),{recursive:true});
+}
+const page=HTML.replace('</header>','</header>'+banner)
+  .replace('src="/startup.js"','src="'+modulePath+'/startup.js"');
+await writeFile(resolve(root,'index.html'),page);
 await writeFile(resolve(out,'package.json'),JSON.stringify({name:'infinite-realms-browser-preview',version:sourceVersion,private:true,type:'module'}));
 await writeFile(resolve(out,'vercel.json'),JSON.stringify({outputDirectory:'public',framework:null,headers:[{source:'/(.*)',headers:[{key:'Content-Security-Policy',value:"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-ancestors 'none'; base-uri 'none'"},{key:'X-Content-Type-Options',value:'nosniff'},{key:'X-Robots-Tag',value:'noindex, nofollow'}]}]}));
 console.log(out);
