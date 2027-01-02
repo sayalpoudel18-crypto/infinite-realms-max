@@ -1,3 +1,8 @@
+## 0.9.169 — Neon case memo questions
+
+- Ask what is on your Pocket Recorder, whether the case memo is current, or what earned findings are missing. Answers distinguish the saved snapshot from newer discoveries without recording or spending a turn.
+- Added HTTP and browser regressions for stale and updated memos on both endings. Private notes are not shared with Pike.
+
 ## 0.9.162 — Horror exit and safety questions
 
 - Custom Horror answers ordinary questions about the locked entrance, companion, evidence and carried gear.
