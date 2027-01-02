@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp, readFile, rm, access} from 'node:fs/promises';
+import {mkdtemp, readFile, rm, access, mkdir, writeFile} from 'node:fs/promises';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {resolve, dirname, relative} from 'node:path';
@@ -8,7 +8,12 @@ import {resolve, dirname, relative} from 'node:path';
 test('preview uses a complete release-scoped module graph', async () => {
   const out=await mkdtemp('/tmp/irm-module-test-');
   try {
-    await promisify(execFile)(process.execPath,['scripts/browser-preview.mjs',out]);
+    const previous=resolve(out,'previous');
+    await mkdir(resolve(previous,'public/releases/old-release'),{recursive:true});
+    await writeFile(resolve(previous,'public/releases/old-release/game.js'),'old module');
+    await promisify(execFile)(process.execPath,['scripts/browser-preview.mjs',out],{
+      env:{...process.env,IR_PREVIOUS_PREVIEW:previous},
+    });
     const root=resolve(out,'public');
     const html=await readFile(resolve(root,'index.html'),'utf8');
     const entry=html.match(/src="(\/releases\/[^"]+\/startup\.js)"/)?.[1];
@@ -30,6 +35,10 @@ test('preview uses a complete release-scoped module graph', async () => {
       }
     }
     await visit(resolve(root,entry.slice(1)));
-    assert.ok(visited.size>80,'exercise the engine and UI, not just the entry point');
+    assert.equal(visited.size,2,'startup and the self-contained game bundle');
+    const game=await readFile(resolve(prefix,'game.js'),'utf8');
+    for(const marker of ['function resolveAdventure(', 'function localApi(', 'var browserStore'])
+      assert.ok(game.includes(marker),'bundle must include '+marker);
+    assert.equal(await readFile(resolve(root,'releases/old-release/game.js'),'utf8'),'old module');
   } finally {await rm(out,{recursive:true,force:true});}
 });
