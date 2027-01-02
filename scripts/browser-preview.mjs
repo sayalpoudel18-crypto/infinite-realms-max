@@ -2,7 +2,7 @@ import {cp, mkdir, readFile, writeFile, readdir, rm} from 'node:fs/promises';
 import {resolve,basename} from 'node:path';
 import {HTML} from '../lib/ui.js';
 const sourceVersion=JSON.parse(await readFile('package.json','utf8')).version;
-const releaseVersion=sourceVersion+(sourceVersion==='0.9.163'?'-local.3':'-local.2');
+const releaseVersion=sourceVersion+'-local.1';
 const out=resolve(process.argv[2]||'/tmp/irm-browser-preview');
 if(!out.startsWith('/tmp/irm-'))throw Error('Use a dedicated /tmp/irm- output directory');
 await mkdir(out,{recursive:true});
